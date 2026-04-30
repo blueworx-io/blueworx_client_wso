@@ -4,7 +4,7 @@ Tags: blueworx, users, api
 Requires at least: 5.8
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.0.5
+Stable tag: 1.0.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -14,7 +14,7 @@ Custom Blueworx WordPress functions, including DataTalks sync and WSO enhancemen
 
 Blueworx - WSO Enhancements adds custom site features for Blueworx.
 
-The plugin sends user data to the DataTalks profiles API and keeps required WSO user roles in place.
+The plugin sends user data to the DataTalks profiles API, keeps required WSO user roles in place, and can create WordPress profiles after paid SureCart checkouts.
 
 == Installation ==
 
@@ -24,6 +24,9 @@ The plugin sends user data to the DataTalks profiles API and keeps required WSO 
 4. Go to **Settings > WSO Enhancements** to view WSO role protections.
 
 == Changelog ==
+
+= 1.0.6 =
+Added paid SureCart checkout profile creation and separated DataTalks and WSO functions.
 
 = 1.0.5 =
 Simplified the WSO Enhancements role panel layout.
