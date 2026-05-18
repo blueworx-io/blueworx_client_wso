@@ -9,6 +9,7 @@ final class BlueWorx_DataTalks_Sync
     private const OPTION_NAME = 'blueworx_datatalks_sync_settings';
     private const LOG_OPTION = 'blueworx_datatalks_sync_history';
     private const MAX_LOG_RECORDS = 250;
+    private const HISTORY_PER_PAGE = 25;
 
     public function __construct()
     {
@@ -61,6 +62,15 @@ final class BlueWorx_DataTalks_Sync
 
         $settings = $this->get_settings();
         $history = $this->get_history();
+        $history_total = count($history);
+        $history_total_pages = max(1, (int) ceil($history_total / self::HISTORY_PER_PAGE));
+        $history_current_page = min(
+            $history_total_pages,
+            max(1, isset($_GET['blueworx_history_page']) ? absint($_GET['blueworx_history_page']) : 1)
+        );
+        $history_offset = ($history_current_page - 1) * self::HISTORY_PER_PAGE;
+        $history_page_records = array_slice($history, $history_offset, self::HISTORY_PER_PAGE);
+        $history_pagination = $this->get_history_pagination($history_current_page, $history_total_pages);
         ?>
         <div class="wrap">
             <h1>DataTalks Sync</h1>
@@ -196,6 +206,39 @@ final class BlueWorx_DataTalks_Sync
                     margin-top: 0;
                 }
 
+                .blueworx-history-pagination {
+                    align-items: center;
+                    display: flex;
+                    gap: 12px;
+                    justify-content: space-between;
+                    margin: 0 0 12px;
+                }
+
+                .blueworx-history-pagination.bottom {
+                    margin: 12px 0 0;
+                }
+
+                .blueworx-history-pagination .pagination-links {
+                    display: flex;
+                    gap: 4px;
+                }
+
+                .blueworx-history-pagination .page-numbers {
+                    border: 1px solid #c3c4c7;
+                    border-radius: 3px;
+                    display: inline-block;
+                    min-width: 30px;
+                    padding: 4px 8px;
+                    text-align: center;
+                    text-decoration: none;
+                }
+
+                .blueworx-history-pagination .page-numbers.current {
+                    background: #2271b1;
+                    border-color: #2271b1;
+                    color: #fff;
+                }
+
                 .blueworx-history-status {
                     border-radius: 999px;
                     display: inline-block;
@@ -326,6 +369,7 @@ final class BlueWorx_DataTalks_Sync
                     </div>
                     <div class="blueworx-panel-body">
                         <?php if (!empty($history)) : ?>
+                            <?php $this->render_history_pagination($history_total, $history_current_page, $history_total_pages, $history_pagination); ?>
                             <table class="widefat striped blueworx-history-table">
                                 <thead>
                                     <tr>
@@ -339,7 +383,7 @@ final class BlueWorx_DataTalks_Sync
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <?php foreach ($history as $record) : ?>
+                                    <?php foreach ($history_page_records as $record) : ?>
                                         <tr>
                                             <td><?php echo esc_html($record['created_at'] ?? ''); ?></td>
                                             <td><?php echo esc_html($record['trigger'] ?? ''); ?></td>
@@ -358,6 +402,7 @@ final class BlueWorx_DataTalks_Sync
                                     <?php endforeach; ?>
                                 </tbody>
                             </table>
+                            <?php $this->render_history_pagination($history_total, $history_current_page, $history_total_pages, $history_pagination, 'bottom'); ?>
                         <?php else : ?>
                             <p class="blueworx-empty-history">No API pushes recorded yet.</p>
                         <?php endif; ?>
@@ -563,6 +608,39 @@ final class BlueWorx_DataTalks_Sync
         $history = get_option(self::LOG_OPTION, []);
 
         return is_array($history) ? $history : [];
+    }
+
+    private function get_history_pagination(int $current_page, int $total_pages): string
+    {
+        if ($total_pages <= 1) {
+            return '';
+        }
+
+        return (string) paginate_links([
+            'base' => add_query_arg('blueworx_history_page', '%#%', menu_page_url('blueworx-datatalks-sync', false)),
+            'format' => '',
+            'current' => $current_page,
+            'total' => $total_pages,
+            'prev_text' => '&lsaquo;',
+            'next_text' => '&rsaquo;',
+            'type' => 'plain',
+        ]);
+    }
+
+    private function render_history_pagination(int $total_records, int $current_page, int $total_pages, string $pagination, string $position = ''): void
+    {
+        if ($total_pages <= 1) {
+            return;
+        }
+
+        $start = (($current_page - 1) * self::HISTORY_PER_PAGE) + 1;
+        $end = min($total_records, $current_page * self::HISTORY_PER_PAGE);
+        ?>
+        <div class="blueworx-history-pagination <?php echo esc_attr($position); ?>">
+            <span><?php echo esc_html(sprintf('Showing %1$d-%2$d of %3$d records', $start, $end, $total_records)); ?></span>
+            <div class="pagination-links"><?php echo wp_kses_post($pagination); ?></div>
+        </div>
+        <?php
     }
 
     private function add_history_record(array $record): void

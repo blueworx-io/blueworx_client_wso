@@ -4,7 +4,7 @@ Tags: blueworx, users, api
 Requires at least: 5.8
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.0.6
+Stable tag: 1.0.10
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,6 +24,18 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 4. Go to **Settings > WSO Enhancements** to view WSO role protections.
 
 == Changelog ==
+
+= 1.0.10 =
+Improved Level 4/5 upgrade hiding for delayed SureCart rendering.
+
+= 1.0.9 =
+Added pagination to the DataTalks API history table.
+
+= 1.0.8 =
+Added browser console proof logs for Level 4/5 upgrade hiding.
+
+= 1.0.7 =
+Added Level 4/5 upgrade approval checks for SureCart subscriptions.
 
 = 1.0.6 =
 Added paid SureCart checkout profile creation and separated DataTalks and WSO functions.

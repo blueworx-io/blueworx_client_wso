@@ -8,17 +8,25 @@ final class BlueWorx_WSO_Enhancements
 {
     private const OPTION_NAME = 'blueworx_wso_enhancements_settings';
     private const CUSTOMER_ROLE = 'sc_customer';
+    private const LEVEL_4_APPROVED_FIELD = 'level_4_approved';
+    private const LEVEL_4_PRICE_IDS = [
+        'a57c9245-cc11-4082-bd33-0a4548afbe90',
+        '63651b8d-2482-4dd2-9fda-9520c539455f',
+        '281fc074-1f30-4e62-9f78-55b6c6f2df31',
+    ];
 
     public function __construct()
     {
         add_action('admin_menu', [$this, 'add_settings_page']);
         add_action('admin_init', [$this, 'register_settings']);
+        add_action('wp_footer', [$this, 'hide_level_4_upgrade_choices'], 30);
         add_action('load-settings_page_blueworx-wso-enhancements', [$this, 'ensure_all_users_have_customer_role']);
         add_action('user_register', [$this, 'ensure_customer_role'], 30, 1);
         add_action('profile_update', [$this, 'ensure_customer_role'], 30, 1);
         add_action('set_user_role', [$this, 'restore_customer_role_after_role_change'], 30, 3);
         add_action('remove_user_role', [$this, 'restore_customer_role_after_role_removal'], 30, 2);
         add_action('surecart/checkout_confirmed', [$this, 'create_profile_after_checkout'], 20, 2);
+        add_filter('surecart/request/model', [$this, 'block_unapproved_level_4_requests'], 10, 2);
     }
 
     public function add_settings_page(): void
@@ -278,6 +286,194 @@ final class BlueWorx_WSO_Enhancements
         }
     }
 
+    public function hide_level_4_upgrade_choices(): void
+    {
+        if ($this->current_user_can_access_level_4()) {
+            return;
+        }
+
+        $price_ids = wp_json_encode(self::LEVEL_4_PRICE_IDS);
+
+        if (!$price_ids) {
+            return;
+        }
+        ?>
+        <script>
+        (function () {
+            const logPrefix = '[BlueWorx Level 4]';
+            const blockedLevel4Prices = new Set(<?php echo $price_ids; ?>);
+            const observedRoots = new WeakSet();
+            let runCount = 0;
+
+            console.log(logPrefix, 'Hide script started for unapproved user.', Array.from(blockedLevel4Prices));
+
+            function isCurrentChoice(choice) {
+                return choice.hasAttribute('checked') || Boolean(choice.querySelector('input[checked], input:checked'));
+            }
+
+            function getChoiceText(choice) {
+                return (choice.textContent || '').replace(/\s+/g, ' ').trim();
+            }
+
+            function getMatchReason(choice) {
+                const priceId = choice.getAttribute('value') || '';
+                const text = getChoiceText(choice);
+
+                if (blockedLevel4Prices.has(priceId)) {
+                    return 'price ID';
+                }
+
+                if (text.indexOf('Level 4/5') !== -1) {
+                    return 'text';
+                }
+
+                return '';
+            }
+
+            function watchRoot(root) {
+                if (!root || !root.querySelectorAll) {
+                    return;
+                }
+
+                if (!observedRoots.has(root)) {
+                    observedRoots.add(root);
+
+                    new MutationObserver(run).observe(root, {
+                        childList: true,
+                        subtree: true
+                    });
+                }
+            }
+
+            function findRoots(root, roots) {
+                if (!root || !root.querySelectorAll) {
+                    return;
+                }
+
+                watchRoot(root);
+                roots.push(root);
+
+                root.querySelectorAll('*').forEach(function (node) {
+                    if (node.shadowRoot) {
+                        findRoots(node.shadowRoot, roots);
+                    }
+                });
+            }
+
+            function handleChoice(choice) {
+                const matchReason = getMatchReason(choice);
+
+                if (!matchReason) {
+                    return false;
+                }
+
+                const priceId = choice.getAttribute('value') || 'no price ID';
+
+                if (choice.dataset.blueworxLevel4Found !== '1') {
+                    console.log(logPrefix, 'Found Level 4/5 choice by ' + matchReason + ':', priceId, getChoiceText(choice));
+                    choice.dataset.blueworxLevel4Found = '1';
+                }
+
+                if (isCurrentChoice(choice)) {
+                    if (choice.dataset.blueworxLevel4Kept !== '1') {
+                        console.log(logPrefix, 'Keeping Level 4/5 because it is the current plan:', priceId);
+                        choice.dataset.blueworxLevel4Kept = '1';
+                    }
+                    return true;
+                }
+
+                if (choice.dataset.blueworxLevel4Removed !== '1') {
+                    console.log(logPrefix, 'Removing hidden Level 4/5 upgrade choice:', priceId);
+                    choice.dataset.blueworxLevel4Removed = '1';
+                    choice.remove();
+                }
+
+                return true;
+            }
+
+            function hideBlockedChoices() {
+                const roots = [];
+                let scannedChoices = 0;
+                let matchedChoices = 0;
+
+                findRoots(document, roots);
+
+                roots.forEach(function (root) {
+                    root.querySelectorAll('sc-choice').forEach(function (choice) {
+                        scannedChoices++;
+
+                        if (handleChoice(choice)) {
+                            matchedChoices++;
+                        }
+                    });
+                });
+
+                if (runCount < 20 || matchedChoices > 0) {
+                    console.log(logPrefix, 'Scan complete. Choices scanned:', scannedChoices, 'Level 4/5 matches:', matchedChoices, 'Roots watched:', roots.length);
+                }
+
+                runCount++;
+            }
+
+            function startRetryScan() {
+                let retries = 0;
+                const retryTimer = window.setInterval(function () {
+                    hideBlockedChoices();
+                    retries++;
+
+                    if (retries >= 20) {
+                        window.clearInterval(retryTimer);
+                        console.log(logPrefix, 'Retry scan finished.');
+                    }
+                }, 500);
+            }
+
+            function run() {
+                hideBlockedChoices();
+            }
+
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', function () {
+                    run();
+                    startRetryScan();
+                });
+            } else {
+                run();
+                startRetryScan();
+            }
+        })();
+        </script>
+        <?php
+    }
+
+    public function block_unapproved_level_4_requests($model, $request)
+    {
+        if ($this->current_user_can_access_level_4() || !$request instanceof WP_REST_Request) {
+            return $model;
+        }
+
+        if (!in_array($request->get_method(), ['POST', 'PATCH', 'PUT'], true)) {
+            return $model;
+        }
+
+        $request_data = [
+            'body' => $request->get_body_params(),
+            'json' => $request->get_json_params(),
+            'params' => $request->get_params(),
+            'model' => $this->normalize_data_for_search($model),
+        ];
+
+        if (!$this->contains_level_4_price_id($request_data)) {
+            return $model;
+        }
+
+        return new WP_Error(
+            'level_4_not_approved',
+            __('You are not approved to upgrade to Level 4/5 yet.', 'blueworx-wso-enhancements'),
+            ['status' => 403]
+        );
+    }
+
     private function get_settings(): array
     {
         $settings = get_option(self::OPTION_NAME, []);
@@ -285,6 +481,72 @@ final class BlueWorx_WSO_Enhancements
         return wp_parse_args($settings, [
             'create_profile_after_checkout' => '1',
         ]);
+    }
+
+    private function current_user_can_access_level_4(): bool
+    {
+        $user_id = get_current_user_id();
+
+        if (!$user_id) {
+            return false;
+        }
+
+        if (function_exists('get_field')) {
+            $acf_value = get_field(self::LEVEL_4_APPROVED_FIELD, 'user_' . $user_id);
+
+            if ($acf_value !== null) {
+                return $this->is_truthy_value($acf_value);
+            }
+        }
+
+        return $this->is_truthy_value(get_user_meta($user_id, self::LEVEL_4_APPROVED_FIELD, true));
+    }
+
+    private function is_truthy_value($value): bool
+    {
+        return in_array($value, [true, 1, '1', 'true', 'yes', 'on'], true);
+    }
+
+    private function contains_level_4_price_id($data): bool
+    {
+        if (is_string($data)) {
+            return in_array($data, self::LEVEL_4_PRICE_IDS, true);
+        }
+
+        if (is_array($data)) {
+            foreach ($data as $value) {
+                if ($this->contains_level_4_price_id($value)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private function normalize_data_for_search($data)
+    {
+        if (is_array($data)) {
+            return $data;
+        }
+
+        if ($data instanceof ArrayAccess) {
+            $normalized = [];
+
+            foreach (self::LEVEL_4_PRICE_IDS as $price_id) {
+                if (isset($data[$price_id])) {
+                    $normalized[] = $price_id;
+                }
+            }
+
+            return $normalized;
+        }
+
+        if (is_object($data)) {
+            return get_object_vars($data);
+        }
+
+        return $data;
     }
 
     private function load_checkout_customer($checkout)
