@@ -9,6 +9,7 @@ final class BlueWorx_WSO_Enhancements
     private const OPTION_NAME = 'blueworx_wso_enhancements_settings';
     private const CUSTOMER_ROLE = 'sc_customer';
     private const LEVEL_4_APPROVED_FIELD = 'level_4_approved';
+    private const STAFF_POST_TYPE = 'wso-staff';
     private const LEVEL_4_PRICE_IDS = [
         'a57c9245-cc11-4082-bd33-0a4548afbe90',
         '63651b8d-2482-4dd2-9fda-9520c539455f',
@@ -17,16 +18,160 @@ final class BlueWorx_WSO_Enhancements
 
     public function __construct()
     {
+        add_action('init', [$this, 'add_staff_ordering_support'], 20);
         add_action('admin_menu', [$this, 'add_settings_page']);
         add_action('admin_init', [$this, 'register_settings']);
+        add_action('admin_enqueue_scripts', [$this, 'enqueue_staff_ordering_assets']);
+        add_action('wp_ajax_blueworx_save_staff_order', [$this, 'ajax_save_staff_order']);
         add_action('wp_footer', [$this, 'hide_level_4_upgrade_choices'], 30);
         add_action('load-settings_page_blueworx-wso-enhancements', [$this, 'ensure_all_users_have_customer_role']);
+        add_action('pre_get_posts', [$this, 'order_staff_queries_by_menu_order'], 20);
         add_action('user_register', [$this, 'ensure_customer_role'], 30, 1);
         add_action('profile_update', [$this, 'ensure_customer_role'], 30, 1);
         add_action('set_user_role', [$this, 'restore_customer_role_after_role_change'], 30, 3);
         add_action('remove_user_role', [$this, 'restore_customer_role_after_role_removal'], 30, 2);
         add_action('surecart/checkout_confirmed', [$this, 'create_profile_after_checkout'], 20, 2);
         add_filter('surecart/request/model', [$this, 'block_unapproved_level_4_requests'], 10, 2);
+    }
+
+    public function add_staff_ordering_support(): void
+    {
+        add_post_type_support(self::STAFF_POST_TYPE, 'page-attributes');
+    }
+
+    public function enqueue_staff_ordering_assets(string $hook): void
+    {
+        if ($hook !== 'edit.php' || !$this->is_staff_admin_screen()) {
+            return;
+        }
+
+        wp_enqueue_script('jquery-ui-sortable');
+
+        $nonce = wp_create_nonce('blueworx_save_staff_order');
+        $ajax_url = admin_url('admin-ajax.php');
+        $paged = max(1, isset($_GET['paged']) ? absint($_GET['paged']) : 1);
+        $per_page = (int) get_user_option('edit_' . self::STAFF_POST_TYPE . '_per_page');
+        $per_page = $per_page > 0 ? $per_page : 20;
+        $menu_order_offset = ($paged - 1) * $per_page;
+        $script = <<<JS
+(function ($) {
+    $(function () {
+        const list = $('#the-list');
+
+        if (!list.length || typeof list.sortable !== 'function') {
+            return;
+        }
+
+        $('<div class="notice notice-info blueworx-staff-order-notice"><p>Drag staff rows to change the website order.</p></div>').insertBefore('.wp-list-table');
+
+        list.sortable({
+            axis: 'y',
+            cursor: 'move',
+            distance: 5,
+            helper: 'clone',
+            items: 'tr',
+            opacity: 0.85,
+            update: function () {
+                const postIds = list.sortable('toArray').map(function (rowId) {
+                    return rowId.replace('post-', '');
+                });
+
+                $.post('{$ajax_url}', {
+                    action: 'blueworx_save_staff_order',
+                    nonce: '{$nonce}',
+                    menu_order_offset: {$menu_order_offset},
+                    post_ids: postIds
+                });
+            }
+        }).disableSelection();
+    });
+})(jQuery);
+JS;
+
+        $style = <<<CSS
+.post-type-wso-staff #the-list tr {
+    cursor: move;
+    user-select: none;
+}
+
+.blueworx-staff-order-notice {
+    margin-top: 10px;
+}
+CSS;
+
+        wp_add_inline_script('jquery-ui-sortable', $script);
+        wp_add_inline_style('common', $style);
+    }
+
+    public function ajax_save_staff_order(): void
+    {
+        if (!$this->current_user_can_edit_staff()) {
+            wp_send_json_error();
+        }
+
+        check_ajax_referer('blueworx_save_staff_order', 'nonce');
+
+        $post_ids = array_map('absint', (array) ($_POST['post_ids'] ?? []));
+        $menu_order_offset = absint($_POST['menu_order_offset'] ?? 0);
+
+        foreach ($post_ids as $index => $post_id) {
+            if (get_post_type($post_id) !== self::STAFF_POST_TYPE) {
+                continue;
+            }
+
+            wp_update_post([
+                'ID' => $post_id,
+                'menu_order' => $menu_order_offset + $index,
+            ]);
+        }
+
+        wp_send_json_success();
+    }
+
+    public function order_staff_queries_by_menu_order(WP_Query $query): void
+    {
+        if ($this->query_is_for_staff($query)) {
+            $query->set('orderby', [
+                'menu_order' => 'ASC',
+                'title' => 'ASC',
+            ]);
+            $query->set('order', 'ASC');
+        }
+    }
+
+    private function is_staff_admin_screen(): bool
+    {
+        $screen = function_exists('get_current_screen') ? get_current_screen() : null;
+
+        return $screen && $screen->post_type === self::STAFF_POST_TYPE && $screen->base === 'edit';
+    }
+
+    private function current_user_can_edit_staff(): bool
+    {
+        $post_type = get_post_type_object(self::STAFF_POST_TYPE);
+
+        if (!$post_type || empty($post_type->cap->edit_posts)) {
+            return current_user_can('edit_posts');
+        }
+
+        return current_user_can($post_type->cap->edit_posts);
+    }
+
+    private function query_is_for_staff(WP_Query $query): bool
+    {
+        if (is_admin()) {
+            global $pagenow;
+
+            return $pagenow === 'edit.php'
+                && $query->is_main_query()
+                && !$query->get('orderby')
+                && $query->get('post_type') === self::STAFF_POST_TYPE;
+        }
+
+        $post_type = $query->get('post_type');
+
+        return $post_type === self::STAFF_POST_TYPE
+            || (is_array($post_type) && in_array(self::STAFF_POST_TYPE, $post_type, true));
     }
 
     public function add_settings_page(): void

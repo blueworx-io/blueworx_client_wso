@@ -4,7 +4,7 @@ Tags: blueworx, users, api
 Requires at least: 5.8
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.0.10
+Stable tag: 1.0.12
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,6 +24,12 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 4. Go to **Settings > WSO Enhancements** to view WSO role protections.
 
 == Changelog ==
+
+= 1.0.12 =
+Fixed WSO staff drag sorting starting before the admin list had loaded.
+
+= 1.0.11 =
+Added drag-and-drop menu order sorting for WSO staff.
 
 = 1.0.10 =
 Improved Level 4/5 upgrade hiding for delayed SureCart rendering.
