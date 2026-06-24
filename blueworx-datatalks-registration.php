@@ -38,6 +38,7 @@ if (
 
 require_once __DIR__ . '/includes/trait-blueworx-admin-settings-style.php';
 require_once __DIR__ . '/includes/class-blueworx-config.php';
+require_once __DIR__ . '/includes/class-blueworx-feature-registry.php';
 require_once __DIR__ . '/includes/class-blueworx-datatalks-sync.php';
 require_once __DIR__ . '/includes/class-blueworx-wso-enhancements.php';
 require_once __DIR__ . '/includes/trait-blueworx-acf-reader.php';
