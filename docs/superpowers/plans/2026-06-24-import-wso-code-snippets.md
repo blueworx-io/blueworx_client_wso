@@ -31,7 +31,9 @@ Each port task ends with this cycle (substitute real paths):
 
 1. `php -l <changed-file>` → `No syntax errors detected`.
 2. Pure-logic tasks only: run the task's `php <test-file>` harness → all assertions print `OK`.
-3. **Static-review checklist** (the task lists the specific items): values preserved verbatim; hooks/shortcodes/routes registered only when the toggle is enabled; every `get_field()`/`acf_form*()` guarded with `function_exists`; all dynamic output escaped (`esc_html`/`esc_url`/`esc_attr`); no `console.log`/debug `<script>` echoes; capability checks use real capabilities.
+3. **Static-review checklist**
+
+> **Unit-test convention:** production PHP files keep the standard guard `if (!defined('ABSPATH')) { exit; }` with **no** test-specific escape hatch. Pure-PHP test harnesses make the file loadable by declaring `define('ABSPATH', __DIR__);` (plus any required WP-function stubs) **before** the `require`. Where a task's code/test below still shows a `BLUEWORX_*_TEST` escape hatch, ignore it and apply this convention instead. (the task lists the specific items): values preserved verbatim; hooks/shortcodes/routes registered only when the toggle is enabled; every `get_field()`/`acf_form*()` guarded with `function_exists`; all dynamic output escaped (`esc_html`/`esc_url`/`esc_attr`); no `console.log`/debug `<script>` echoes; capability checks use real capabilities.
 4. Commit.
 
 Staging smoke-tests happen at phase checkpoints, not per task.
@@ -117,6 +119,7 @@ git commit -m "feat: add centralised BlueWorx site config constants"
 ```php
 <?php
 // <scratchpad>/tests/test-acf-reader.php
+define('ABSPATH', __DIR__);
 $GLOBALS['__meta'] = [];
 function get_user_meta($id, $key, $single = false) { return $GLOBALS['__meta'][$id][$key] ?? ''; }
 function sanitize_text_field($s) { return trim(preg_replace('/[\r\n\t]+/', ' ', (string) $s)); }
@@ -143,10 +146,7 @@ echo "OK\n";
 <?php
 
 if (!defined('ABSPATH')) {
-    // Allow standalone unit testing without WordPress loaded.
-    if (!defined('BLUEWORX_ACF_READER_TEST')) {
-        exit;
-    }
+    exit;
 }
 
 /**
@@ -196,7 +196,7 @@ trait BlueWorx_Acf_Reader
 }
 ```
 
-> Note: the `BLUEWORX_ACF_READER_TEST` escape hatch lets the unit test include the file without ABSPATH. Define `define('BLUEWORX_ACF_READER_TEST', true);` at the top of the test before the `require`. Add that line to the test.
+> Note: the test makes the file loadable by declaring `define('ABSPATH', __DIR__);` before the `require` (already shown in the Step 1 harness). The production file keeps the standard `if (!defined('ABSPATH')) { exit; }` guard — no test-specific escape hatch.
 
 - [ ] **Step 4: Run the test, expect OK** — `php <scratchpad>/tests/test-acf-reader.php` → `OK`.
 
@@ -232,7 +232,7 @@ git commit -m "refactor: extract guarded ACF reader into shared trait"
 ```php
 <?php
 // <scratchpad>/tests/test-csv-export.php
-define('BLUEWORX_CSV_EXPORT_TEST', true);
+define('ABSPATH', __DIR__);
 require __DIR__ . '/../../../<path-to-repo>/includes/trait-blueworx-csv-export.php';
 $h = new class { use BlueWorx_Csv_Export; public function p($v){return $this->protect_csv_value($v);} };
 assert($h->p('England') === 'England');
@@ -247,7 +247,7 @@ echo "OK\n";
 
 - [ ] **Step 2: Run it, expect failure** (file missing).
 
-- [ ] **Step 3: Create the trait** — copy `protect_csv_value` verbatim from User Database; add the headers/BOM helpers. Guard top with the same ABSPATH/test escape hatch as Task 0.2 (`BLUEWORX_CSV_EXPORT_TEST`).
+- [ ] **Step 3: Create the trait** — copy `protect_csv_value` verbatim from User Database; add the headers/BOM helpers. Keep the standard `if (!defined('ABSPATH')) { exit; }` guard (the test defines `ABSPATH` before requiring).
 
 ```php
 trait BlueWorx_Csv_Export
@@ -309,7 +309,7 @@ git commit -m "refactor: extract CSV hardening into shared trait"
 
 ```php
 <?php
-define('BLUEWORX_USER_COUNTS_TEST', true);
+define('ABSPATH', __DIR__);
 $GLOBALS['__t'] = []; $GLOBALS['__calls'] = 0;
 function get_transient($k){ return $GLOBALS['__t'][$k] ?? false; }
 function set_transient($k,$v,$ttl){ $GLOBALS['__t'][$k]=$v; return true; }
@@ -343,7 +343,7 @@ trait BlueWorx_User_Counts
     }
 }
 ```
-(with the ABSPATH/`BLUEWORX_USER_COUNTS_TEST` escape-hatch preamble.)
+(Keep the standard `if (!defined('ABSPATH')) { exit; }` guard; the test defines `ABSPATH` before requiring.)
 
 - [ ] **Step 4: Run, expect OK.**
 - [ ] **Step 5:** require in bootstrap; `php -l`.
@@ -374,7 +374,7 @@ git commit -m "feat: add cached count_users helper trait"
 
 ```php
 <?php
-define('BLUEWORX_FEATURE_REGISTRY_TEST', true);
+define('ABSPATH', __DIR__);
 $GLOBALS['__opt'] = [];
 function get_option($k,$d=false){ return array_key_exists($k,$GLOBALS['__opt']) ? $GLOBALS['__opt'][$k] : $d; }
 require __DIR__ . '/../../../<path-to-repo>/includes/class-blueworx-feature-registry.php';
@@ -399,7 +399,7 @@ echo "OK\n";
 
 - [ ] **Step 2: Run, expect failure.**
 
-- [ ] **Step 3: Create the registry.** Declare all 24 slugs grouped by module with the exact defaults below, plus locked rows for existing always-on features. (ABSPATH/`BLUEWORX_FEATURE_REGISTRY_TEST` escape hatch as before.)
+- [ ] **Step 3: Create the registry.** Declare all 24 slugs grouped by module with the exact defaults below, plus locked rows for existing always-on features. (Keep the standard `if (!defined('ABSPATH')) { exit; }` guard; the test defines `ABSPATH` before requiring.)
 
 Slugs, groups, defaults (default `'1'` unless noted):
 
@@ -607,7 +607,7 @@ git commit -m "feat: rename settings page to BlueWorx Labs and render feature to
 
 ```php
 <?php
-define('BLUEWORX_LEARNDASH_TEST', true);
+define('ABSPATH', __DIR__);
 function shortcode_atts($d,$a){ return array_merge($d, is_array($a)?$a:[]); }
 function do_shortcode($c){ return $GLOBALS['__inner']; }   // simulate inner [courseinfo]
 require __DIR__ . '/../../../<path-to-repo>/includes/class-blueworx-learndash.php';
@@ -663,7 +663,7 @@ final class BlueWorx_LearnDash
     // render_user_assignments added in Task 1.2
 }
 ```
-(ABSPATH/`BLUEWORX_LEARNDASH_TEST` escape hatch at top.)
+(Keep the standard `if (!defined('ABSPATH')) { exit; }` guard; the test defines `ABSPATH` before requiring. The test-mode constructor flag lets the test skip `add_shortcode`/`add_action`.)
 
 > Original snippet used `$atts['offset']`/`$atts['format']` with documented example `+2 years` / `M j, Y`; using those as `shortcode_atts` defaults preserves output when authors pass them and removes undefined-index notices when they don't.
 
