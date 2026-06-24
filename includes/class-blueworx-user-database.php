@@ -7,6 +7,7 @@ if (!defined('ABSPATH')) {
 final class BlueWorx_User_Database
 {
     use BlueWorx_Acf_Reader;
+    use BlueWorx_Csv_Export;
 
     private const QUERY_VAR = 'blueworx_user_database';
     private const ROUTE_PATH = 'wso-user-database';
@@ -1168,29 +1169,4 @@ final class BlueWorx_User_Database
         return array_intersect_key($available_fields, array_flip($selected));
     }
 
-    private function protect_csv_value($value): string
-    {
-        $value = (string) $value;
-
-        if ($value === '') {
-            return $value;
-        }
-
-        // Spreadsheets evaluate a cell as a formula when its first meaningful
-        // character is one of = + - @, and they ignore leading whitespace (incl.
-        // tab/CR) when deciding. A leading tab/CR is itself a known injection
-        // vector, so neutralise both cases with a leading apostrophe.
-        $leading = $value[0];
-        $first_meaningful = ltrim($value, " \t\r\n");
-        $first_meaningful = $first_meaningful !== '' ? $first_meaningful[0] : '';
-
-        if (
-            in_array($leading, ["\t", "\r"], true)
-            || in_array($first_meaningful, ['=', '+', '-', '@'], true)
-        ) {
-            return "'" . $value;
-        }
-
-        return $value;
-    }
 }
