@@ -183,8 +183,8 @@ final class BlueWorx_WSO_Enhancements
     public function add_settings_page(): void
     {
         add_options_page(
-            'WSO Enhancements',
-            'WSO Enhancements',
+            'BlueWorx Labs',
+            'BlueWorx Labs',
             'manage_options',
             'blueworx-wso-enhancements',
             [$this, 'render_settings_page']
@@ -202,6 +202,12 @@ final class BlueWorx_WSO_Enhancements
             'blueworx_wso_enhancements',
             self::OPTION_NAME,
             [$this, 'sanitize_settings']
+        );
+
+        register_setting(
+            'blueworx_labs_features',
+            BlueWorx_Feature_Registry::OPTION,
+            [BlueWorx_Feature_Registry::class, 'sanitize']
         );
     }
 
@@ -224,10 +230,9 @@ final class BlueWorx_WSO_Enhancements
         }
 
         $settings = $this->get_settings();
-        $function_inventory = $this->get_function_inventory();
         ?>
         <div class="wrap">
-            <h1>WSO Enhancements</h1>
+            <h1>BlueWorx Labs</h1>
 
             <form method="post" action="options.php">
                 <?php settings_fields('blueworx_wso_enhancements'); ?>
@@ -273,135 +278,45 @@ final class BlueWorx_WSO_Enhancements
                     <div class="blueworx-panel-header">
                         <div>
                             <h2>Plugin functions</h2>
-                            <p>A record of every feature Blueworx - WSO Enhancements adds to this site.</p>
+                            <p>Every feature BlueWorx Labs adds to this site. Toggle optional features on or off.</p>
                         </div>
                     </div>
                     <div class="blueworx-panel-body">
-                        <?php foreach ($function_inventory as $group) : ?>
-                            <div class="blueworx-fn-group">
-                                <div class="blueworx-fn-group-head">
-                                    <h3><?php echo esc_html($group['group']); ?></h3>
-                                    <span><?php echo esc_html($group['page']); ?></span>
-                                </div>
-                                <ul class="blueworx-fn-list">
-                                    <?php foreach ($group['items'] as $item) : ?>
-                                        <?php
-                                        $status = $item['status'];
-                                        $status_labels = [
-                                            'active' => 'Active',
-                                            'disabled' => 'Disabled',
-                                            'always' => 'Always on',
-                                        ];
-                                        $status_label = $status_labels[$status] ?? 'Always on';
+                        <form method="post" action="options.php">
+                            <?php settings_fields('blueworx_labs_features'); ?>
+                            <?php foreach (BlueWorx_Feature_Registry::definitions() as $group) : ?>
+                                <div class="blueworx-fn-group">
+                                    <div class="blueworx-fn-group-head">
+                                        <h3><?php echo esc_html($group['group']); ?></h3>
+                                        <span><?php echo esc_html($group['page']); ?></span>
+                                    </div>
+                                    <ul class="blueworx-fn-list">
+                                        <?php foreach ($group['items'] as $item) :
+                                            $locked = !empty($item['lock']);
+                                            $on = $locked ? true : BlueWorx_Feature_Registry::enabled($item['slug']);
+                                            $field = BlueWorx_Feature_Registry::OPTION . '[' . $item['slug'] . ']';
                                         ?>
-                                        <li>
-                                            <div class="blueworx-fn-text">
-                                                <strong><?php echo esc_html($item['name']); ?></strong>
-                                                <span><?php echo esc_html($item['description']); ?></span>
-                                            </div>
-                                            <span class="blueworx-fn-status is-<?php echo esc_attr($status); ?>"><?php echo esc_html($status_label); ?></span>
-                                        </li>
-                                    <?php endforeach; ?>
-                                </ul>
-                            </div>
-                        <?php endforeach; ?>
+                                            <li>
+                                                <div class="blueworx-fn-text">
+                                                    <strong><?php echo esc_html($item['name']); ?></strong>
+                                                    <span><?php echo esc_html($item['description']); ?></span>
+                                                </div>
+                                                <label class="blueworx-switch" aria-label="<?php echo esc_attr($item['name']); ?>">
+                                                    <input type="checkbox" name="<?php echo esc_attr($field); ?>" value="1" <?php checked($on); ?> <?php disabled($locked); ?>>
+                                                    <span class="blueworx-switch-slider"></span>
+                                                </label>
+                                            </li>
+                                        <?php endforeach; ?>
+                                    </ul>
+                                </div>
+                            <?php endforeach; ?>
+                            <?php submit_button('Save Changes'); ?>
+                        </form>
                     </div>
                 </div>
             </div>
         </div>
         <?php
-    }
-
-    private function get_function_inventory(): array
-    {
-        $datatalks = get_option('blueworx_datatalks_sync_settings', []);
-        $datatalks = is_array($datatalks) ? $datatalks : [];
-        $datatalks_users = ($datatalks['enabled'] ?? '0') === '1';
-        $datatalks_courses = ($datatalks['learndash_enabled'] ?? '0') === '1';
-
-        $settings = $this->get_settings();
-        $create_profiles = ($settings['create_profile_after_checkout'] ?? '1') === '1';
-
-        return [
-            [
-                'group' => 'DataTalks Sync',
-                'page' => 'Settings → DataTalks Sync',
-                'items' => [
-                    [
-                        'name' => 'New user sync',
-                        'description' => 'Sends each new WordPress user to the DataTalks profiles API.',
-                        'status' => $datatalks_users ? 'active' : 'disabled',
-                    ],
-                    [
-                        'name' => 'Profile update sync',
-                        'description' => 'Pushes profile and ACF field changes to DataTalks.',
-                        'status' => $datatalks_users ? 'active' : 'disabled',
-                    ],
-                    [
-                        'name' => 'LearnDash course sync',
-                        'description' => 'Sends completed LearnDash courses as the latest course.',
-                        'status' => $datatalks_courses ? 'active' : 'disabled',
-                    ],
-                    [
-                        'name' => 'Signed API history',
-                        'description' => 'AWS SigV4 signed requests with a rolling 250-row push history, run in the background.',
-                        'status' => 'always',
-                    ],
-                ],
-            ],
-            [
-                'group' => 'WSO Enhancements',
-                'page' => 'Settings → WSO Enhancements',
-                'items' => [
-                    [
-                        'name' => 'SureCart customer role',
-                        'description' => 'Keeps the sc_customer role on every user and backfills existing users once.',
-                        'status' => 'always',
-                    ],
-                    [
-                        'name' => 'Checkout profile creation',
-                        'description' => 'Creates a WordPress profile after a paid SureCart checkout if one does not exist.',
-                        'status' => $create_profiles ? 'active' : 'disabled',
-                    ],
-                    [
-                        'name' => 'Staff drag ordering',
-                        'description' => 'Drag-and-drop ordering for WSO staff in the admin list.',
-                        'status' => 'always',
-                    ],
-                    [
-                        'name' => 'Staff display order',
-                        'description' => 'Orders WSO staff queries by their saved menu order on the front end.',
-                        'status' => 'always',
-                    ],
-                    [
-                        'name' => 'Level 4/5 upgrade guard',
-                        'description' => 'Hides and server-side blocks Level 4/5 upgrades for unapproved users.',
-                        'status' => 'always',
-                    ],
-                ],
-            ],
-            [
-                'group' => 'User Database',
-                'page' => 'Users → User Database',
-                'items' => [
-                    [
-                        'name' => 'User intelligence table',
-                        'description' => 'Search, filter and sort combined WordPress, SureCart and ACF user data.',
-                        'status' => 'always',
-                    ],
-                    [
-                        'name' => 'CSV export',
-                        'description' => 'Exports the filtered user list with CSV-injection protection.',
-                        'status' => 'always',
-                    ],
-                    [
-                        'name' => 'SureCart snapshot',
-                        'description' => 'Caches SureCart customers and subscriptions for 15 minutes.',
-                        'status' => 'always',
-                    ],
-                ],
-            ],
-        ];
     }
 
     public function ensure_customer_role(int $user_id): void
