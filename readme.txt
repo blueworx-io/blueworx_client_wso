@@ -1,10 +1,10 @@
-=== Blueworx - WSO Enhancements ===
+=== BlueWorx Labs | World Squash Officiating ===
 Contributors: blueworx
 Tags: blueworx, users, api
 Requires at least: 5.8
-Tested up to: 6.9
+Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.0.12
+Stable tag: 1.1.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,6 +24,39 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 4. Go to **Settings > WSO Enhancements** to view WSO role protections.
 
 == Changelog ==
+
+= 1.1.2 =
+Plugin Check compliance pass. Renamed the text domain to the valid "blueworx-client-wso" slug (lowercase and hyphenated) across the plugin headers and all translatable strings. The standalone User Database page now registers and enqueues its CSS/JS through wp_enqueue_style()/wp_enqueue_script() (with the config passed via wp_add_inline_script) instead of hardcoded tags, and prints only its own handles. Bumped the "Tested up to" header to the current WordPress version, and scoped the remaining sniff exceptions (set_time_limit on the streaming CSV export, the WP_User_Query exclude argument, and the fully-prepared dynamic IN() user-email lookup) to precise, documented phpcs:ignore directives.
+
+= 1.1.1 =
+Code-review hardening of the 1.1.0 work. DataTalks sync no longer double-sends or blocks the request: when an identical push is already queued (via Action Scheduler or WP-Cron) it is treated as scheduled instead of falling through to a second schedule or a synchronous send. User Database fixes: the "No subscription" filter no longer lists every user when the SureCart snapshot fails to load; the SureCart snapshot now warns when a very large store is truncated instead of silently capping; the "Site users" total uses a cached, site-scoped count (correct on multisite); subscription plan de-duplication no longer drops a plan whose name is a substring of another; and the CSV export pages by ascending ID so large downloads stay complete. Also strengthened the CSV-injection guard against whitespace/tab/CR-prefixed formulas, cached the active-subscription count with the snapshot, added a save-failure notice to staff drag ordering, and de-duplicated shared admin code.
+
+= 1.1.0 =
+Reworked the User Database for large sites: it now opens as a standalone, admin-only full-screen page at /wso-user-database/ instead of inside wp-admin, and loads users through real server-side pagination so only the rows on screen are queried (previously every user was loaded into memory at once, which timed out on large sites). SureCart data is now fetched on demand — only when refreshing, applying the subscription filter, or exporting — instead of on every load, and the CSV export streams in batches so it no longer exhausts memory. Hardened the rest of the plugin: fixed a fatal error when saving the WSO Enhancements settings with the checkout toggle off, stopped resolving the SureCart dashboard page and ACF approval field on every front-end request, made the Level 4/5 guard script scan the page far more cheaply, improved SureCart value extraction so subscription status is read correctly, and centralised the plugin version.
+
+= 1.0.20 =
+Renamed the plugin to "BlueWorx Labs | World Squash Officiating" on the WordPress plugins screen and bumped enqueued asset versions.
+
+= 1.0.19 =
+Resolved Plugin Check findings: matched the text domain to the plugin slug, moved the staff ordering and Level 4/5 guard scripts and styles into enqueued asset files (removing heredoc and inline-output usage), escaped a thrown SureCart error message, documented the CSV download output stream, and updated the supported WordPress version.
+
+= 1.0.18 =
+Added a "Plugin functions" panel to the WSO Enhancements settings page that records every feature the plugin introduces across DataTalks Sync, WSO Enhancements and the User Database, with live on/off status for toggle-controlled features.
+
+= 1.0.17 =
+Hardened and optimised the plugin: the user database now loads users in memory-bounded batches, the DataTalks secret key is no longer rendered back to the browser, the customer-role backfill runs once in the background instead of on every settings load, shared admin styles moved to a stylesheet, translations now load, and an uninstall routine removes stored options and the cached API history.
+
+= 1.0.16 =
+Updated the plugin package to use the blueworx_client_wso folder name.
+
+= 1.0.15 =
+Prevented duplicate plugin folders from causing a fatal class error.
+
+= 1.0.14 =
+Added a searchable, sortable and exportable user database for WordPress, SureCart and ACF data.
+
+= 1.0.13 =
+Improved staff ordering permissions, protected filtered staff views, limited Level 4 scanning to the SureCart dashboard, and moved DataTalks sync to the background.
 
 = 1.0.12 =
 Fixed WSO staff drag sorting starting before the admin list had loaded.

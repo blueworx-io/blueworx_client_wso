@@ -1,19 +1,46 @@
 <?php
 /**
- * Plugin Name: Blueworx - WSO Enhancements
+ * Plugin Name: BlueWorx Labs | World Squash Officiating
  * Description: Custom BlueWorx WordPress functions, including DataTalks user registration sync.
- * Version: 1.0.12
+ * Version: 1.1.2
  * Author: BlueWorx
  * License: GPLv2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
+ * Text Domain: blueworx-client-wso
  */
 
 if (!defined('ABSPATH')) {
     exit;
 }
 
+define('BLUEWORX_CLIENT_WSO_VERSION', '1.1.2');
+define('BLUEWORX_CLIENT_WSO_FILE', __FILE__);
+define('BLUEWORX_CLIENT_WSO_DIR', plugin_dir_path(__FILE__));
+define('BLUEWORX_CLIENT_WSO_URL', plugin_dir_url(__FILE__));
+
+if (
+    class_exists('BlueWorx_DataTalks_Sync', false)
+    || class_exists('BlueWorx_WSO_Enhancements', false)
+    || class_exists('BlueWorx_User_Database', false)
+) {
+    add_action('admin_notices', static function (): void {
+        if (!current_user_can('manage_options')) {
+            return;
+        }
+
+        echo '<div class="notice notice-warning"><p>';
+        echo esc_html__('A second copy of Blueworx - WSO Enhancements was detected. Keep only the blueworx_client_wso plugin folder.', 'blueworx-client-wso');
+        echo '</p></div>';
+    });
+
+    return;
+}
+
+require_once __DIR__ . '/includes/trait-blueworx-admin-settings-style.php';
 require_once __DIR__ . '/includes/class-blueworx-datatalks-sync.php';
 require_once __DIR__ . '/includes/class-blueworx-wso-enhancements.php';
+require_once __DIR__ . '/includes/class-blueworx-user-database.php';
 
 new BlueWorx_DataTalks_Sync();
 new BlueWorx_WSO_Enhancements();
+new BlueWorx_User_Database();

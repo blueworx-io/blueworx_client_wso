@@ -6,20 +6,25 @@ if (!defined('ABSPATH')) {
 
 final class BlueWorx_DataTalks_Sync
 {
+    use BlueWorx_Admin_Settings_Style;
+
     private const OPTION_NAME = 'blueworx_datatalks_sync_settings';
     private const LOG_OPTION = 'blueworx_datatalks_sync_history';
     private const MAX_LOG_RECORDS = 250;
     private const HISTORY_PER_PAGE = 25;
+    private const SYNC_ACTION = 'blueworx_datatalks_process_sync';
 
     public function __construct()
     {
         add_action('admin_menu', [$this, 'add_settings_page']);
         add_action('admin_init', [$this, 'register_settings']);
+        add_action('admin_enqueue_scripts', [$this, 'enqueue_settings_assets']);
         add_action('wp_ajax_blueworx_datatalks_toggle', [$this, 'ajax_update_integration_toggle']);
         add_action('user_register', [$this, 'sync_new_user'], 20, 1);
         add_action('profile_update', [$this, 'sync_updated_user'], 20, 1);
         add_action('acf/save_post', [$this, 'sync_acf_user_profile'], 20, 1);
         add_action('learndash_course_completed', [$this, 'sync_completed_learndash_course'], 20, 1);
+        add_action(self::SYNC_ACTION, [$this, 'process_queued_sync'], 10, 4);
     }
 
     public function add_settings_page(): void
@@ -33,6 +38,11 @@ final class BlueWorx_DataTalks_Sync
         );
     }
 
+    public function enqueue_settings_assets(string $hook): void
+    {
+        $this->enqueue_admin_settings_style($hook, 'settings_page_blueworx-datatalks-sync');
+    }
+
     public function register_settings(): void
     {
         register_setting(
@@ -42,13 +52,25 @@ final class BlueWorx_DataTalks_Sync
         );
     }
 
-    public function sanitize_settings(array $settings): array
+    public function sanitize_settings($settings): array
     {
+        // WordPress can pass null/'' here when the option form submits no fields
+        // for this setting, so never type-hint the parameter as array.
+        $settings = is_array($settings) ? $settings : [];
+        $existing = $this->get_settings();
+
+        // The secret key is never rendered back to the browser, so an empty
+        // submitted value means "keep the stored secret" rather than "clear it".
+        $secret_key = sanitize_text_field($settings['secret_key'] ?? '');
+        if ($secret_key === '') {
+            $secret_key = $existing['secret_key'];
+        }
+
         return [
             'enabled' => !empty($settings['enabled']) ? '1' : '0',
             'learndash_enabled' => !empty($settings['learndash_enabled']) ? '1' : '0',
             'access_key' => sanitize_text_field($settings['access_key'] ?? ''),
-            'secret_key' => sanitize_text_field($settings['secret_key'] ?? ''),
+            'secret_key' => $secret_key,
             'region' => sanitize_text_field($settings['region'] ?? 'eu-west-1'),
             'service' => sanitize_text_field($settings['service'] ?? 'execute-api'),
         ];
@@ -64,9 +86,11 @@ final class BlueWorx_DataTalks_Sync
         $history = $this->get_history();
         $history_total = count($history);
         $history_total_pages = max(1, (int) ceil($history_total / self::HISTORY_PER_PAGE));
+        // Read-only history pagination parameter on an admin screen; no form is processed.
+        $requested_history_page = isset($_GET['blueworx_history_page']) ? absint(wp_unslash($_GET['blueworx_history_page'])) : 1; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
         $history_current_page = min(
             $history_total_pages,
-            max(1, isset($_GET['blueworx_history_page']) ? absint($_GET['blueworx_history_page']) : 1)
+            max(1, $requested_history_page)
         );
         $history_offset = ($history_current_page - 1) * self::HISTORY_PER_PAGE;
         $history_page_records = array_slice($history, $history_offset, self::HISTORY_PER_PAGE);
@@ -74,216 +98,7 @@ final class BlueWorx_DataTalks_Sync
         ?>
         <div class="wrap">
             <h1>DataTalks Sync</h1>
-            <style>
-                .blueworx-settings-shell {
-                    margin-top: 18px;
-                    width: 100%;
-                }
 
-                .blueworx-panel {
-                    background: #fff;
-                    border: 1px solid #dcdcde;
-                    border-radius: 8px;
-                    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
-                    margin-bottom: 18px;
-                    overflow: hidden;
-                }
-
-                .blueworx-panel-header {
-                    align-items: center;
-                    border-bottom: 1px solid #dcdcde;
-                    display: flex;
-                    gap: 18px;
-                    justify-content: space-between;
-                    padding: 18px 22px;
-                }
-
-                .blueworx-panel-header h2 {
-                    font-size: 18px;
-                    line-height: 1.3;
-                    margin: 0;
-                }
-
-                .blueworx-panel-header p {
-                    color: #646970;
-                    margin: 6px 0 0;
-                }
-
-                .blueworx-panel-body {
-                    padding: 16px 22px 20px;
-                }
-
-                .blueworx-config-grid {
-                    display: grid;
-                    gap: 16px;
-                    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-                }
-
-                .blueworx-config-field label {
-                    display: block;
-                    font-weight: 600;
-                    margin-bottom: 6px;
-                }
-
-                .blueworx-config-field input {
-                    max-width: none;
-                    width: 100%;
-                }
-
-                .blueworx-readonly-field {
-                    background: #f6f7f7;
-                    border: 1px solid #dcdcde;
-                    border-radius: 4px;
-                    box-sizing: border-box;
-                    color: #2c3338;
-                    display: inline-block;
-                    min-height: 36px;
-                    max-width: none;
-                    padding: 7px 10px;
-                    width: 100%;
-                }
-
-                .blueworx-toggle-row {
-                    align-items: center;
-                    display: flex;
-                    gap: 14px;
-                    justify-content: space-between;
-                    padding-top: 12px;
-                }
-
-                .blueworx-toggle-control {
-                    align-items: flex-end;
-                    display: flex;
-                    flex-direction: column;
-                    gap: 6px;
-                }
-
-                .blueworx-toggle-row strong {
-                    display: block;
-                    font-size: 15px;
-                    margin-bottom: 4px;
-                }
-
-                .blueworx-toggle-row span {
-                    color: #646970;
-                }
-
-                .blueworx-switch input {
-                    display: none;
-                }
-
-                .blueworx-switch-slider {
-                    background: #8c8f94;
-                    border-radius: 999px;
-                    cursor: pointer;
-                    display: block;
-                    height: 26px;
-                    position: relative;
-                    width: 48px;
-                }
-
-                .blueworx-switch-slider::before {
-                    background: #fff;
-                    border-radius: 50%;
-                    content: "";
-                    height: 20px;
-                    left: 3px;
-                    position: absolute;
-                    top: 3px;
-                    transition: transform 0.15s ease;
-                    width: 20px;
-                }
-
-                .blueworx-switch input:checked + .blueworx-switch-slider {
-                    background: #2271b1;
-                }
-
-                .blueworx-switch input:checked + .blueworx-switch-slider::before {
-                    transform: translateX(22px);
-                }
-
-                .blueworx-history-table {
-                    margin-top: 0;
-                }
-
-                .blueworx-history-pagination {
-                    align-items: center;
-                    display: flex;
-                    gap: 12px;
-                    justify-content: space-between;
-                    margin: 0 0 12px;
-                }
-
-                .blueworx-history-pagination.bottom {
-                    margin: 12px 0 0;
-                }
-
-                .blueworx-history-pagination .pagination-links {
-                    display: flex;
-                    gap: 4px;
-                }
-
-                .blueworx-history-pagination .page-numbers {
-                    border: 1px solid #c3c4c7;
-                    border-radius: 3px;
-                    display: inline-block;
-                    min-width: 30px;
-                    padding: 4px 8px;
-                    text-align: center;
-                    text-decoration: none;
-                }
-
-                .blueworx-history-pagination .page-numbers.current {
-                    background: #2271b1;
-                    border-color: #2271b1;
-                    color: #fff;
-                }
-
-                .blueworx-history-status {
-                    border-radius: 999px;
-                    display: inline-block;
-                    font-size: 12px;
-                    font-weight: 600;
-                    line-height: 1;
-                    padding: 5px 9px;
-                }
-
-                .blueworx-history-status.is-success {
-                    background: #edfaef;
-                    color: #0a7a28;
-                }
-
-                .blueworx-history-status.is-failed {
-                    background: #fcf0f1;
-                    color: #b32d2e;
-                }
-
-                .blueworx-empty-history {
-                    color: #646970;
-                    margin: 0;
-                }
-
-                .blueworx-history-divider {
-                    border-top: 2px solid #c3c4c7;
-                    margin-top: 22px;
-                    padding-top: 18px;
-                }
-
-                .blueworx-save-top .submit {
-                    margin: 0;
-                    padding: 0;
-                }
-
-                .blueworx-toggle-message {
-                    color: #646970;
-                    display: none;
-                    min-height: 18px;
-                }
-
-                .blueworx-toggle-message.is-visible {
-                    display: block;
-                }
-            </style>
             <form method="post" action="options.php">
                 <?php settings_fields('blueworx_datatalks_sync'); ?>
                 <div class="blueworx-settings-shell">
@@ -309,7 +124,10 @@ final class BlueWorx_DataTalks_Sync
                                 </div>
                                 <div class="blueworx-config-field">
                                     <label for="blueworx-datatalks-secret-key">Secret Key</label>
-                                    <input class="regular-text" id="blueworx-datatalks-secret-key" name="<?php echo esc_attr(self::OPTION_NAME); ?>[secret_key]" type="password" value="<?php echo esc_attr($settings['secret_key']); ?>">
+                                    <input class="regular-text" id="blueworx-datatalks-secret-key" name="<?php echo esc_attr(self::OPTION_NAME); ?>[secret_key]" type="password" value="" autocomplete="new-password" placeholder="<?php echo $settings['secret_key'] !== '' ? '••••••••••••' : ''; ?>">
+                                    <?php if ($settings['secret_key'] !== '') : ?>
+                                        <p class="description">A secret key is saved. Leave this blank to keep it, or enter a new value to replace it.</p>
+                                    <?php endif; ?>
                                 </div>
                                 <div class="blueworx-config-field">
                                     <label for="blueworx-datatalks-region">Region</label>
@@ -540,6 +358,62 @@ final class BlueWorx_DataTalks_Sync
     }
 
     private function sync_user(int $user_id, string $trigger, array $payload_overrides = [], string $enabled_setting = 'enabled'): void
+    {
+        $settings = $this->get_settings();
+
+        if (($settings[$enabled_setting] ?? '0') !== '1' || !$this->has_required_settings($settings)) {
+            return;
+        }
+
+        $user = get_userdata($user_id);
+        if (!$user) {
+            return;
+        }
+
+        $args = [$user_id, $trigger, $payload_overrides, $enabled_setting];
+
+        if (function_exists('as_enqueue_async_action')) {
+            try {
+                // The enqueue is marked unique, so a falsy id can mean either
+                // "queued" (positive id) or "an identical action is already
+                // pending" (0). Both mean the work is scheduled; only a genuine
+                // failure should fall through to WP-Cron, otherwise we would
+                // double-schedule the same push.
+                $action_id = as_enqueue_async_action(self::SYNC_ACTION, $args, 'blueworx-datatalks', true);
+
+                if ($action_id) {
+                    return;
+                }
+
+                if (
+                    function_exists('as_has_scheduled_action')
+                    && as_has_scheduled_action(self::SYNC_ACTION, $args, 'blueworx-datatalks')
+                ) {
+                    return;
+                }
+            } catch (Throwable $exception) {
+                // Fall back to WordPress Cron below.
+            }
+        }
+
+        $scheduled = wp_schedule_single_event(time(), self::SYNC_ACTION, $args, true);
+
+        if (!is_wp_error($scheduled) && $scheduled) {
+            return;
+        }
+
+        // WP-Cron suppresses an identical event already due within ~10 minutes
+        // and returns a duplicate error/false. That is not a failure: the sync
+        // is already queued, so there is nothing to run inline.
+        if (wp_next_scheduled(self::SYNC_ACTION, $args)) {
+            return;
+        }
+
+        // Last resort: no async runner accepted the job, so run it now.
+        $this->process_queued_sync($user_id, $trigger, $payload_overrides, $enabled_setting);
+    }
+
+    public function process_queued_sync(int $user_id, string $trigger, array $payload_overrides = [], string $enabled_setting = 'enabled'): void
     {
         $settings = $this->get_settings();
 

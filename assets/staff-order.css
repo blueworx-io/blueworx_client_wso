@@ -1,0 +1,8 @@
+.post-type-wso-staff #the-list tr {
+    cursor: move;
+    user-select: none;
+}
+
+.blueworx-staff-order-notice {
+    margin-top: 10px;
+}
