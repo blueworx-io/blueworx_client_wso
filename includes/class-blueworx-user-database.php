@@ -6,6 +6,8 @@ if (!defined('ABSPATH')) {
 
 final class BlueWorx_User_Database
 {
+    use BlueWorx_Acf_Reader;
+
     private const QUERY_VAR = 'blueworx_user_database';
     private const ROUTE_PATH = 'wso-user-database';
     private const REWRITE_VERSION_OPTION = 'blueworx_user_database_rewrite_version';
@@ -713,7 +715,7 @@ final class BlueWorx_User_Database
 
         $acf_values = [];
         foreach (array_keys($acf_fields) as $field_name) {
-            $acf_values[$field_name] = $this->get_acf_value((int) $user->ID, $field_name);
+            $acf_values[$field_name] = $this->acf_user_value((int) $user->ID, $field_name);
         }
 
         return [
@@ -1164,44 +1166,6 @@ final class BlueWorx_User_Database
         $selected = array_values(array_unique(array_map('sanitize_key', $selected)));
 
         return array_intersect_key($available_fields, array_flip($selected));
-    }
-
-    private function get_acf_value(int $user_id, string $field_name): string
-    {
-        $value = null;
-
-        if (function_exists('get_field')) {
-            try {
-                $value = get_field($field_name, 'user_' . $user_id);
-            } catch (Throwable $exception) {
-                $value = null;
-            }
-        }
-
-        if ($value === null) {
-            $value = get_user_meta($user_id, $field_name, true);
-        }
-
-        return $this->format_value($value);
-    }
-
-    private function format_value($value): string
-    {
-        if (is_bool($value)) {
-            return $value ? 'Yes' : 'No';
-        }
-
-        if ($value === null || $value === '') {
-            return '';
-        }
-
-        if (is_scalar($value)) {
-            return sanitize_text_field((string) $value);
-        }
-
-        $json = wp_json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-
-        return $json ? $json : '';
     }
 
     private function protect_csv_value($value): string
