@@ -17,6 +17,8 @@ $blueworx_options = [
     'blueworx_wso_enhancements_settings',
     'blueworx_wso_customer_role_backfilled',
     'blueworx_user_database_rewrite_version',
+    'blueworx_labs_features',        // Phase 0.5: per-snippet feature toggles.
+    'blueworx_federation_course_auth', // Federation API credentials (optional).
 ];
 
 foreach ($blueworx_options as $blueworx_option) {
@@ -25,6 +27,41 @@ foreach ($blueworx_options as $blueworx_option) {
 
 delete_transient('blueworx_user_database_surecart');
 delete_transient('blueworx_user_database_total_users');
+delete_transient('blueworx_labs_count_users'); // Phase 0.4: cached user count.
+
+// Best-effort cleanup of dynamic prefixed transients that cannot be enumerated
+// by name. These are keyed per-user (wso_userdata_*) or per-user-action
+// (wso_export_rl_*) and were registered by the Phase 4 export rate-limiter and
+// Phase 5 userdata cache. Direct $wpdb queries are unavoidable here; this is a
+// one-off uninstall routine.
+global $wpdb;
+
+$prefixes = [
+    '_transient_wso_export_rl_',
+    '_transient_timeout_wso_export_rl_',
+    '_transient_wso_userdata_',
+    '_transient_timeout_wso_userdata_',
+];
+
+foreach ($prefixes as $prefix) {
+    $like = $wpdb->esc_like( $prefix ) . '%';
+    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+    $wpdb->query(
+        $wpdb->prepare(
+            "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s",
+            $like
+        )
+    );
+}
+
+// Remove the export_wso_reports capability that was granted in activate().
+// BlueWorx_Config is not loaded during uninstall, so use the literal string.
+foreach ( [ 'administrator', 'author' ] as $role_slug ) {
+    $role = get_role( $role_slug );
+    if ( null !== $role ) {
+        $role->remove_cap( 'export_wso_reports' );
+    }
+}
 
 // The User Database registered a rewrite rule, so drop it on uninstall.
 flush_rewrite_rules();

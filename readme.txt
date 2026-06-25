@@ -4,7 +4,7 @@ Tags: blueworx, users, api
 Requires at least: 5.8
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.1.2
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,6 +24,9 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 4. Go to **Settings > WSO Enhancements** to view WSO role protections.
 
 == Changelog ==
+
+= 1.2.0 =
+Imported the 24 legacy WSO "Code Snippets" into the plugin as individually toggle-able features, tracked on the renamed "BlueWorx Labs" settings page. Each snippet is now gated by a single `blueworx_labs_features` option so site owners can enable or disable individual behaviours without touching code. Security hardening across the board: the tournament bracket export and Federation API are no longer publicly accessible endpoints; the reporting CSV exports enforce real capability checks (`export_wso_reports`) and nonce verification, with per-user rate-limiting to prevent abuse; ACF field reads are guarded against missing fields; CSV-injection protection is extended to cover whitespace- and tab-prefixed formulas; and all debug output has been removed from production code.
 
 = 1.1.2 =
 Plugin Check compliance pass. Renamed the text domain to the valid "blueworx-client-wso" slug (lowercase and hyphenated) across the plugin headers and all translatable strings. The standalone User Database page now registers and enqueues its CSS/JS through wp_enqueue_style()/wp_enqueue_script() (with the config passed via wp_add_inline_script) instead of hardcoded tags, and prints only its own handles. Bumped the "Tested up to" header to the current WordPress version, and scoped the remaining sniff exceptions (set_time_limit on the streaming CSV export, the WP_User_Query exclude argument, and the fully-prepared dynamic IN() user-email lookup) to precise, documented phpcs:ignore directives.
