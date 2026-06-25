@@ -46,8 +46,10 @@ require_once __DIR__ . '/includes/trait-blueworx-csv-export.php';
 require_once __DIR__ . '/includes/trait-blueworx-user-counts.php';
 require_once __DIR__ . '/includes/class-blueworx-user-database.php';
 require_once __DIR__ . '/includes/class-blueworx-learndash.php';
+require_once __DIR__ . '/includes/class-blueworx-user-screen.php';
 
 new BlueWorx_DataTalks_Sync();
 new BlueWorx_WSO_Enhancements();
 new BlueWorx_User_Database();
 new BlueWorx_LearnDash();
+new BlueWorx_User_Screen();

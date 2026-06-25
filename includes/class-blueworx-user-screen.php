@@ -1,0 +1,129 @@
+<?php
+/**
+ * BlueWorx User Screen — front-end user profile and dashboard features.
+ *
+ * Ports WSO snippets relating to the front-end user experience.
+ * Each feature is gated by BlueWorx_Feature_Registry::enabled().
+ *
+ * Phase 2 tasks ported so far:
+ *   2.1 — snippet 09: [my_acf_user_form] shortcode (acf_profile_form).
+ *
+ * @package BlueWorx_Client_WSO
+ */
+
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+final class BlueWorx_User_Screen
+{
+    use BlueWorx_Acf_Reader;
+    use BlueWorx_User_Counts;
+
+    public function __construct(bool $test_mode = false)
+    {
+        if ($test_mode) {
+            return;
+        }
+
+        // Task 2.1 — snippet 09: front-end ACF user profile form.
+        if (BlueWorx_Feature_Registry::enabled('acf_profile_form')) {
+            add_action('template_redirect', [$this, 'maybe_load_acf_form_head']);
+            add_shortcode('my_acf_user_form', [$this, 'render_acf_user_form']);
+            add_action('wp_enqueue_scripts', [$this, 'register_acf_profile_form_script']);
+        }
+
+        // Tasks 2.2–2.5 will add their own gated hook registrations here.
+    }
+
+    // -------------------------------------------------------------------------
+    // Task 2.1 — snippet 09: front-end ACF user profile form
+    // -------------------------------------------------------------------------
+
+    /**
+     * Call acf_form_head() only on front-end pages that contain the
+     * [my_acf_user_form] shortcode and only for logged-in users.
+     *
+     * Runs on template_redirect (not init) so get_queried_object_id() is
+     * already populated.
+     */
+    public function maybe_load_acf_form_head(): void
+    {
+        if (!is_user_logged_in()) {
+            return;
+        }
+
+        $post_content = (string) get_post_field('post_content', get_queried_object_id());
+        if (!has_shortcode($post_content, 'my_acf_user_form')) {
+            return;
+        }
+
+        if (function_exists('acf_form_head')) {
+            acf_form_head();
+        }
+    }
+
+    /**
+     * Register the ACF profile form JS asset.
+     *
+     * The script is registered here but only enqueued inside render_acf_user_form()
+     * so it loads only on pages that actually render the shortcode.
+     */
+    public function register_acf_profile_form_script(): void
+    {
+        wp_register_script(
+            'blueworx-acf-profile-form',
+            BLUEWORX_CLIENT_WSO_URL . 'assets/acf-profile-form.js',
+            [],
+            BLUEWORX_CLIENT_WSO_VERSION,
+            true // load in footer
+        );
+    }
+
+    /**
+     * [my_acf_user_form field_group="<id>"] shortcode — ported from WSO snippet 09.
+     *
+     * Renders an ACF form scoped to the current user's profile. Returns '' for
+     * guests, empty/missing field_group, or when ACF is unavailable.
+     *
+     * Hardening over original:
+     * - acf_form() guarded with function_exists.
+     * - acf_form_head() scoped to pages with this shortcode via template_redirect.
+     * - Required-field alert JS enqueued via wp_enqueue_script (not echoed inline).
+     *
+     * @param array|string $atts Shortcode attributes.
+     * @return string Rendered form HTML, or ''.
+     */
+    public function render_acf_user_form($atts): string
+    {
+        if (!is_user_logged_in()) {
+            return '';
+        }
+
+        $a = shortcode_atts(
+            ['field_group' => ''],
+            $atts
+        );
+
+        if (empty($a['field_group'])) {
+            return '';
+        }
+
+        if (!function_exists('acf_form')) {
+            return '';
+        }
+
+        $uid = get_current_user_id();
+
+        wp_enqueue_script('blueworx-acf-profile-form');
+
+        ob_start();
+        acf_form([
+            'post_id'      => 'user_' . $uid,
+            'field_groups' => [(int) $a['field_group']],
+            'return'       => add_query_arg('updated', 'true', get_permalink()),
+            'submit_value' => 'Update Profile',
+        ]);
+        return (string) ob_get_clean();
+    }
+}
