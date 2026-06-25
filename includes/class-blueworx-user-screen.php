@@ -49,7 +49,12 @@ final class BlueWorx_User_Screen
             add_action('admin_enqueue_scripts', [$this, 'enqueue_profile_hide_css']);
         }
 
-        // Task 2.5 will add its own gated hook registration here.
+        // Task 2.5 — snippet 22: relabel "Role" as "Level" in admin.
+        if (BlueWorx_Feature_Registry::enabled('role_to_level')) {
+            add_filter('gettext', [$this, 'relabel_role_as_level'], 10, 3);
+            add_action('admin_enqueue_scripts', [$this, 'enqueue_role_to_level_js']);
+        }
+
     }
 
     // -------------------------------------------------------------------------
@@ -242,4 +247,58 @@ final class BlueWorx_User_Screen
         }
         return $output;
     }
+
+    // -------------------------------------------------------------------------
+    // Task 2.5 — snippet 22: relabel "Role" as "Level" in admin
+    // -------------------------------------------------------------------------
+
+    /**
+     * Gettext filter: translate "Role" → "Level" in the WP admin.
+     *
+     * Scoped to is_admin() and the 'default' text domain so it does not
+     * clobber unrelated strings in other domains or on the front end.
+     * Only acts when the already-translated string is exactly "Role".
+     *
+     * Ported from WSO snippet 22 (change_role_text_to_level), hardened:
+     * - Scoped to is_admin() (original had no scope guard).
+     * - Scoped to $domain === 'default' (original checked only $text).
+     *
+     * @param string $translation Already-translated string.
+     * @param string $text        Original English string.
+     * @param string $domain      Text domain.
+     * @return string
+     */
+    public function relabel_role_as_level(string $translation, string $text, string $domain): string
+    {
+        if (is_admin() && $domain === 'default' && $translation === 'Role') {
+            return 'Level';
+        }
+        return $translation;
+    }
+
+    /**
+     * Enqueue the role-to-level JS on profile and user-edit screens.
+     *
+     * The script handles the table label that the gettext filter cannot reach
+     * because it is rendered via JS by WP core. Uses a MutationObserver that
+     * disconnects after the first successful relabel (replacing the original
+     * 1-second setInterval from snippet 22).
+     *
+     * @param string $hook The current admin page hook suffix.
+     */
+    public function enqueue_role_to_level_js(string $hook): void
+    {
+        if ($hook !== 'profile.php' && $hook !== 'user-edit.php') {
+            return;
+        }
+
+        wp_enqueue_script(
+            'blueworx-role-to-level',
+            BLUEWORX_CLIENT_WSO_URL . 'assets/role-to-level.js',
+            [],
+            BLUEWORX_CLIENT_WSO_VERSION,
+            true // load in footer
+        );
+    }
+
 }
