@@ -38,11 +38,23 @@ final class BlueWorx_WSO_Enhancements
         add_action('remove_user_role', [$this, 'restore_customer_role_after_role_removal'], 30, 2);
         add_action('surecart/checkout_confirmed', [$this, 'create_profile_after_checkout'], 20, 2);
         add_filter('surecart/request/model', [$this, 'block_unapproved_level_4_requests'], 10, 2);
+
+        if (BlueWorx_Feature_Registry::enabled('disable_password_emails')) {
+            add_action('init', [$this, 'disable_password_emails']);
+        }
     }
 
     public function add_staff_ordering_support(): void
     {
         add_post_type_support(self::STAFF_POST_TYPE, 'page-attributes');
+    }
+
+    public function disable_password_emails(): void
+    {
+        add_filter('send_password_change_email', '__return_false');
+        add_filter('send_email_change_email', '__return_false');
+        add_filter('retrieve_password_notification_email', '__return_false');
+        remove_action('after_password_reset', 'wp_password_change_notification');
     }
 
     public function enqueue_staff_ordering_assets(string $hook): void
