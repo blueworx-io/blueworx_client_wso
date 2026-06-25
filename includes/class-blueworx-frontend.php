@@ -4,8 +4,9 @@
  *
  * Ports WSO snippets 27 (author_redirect), 48 (hide_category),
  * 30 (hide_weglot_admin), 31 (country_tiers), 52 (login_redirects),
- * 53 (level3_banner), 59 (register_link), and 61 (dashboard_button). Each feature is
- * independently gated by BlueWorx_Feature_Registry::enabled().
+ * 53 (level3_banner), 59 (register_link), 61 (dashboard_button), and
+ * 62 (incomplete_redirect). Each feature is independently gated by
+ * BlueWorx_Feature_Registry::enabled().
  *
  * @package BlueWorx_Client_WSO
  */
@@ -17,6 +18,19 @@ if (!defined('ABSPATH')) {
 final class BlueWorx_Frontend
 {
     use BlueWorx_Acf_Reader;
+
+    /**
+     * ACF field names that must all be non-empty for a profile to be considered
+     * complete. Verbatim set from WSO snippet 62.
+     *
+     * @var list<string>
+     */
+    private const REQUIRED_PROFILE_FIELDS = [
+        'federation',
+        'country',
+        'date_of_birth',
+        'gender',
+    ];
 
     /**
      * Role slug required to see the Level-3 status banner (verbatim from WSO snippet 53).
@@ -94,6 +108,11 @@ final class BlueWorx_Frontend
 
         if (BlueWorx_Feature_Registry::enabled('dashboard_button')) {
             add_shortcode('wso_dashboard_button', [$this, 'render_dashboard_button']);
+        }
+
+        if (BlueWorx_Feature_Registry::enabled('incomplete_redirect')) {
+            add_action('template_redirect', [$this, 'redirect_incomplete_profiles']);
+            add_shortcode('profile_completion_banner', [$this, 'render_profile_completion_banner']);
         }
     }
 
@@ -320,6 +339,136 @@ final class BlueWorx_Frontend
             </span>
         </a>
     </div>';
+    }
+
+    /**
+     * Check whether the given user has completed all required ACF profile fields.
+     *
+     * Memoised per request, keyed by user ID. An empty string from the guarded
+     * trait method (acf_user_value) is treated as incomplete, matching the
+     * original snippet's empty() check.
+     *
+     * Ported from WSO snippet 62 (wso_user_profile_is_complete). Fix over
+     * original: ACF read via guarded trait instead of bare get_field().
+     *
+     * @param int $user_id WordPress user ID.
+     * @return bool True when all required fields are non-empty.
+     */
+    private function is_profile_complete(int $user_id): bool
+    {
+        static $cache = [];
+
+        if (isset($cache[$user_id])) {
+            return $cache[$user_id];
+        }
+
+        if (!$user_id) {
+            return $cache[$user_id] = true;
+        }
+
+        foreach (self::REQUIRED_PROFILE_FIELDS as $field_name) {
+            $value = $this->acf_user_value($user_id, $field_name);
+            if (empty($value)) {
+                return $cache[$user_id] = false;
+            }
+        }
+
+        return $cache[$user_id] = true;
+    }
+
+    /**
+     * Redirect logged-in users to the referee-profile page until all required
+     * ACF fields are completed.
+     *
+     * Ported from WSO snippet 62 (wso_force_profile_completion_redirect).
+     * Hardening over original:
+     *   - Admin bypass uses current_user_can('manage_options') instead of
+     *     current_user_can('administrator') (capability, not role name).
+     *   - DOING_AJAX check replaced with wp_doing_ajax() (modern WP API).
+     *   - $_SERVER['REQUEST_URI'] is wp_unslash'd before use.
+     *   - Redirect target is BlueWorx_Config::REFEREE_PROFILE_URL (constant).
+     *   - ACF read via guarded trait (is_profile_complete helper).
+     * Skip conditions preserved: admin, AJAX, REST, logged-out, manage_options.
+     * Page exemption preserved: no redirect when already on the referee-profile page.
+     */
+    public function redirect_incomplete_profiles(): void
+    {
+        if (is_admin()) {
+            return;
+        }
+
+        if (wp_doing_ajax()) {
+            return;
+        }
+
+        if (defined('REST_REQUEST') && REST_REQUEST) {
+            return;
+        }
+
+        if (!is_user_logged_in()) {
+            return;
+        }
+
+        $user_id = get_current_user_id();
+
+        if (current_user_can('manage_options')) {
+            return;
+        }
+
+        if ($this->is_profile_complete($user_id)) {
+            return;
+        }
+
+        // Allow access to the required profile page itself (verbatim exemption from snippet 62).
+        $required_page_path = wp_parse_url(BlueWorx_Config::REFEREE_PROFILE_URL, PHP_URL_PATH);
+        $current_page_path  = strtok(wp_unslash($_SERVER['REQUEST_URI'] ?? ''), '?'); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated
+        if ($current_page_path === $required_page_path) {
+            return;
+        }
+
+        wp_safe_redirect(BlueWorx_Config::REFEREE_PROFILE_URL);
+        exit;
+    }
+
+    /**
+     * Shortcode handler: [profile_completion_banner]
+     *
+     * Ported from WSO snippet 62 (wso_profile_completion_banner_shortcode).
+     * Renders a yellow warning banner when the current user is logged in but
+     * has not completed all required profile fields. Returns '' otherwise.
+     *
+     * Markup and inline styles are preserved verbatim from snippet 62.
+     * No dynamic user data is interpolated into the output — the message text
+     * is a static translated string via esc_html__().
+     *
+     * @return string
+     */
+    public function render_profile_completion_banner(): string
+    {
+        if (!is_user_logged_in()) {
+            return '';
+        }
+
+        $user_id = get_current_user_id();
+
+        if ($this->is_profile_complete($user_id)) {
+            return '';
+        }
+
+        return '
+        <div style="
+            background: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeeba;
+            padding: 15px 20px;
+            margin-bottom: 20px;
+            border-radius: 6px;
+            font-size: 16px;
+            line-height: 1.5;
+        ">
+            <strong>' . esc_html__('Profile incomplete:', 'blueworx-client-wso') . '</strong> ' . esc_html__('Please complete your federation, country, date of birth, and gender before continuing.', 'blueworx-client-wso') . '
+        </div>
+    ';
     }
 
     /**
