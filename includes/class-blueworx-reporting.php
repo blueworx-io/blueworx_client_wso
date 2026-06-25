@@ -121,6 +121,116 @@ final class BlueWorx_Reporting
     }
 
     // -------------------------------------------------------------------------
+    // Unified export engine (called by 4.3 / 4.4 endpoints — not wired here)
+    // -------------------------------------------------------------------------
+
+    /**
+     * Pre-flight gate for course and tournament export endpoints (task 4.3).
+     *
+     * Enforces, in order:
+     *   1. Capability — current user must hold BlueWorx_Config::EXPORT_CAP
+     *      (replaces the originals' `current_user_can('administrator')` and,
+     *      critically, closes snippet 33's total absence of auth).
+     *   2. Nonce — $_GET['_wpnonce'] must verify against $nonce_action.
+     *   3. Rate-limit — one export per user per 60 s via a per-user transient
+     *      (mirrors snippet 56's wso_export_rl_<id> logic).
+     *
+     * Calls wp_die() and never returns on any failure.
+     *
+     * @param string $nonce_action Nonce action string; defaults to 'wso_export'.
+     */
+    private function guard_export(string $nonce_action = 'wso_export'): void
+    {
+        if (!current_user_can(BlueWorx_Config::EXPORT_CAP)) {
+            wp_die(esc_html__('You do not have permission to export this data.', 'blueworx-client-wso'), 403);
+        }
+
+        if (!wp_verify_nonce(sanitize_text_field(wp_unslash($_GET['_wpnonce'] ?? '')), $nonce_action)) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated
+            wp_die(esc_html__('Security check failed. Please reload the page and try again.', 'blueworx-client-wso'), 403);
+        }
+
+        $rate_key = 'wso_export_rl_' . get_current_user_id();
+
+        if (get_transient($rate_key)) {
+            wp_die(esc_html__('Please wait a moment before downloading another report.', 'blueworx-client-wso'), 429);
+        }
+
+        set_transient($rate_key, 1, 60);
+    }
+
+    /**
+     * Query a MySQL VIEW and stream the result as a CSV download, then exit.
+     *
+     * Auth/nonce are intentionally absent here: guard_export() covers the
+     * course/tournament endpoints (task 4.3); the continent endpoint (task 4.4)
+     * uses a different, region-scoped auth model and calls this method directly
+     * after performing its own checks. Keeping the two concerns separate avoids
+     * doubling up the rate-limit transient on the continent path.
+     *
+     * Batched LIMIT/OFFSET streaming is NOT used: the VIEWs have no primary key
+     * or stable ORDER BY, so reliable offset pagination is not possible. A single
+     * get_results() call is used instead, with the trait's memory/time-limit lift
+     * applied via send_csv_download_headers() to handle large result sets safely.
+     *
+     * $view_name and $filter_column are TRUSTED CONSTANTS supplied by our own
+     * endpoints (never raw user input) and are interpolated with backticks;
+     * only the filter VALUES are bound through $wpdb->prepare().
+     *
+     * @param string      $view_name     MySQL VIEW name (trusted constant).
+     * @param string|null $filter_column Column name to filter on (trusted constant), or null for no filter.
+     * @param array|null  $filter_values Values to match via IN(); null or empty = no filter.
+     * @param string      $filename      CSV filename sent in Content-Disposition.
+     */
+    private function stream_report_csv(string $view_name, ?string $filter_column, ?array $filter_values, string $filename): void
+    {
+        global $wpdb;
+
+        if ($filter_column !== null && !empty($filter_values)) {
+            $placeholders = implode(', ', array_fill(0, count($filter_values), '%s'));
+
+            // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+            $query = $wpdb->prepare(
+                "SELECT * FROM `{$view_name}` WHERE `{$filter_column}` IN ({$placeholders})",
+                ...$filter_values
+            );
+            // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        } else {
+            // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+            $query = "SELECT * FROM `{$view_name}`";
+        }
+
+        // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        $results = $wpdb->get_results($query, ARRAY_A);
+
+        if (empty($results)) {
+            wp_die(esc_html__('No data found.', 'blueworx-client-wso'), 404);
+        }
+
+        if (ob_get_length()) {
+            ob_end_clean();
+        }
+
+        $this->send_csv_download_headers($filename);
+
+        // Streaming a CSV download to the PHP output buffer; the WP_Filesystem
+        // API does not apply to an output stream, so direct stream calls are used.
+        // phpcs:disable WordPress.WP.AlternativeFunctions
+        $output = fopen('php://output', 'w');
+
+        $this->write_csv_bom($output);
+
+        fputcsv($output, array_map([$this, 'protect_csv_value'], array_keys($results[0])));
+
+        foreach ($results as $row) {
+            fputcsv($output, array_map([$this, 'protect_csv_value'], $row));
+        }
+
+        fclose($output);
+        // phpcs:enable WordPress.WP.AlternativeFunctions
+        exit;
+    }
+
+    // -------------------------------------------------------------------------
     // Pure resolver (no WP calls — unit-testable)
     // -------------------------------------------------------------------------
 
