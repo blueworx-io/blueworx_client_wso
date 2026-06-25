@@ -99,6 +99,11 @@ final class BlueWorx_Reporting
         if (BlueWorx_Feature_Registry::enabled('report_continent_export')) {
             add_action('admin_post_blueworx_export_region', [$this, 'export_region']);
         }
+
+        if (BlueWorx_Feature_Registry::enabled('report_buttons')) {
+            add_shortcode('user_reporting_shortcode', [$this, 'render_user_report_button']);
+            add_shortcode('continent_reporting_shortcode', [$this, 'render_continent_report_button']);
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -387,5 +392,101 @@ final class BlueWorx_Reporting
         }
 
         return '';
+    }
+
+    // -------------------------------------------------------------------------
+    // Dashboard shortcodes (task 4.4 — gated by report_buttons)
+    // -------------------------------------------------------------------------
+
+    /**
+     * [user_reporting_shortcode] — national reporting download button (snippet 36).
+     *
+     * Renders a nonced link to admin_post_blueworx_export_courses pre-filtered
+     * to the current user's country. Visible only to users holding EXPORT_CAP
+     * (replaces the original's administrator||author check to match the endpoint).
+     *
+     * Markup (classes, text, rel, target) is preserved verbatim from snippet 36.
+     *
+     * @return string HTML button markup, empty string, or login-required message.
+     */
+    public function render_user_report_button(): string
+    {
+        if (!is_user_logged_in()) {
+            return '<p class="custom-dashboard-button-error">'
+                . esc_html__('Please log in to view this content.', 'blueworx-client-wso')
+                . '</p>';
+        }
+
+        if (!current_user_can(BlueWorx_Config::EXPORT_CAP)) {
+            return '';
+        }
+
+        $country = $this->acf_user_value(get_current_user_id(), 'country');
+
+        $url = wp_nonce_url(
+            add_query_arg(
+                [
+                    'action'  => 'blueworx_export_courses',
+                    'country' => ($country !== '' ? $country : 'default'),
+                ],
+                admin_url('admin-post.php')
+            ),
+            'wso_export'
+        );
+
+        return '
+            <a href="' . esc_url($url) . '"
+               target="_blank"
+               rel="noreferrer noopener">
+                <span class="elementor-cta__button elementor-button elementor-size-">
+                    Download User Report
+                </span>
+            </a>
+        ';
+    }
+
+    /**
+     * [continent_reporting_shortcode] — continent/region download button (snippet 56).
+     *
+     * Renders a nonced link to admin_post_blueworx_export_region for the
+     * current user's resolved region. Hidden when the user has no mapped region.
+     *
+     * Markup (classes, text, rel, target) is preserved verbatim from snippet 56.
+     *
+     * @return string HTML button markup, empty string, or login-required message.
+     */
+    public function render_continent_report_button(): string
+    {
+        if (!is_user_logged_in()) {
+            return '<p class="custom-dashboard-button-error">'
+                . esc_html__('Please log in to view this content.', 'blueworx-client-wso')
+                . '</p>';
+        }
+
+        $country = $this->acf_user_value(get_current_user_id(), 'country');
+        $region  = $this->region_for_country($country);
+
+        if ($region === '') {
+            return '';
+        }
+
+        $url = wp_nonce_url(
+            add_query_arg(
+                [
+                    'action'        => 'blueworx_export_region',
+                    'export_region' => $region,
+                ],
+                admin_url('admin-post.php')
+            ),
+            'wso_export'
+        );
+
+        return sprintf(
+            '<a href="%s" target="_blank" rel="noopener noreferrer">
+            <span class="elementor-cta__button elementor-button">%s</span>
+        </a>',
+            esc_url($url),
+            esc_html__('Download Continent Report', 'blueworx-client-wso')
+        );
     }
 }
