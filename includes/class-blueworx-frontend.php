@@ -4,7 +4,7 @@
  *
  * Ports WSO snippets 27 (author_redirect), 48 (hide_category),
  * 30 (hide_weglot_admin), 31 (country_tiers), 52 (login_redirects),
- * and 53 (level3_banner). Each feature is
+ * 53 (level3_banner), and 59 (register_link). Each feature is
  * independently gated by BlueWorx_Feature_Registry::enabled().
  *
  * @package BlueWorx_Client_WSO
@@ -86,6 +86,10 @@ final class BlueWorx_Frontend
 
         if (BlueWorx_Feature_Registry::enabled('level3_banner')) {
             add_shortcode('acf_show_user', [$this, 'render_level3_banner']);
+        }
+
+        if (BlueWorx_Feature_Registry::enabled('register_link')) {
+            add_shortcode('wso_register_link', [$this, 'render_register_link']);
         }
     }
 
@@ -250,6 +254,40 @@ final class BlueWorx_Frontend
         }
 
         return '';
+    }
+
+    /**
+     * Shortcode handler: [wso_register_link]
+     *
+     * Ported from WSO snippet 59. Shows a PSA OAuth registration link to
+     * logged-out visitors only; returns '' for logged-in users.
+     *
+     * The OAuth URL is built from BlueWorx_Config constants:
+     *   - PSA_OAUTH_BASE      → base URL
+     *   - PSA_OAUTH_CLIENT_ID → client_id param
+     *   - REGISTER_SUCCESS_URL → redirect_uri param
+     * Query parameters (verbatim from snippet 59):
+     *   client_id, redirect_uri, response_type=code, prompt=signup
+     *
+     * @return string
+     */
+    public function render_register_link(): string
+    {
+        if (is_user_logged_in()) {
+            return '';
+        }
+
+        $url = add_query_arg(
+            [
+                'client_id'     => BlueWorx_Config::PSA_OAUTH_CLIENT_ID,
+                'redirect_uri'  => BlueWorx_Config::REGISTER_SUCCESS_URL,
+                'response_type' => 'code',
+                'prompt'        => 'signup',
+            ],
+            BlueWorx_Config::PSA_OAUTH_BASE
+        );
+
+        return '<a href="' . esc_url($url) . '">Register</a>';
     }
 
     /**
