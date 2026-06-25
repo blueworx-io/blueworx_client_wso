@@ -1,0 +1,40 @@
+/*
+ * Admin Users-list screen styles — ported from WSO snippet 15.
+ *
+ * WARNING: The #acf-field_* selectors below are brittle and site-specific.
+ * They target ACF field keys that were generated for this particular site's
+ * ACF configuration. If ACF field keys change (e.g. after a field group
+ * import/export or site migration), these selectors will silently stop
+ * working and must be updated to match the new field key IDs.
+ */
+
+.fixed .column-categories, .fixed .column-rel, .fixed .column-response, .fixed .column-role, .fixed .column-tags {
+    width: 40%;
+}
+#suremembers_access_group_top,
+#suremembers_access_group_bottom,
+input[type="submit"][name="top"],
+input[type="submit"][id="doaction"],
+input[type="submit"][id="doaction2"],
+input[type="submit"][id="bottom"],
+div.alignleft.actions.bulkactions {
+    display: none;
+}
+#bulk-action-selector-top {
+    display: none;
+}
+
+#show-settings-link {
+display: none;
+}
+
+#acf-field_65475d4b10a77,
+#acf-field_64b53587e6efd,
+#acf-field_6498891f05c4d,
+#acf-field_6498892905c4e {
+    pointer-events: none !important;
+    opacity: 0.5; /* This reduces the opacity to indicate the field is disabled */
+}
+
+
+/* Update User Page to have a modern design */

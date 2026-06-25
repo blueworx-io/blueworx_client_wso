@@ -33,7 +33,12 @@ final class BlueWorx_User_Screen
             add_action('wp_enqueue_scripts', [$this, 'register_acf_profile_form_script']);
         }
 
-        // Tasks 2.2–2.5 will add their own gated hook registrations here.
+        // Task 2.2 — snippet 15: admin Users-list CSS.
+        if (BlueWorx_Feature_Registry::enabled('user_list_css')) {
+            add_action('admin_enqueue_scripts', [$this, 'enqueue_user_list_css']);
+        }
+
+        // Tasks 2.3–2.5 will add their own gated hook registrations here.
     }
 
     // -------------------------------------------------------------------------
@@ -125,5 +130,31 @@ final class BlueWorx_User_Screen
             'submit_value' => 'Update Profile',
         ]);
         return (string) ob_get_clean();
+    }
+
+    // -------------------------------------------------------------------------
+    // Task 2.2 — snippet 15: admin Users-list CSS
+    // -------------------------------------------------------------------------
+
+    /**
+     * Enqueue the admin Users-list stylesheet.
+     *
+     * Scoped to users.php only (the WP admin Users list screen).
+     * CSS source: assets/user-screen.css — ported verbatim from WSO snippet 15.
+     *
+     * @param string $hook The current admin page hook suffix.
+     */
+    public function enqueue_user_list_css(string $hook): void
+    {
+        if ($hook !== 'users.php') {
+            return;
+        }
+
+        wp_enqueue_style(
+            'blueworx-user-screen',
+            BLUEWORX_CLIENT_WSO_URL . 'assets/user-screen.css',
+            [],
+            BLUEWORX_CLIENT_WSO_VERSION
+        );
     }
 }
