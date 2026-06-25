@@ -4,7 +4,7 @@
  *
  * Ports WSO snippets 27 (author_redirect), 48 (hide_category),
  * 30 (hide_weglot_admin), 31 (country_tiers), 52 (login_redirects),
- * 53 (level3_banner), and 59 (register_link). Each feature is
+ * 53 (level3_banner), 59 (register_link), and 61 (dashboard_button). Each feature is
  * independently gated by BlueWorx_Feature_Registry::enabled().
  *
  * @package BlueWorx_Client_WSO
@@ -90,6 +90,10 @@ final class BlueWorx_Frontend
 
         if (BlueWorx_Feature_Registry::enabled('register_link')) {
             add_shortcode('wso_register_link', [$this, 'render_register_link']);
+        }
+
+        if (BlueWorx_Feature_Registry::enabled('dashboard_button')) {
+            add_shortcode('wso_dashboard_button', [$this, 'render_dashboard_button']);
         }
     }
 
@@ -288,6 +292,34 @@ final class BlueWorx_Frontend
         );
 
         return '<a href="' . esc_url($url) . '">Register</a>';
+    }
+
+    /**
+     * Shortcode handler: [wso_dashboard_button]
+     *
+     * Ported from WSO snippet 61. Shows a styled dashboard button to
+     * logged-in users only; returns '' for logged-out visitors.
+     *
+     * Link target: BlueWorx_Config::PORTAL_URL
+     * Markup/classes preserved verbatim from snippet 61:
+     *   uicore-cta-wrapper, uicore-btn uicore-inverted, elementor-button-text
+     *
+     * @return string
+     */
+    public function render_dashboard_button(): string
+    {
+        if (!is_user_logged_in()) {
+            return '';
+        }
+
+        return '
+    <div class="uicore-cta-wrapper">
+        <a href="' . esc_url(BlueWorx_Config::PORTAL_URL) . '" target="_self" class="uicore-btn uicore-inverted">
+            <span class="elementor-button-text">
+                Dashboard
+            </span>
+        </a>
+    </div>';
     }
 
     /**
