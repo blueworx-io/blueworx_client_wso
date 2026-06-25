@@ -4,9 +4,9 @@
  *
  * Ports WSO snippets 27 (author_redirect), 48 (hide_category),
  * 30 (hide_weglot_admin), 31 (country_tiers), 52 (login_redirects),
- * 53 (level3_banner), 59 (register_link), 61 (dashboard_button), and
- * 62 (incomplete_redirect). Each feature is independently gated by
- * BlueWorx_Feature_Registry::enabled().
+ * 53 (level3_banner), 59 (register_link), 61 (dashboard_button),
+ * 62 (incomplete_redirect), and 63 (sso_button_text). Each feature is
+ * independently gated by BlueWorx_Feature_Registry::enabled().
  *
  * @package BlueWorx_Client_WSO
  */
@@ -113,6 +113,10 @@ final class BlueWorx_Frontend
         if (BlueWorx_Feature_Registry::enabled('incomplete_redirect')) {
             add_action('template_redirect', [$this, 'redirect_incomplete_profiles']);
             add_shortcode('profile_completion_banner', [$this, 'render_profile_completion_banner']);
+        }
+
+        if (BlueWorx_Feature_Registry::enabled('sso_button_text')) {
+            add_action('wp_enqueue_scripts', [$this, 'enqueue_sso_button_text']);
         }
     }
 
@@ -469,6 +473,41 @@ final class BlueWorx_Frontend
             <strong>' . esc_html__('Profile incomplete:', 'blueworx-client-wso') . '</strong> ' . esc_html__('Please complete your federation, country, date of birth, and gender before continuing.', 'blueworx-client-wso') . '
         </div>
     ';
+    }
+
+    /**
+     * Enqueue the SSO button text script in the front-end <head>.
+     *
+     * Ported from WSO snippet 63. Plugin-Check-clean: uses wp_enqueue_script()
+     * with wp_add_inline_script() instead of echoing a raw <script> tag.
+     * Loaded in the <head> (in_footer = false) to match the original
+     * site-head-js scope. The CSS selector is passed via window.blueworxSso
+     * so the JS file avoids hardcoding it. Console logging from the original
+     * has been intentionally removed. The MutationObserver disconnects on
+     * first successful replacement and is also guarded by a 10-second safety
+     * timeout so it never observes the document indefinitely.
+     */
+    public function enqueue_sso_button_text(): void
+    {
+        if (is_admin()) {
+            return;
+        }
+
+        wp_register_script(
+            'blueworx-sso-button-text',
+            BLUEWORX_CLIENT_WSO_URL . 'assets/sso-button-text.js',
+            [],
+            BLUEWORX_CLIENT_WSO_VERSION,
+            false // load in <head>, matching the original site-head-js scope
+        );
+
+        wp_add_inline_script(
+            'blueworx-sso-button-text',
+            'window.blueworxSso = ' . wp_json_encode(['selector' => BlueWorx_Config::SSO_BUTTON_SELECTOR]) . ';',
+            'before'
+        );
+
+        wp_enqueue_script('blueworx-sso-button-text');
     }
 
     /**
