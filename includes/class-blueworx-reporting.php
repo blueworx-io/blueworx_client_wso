@@ -89,6 +89,10 @@ final class BlueWorx_Reporting
         if (BlueWorx_Feature_Registry::enabled('report_user_export')) {
             add_action('admin_post_blueworx_export_courses', [$this, 'export_courses']);
         }
+
+        if (BlueWorx_Feature_Registry::enabled('report_tournament_export')) {
+            add_action('admin_post_blueworx_export_tournament', [$this, 'export_tournament']);
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -257,6 +261,28 @@ final class BlueWorx_Reporting
         $filename = 'data_export' . ($filter ? '_' . sanitize_file_name($country) : '_all') . '_' . gmdate('F_Y') . '.csv';
 
         $this->stream_report_csv('WSO_Course_Reporting', 'Country', $filter, $filename);
+    }
+
+    /**
+     * admin_post_blueworx_export_tournament — tournament report CSV download.
+     *
+     * Gated by report_tournament_export feature flag (default OFF, constructor)
+     * and EXPORT_CAP capability + wso_export nonce + rate-limit (guard_export).
+     *
+     * Snippet 33 had NO authentication; guard_export() intentionally closes
+     * that public leak. Preserves WSO_Tournament_Reporting view, Tournament
+     * Accreditation filter column, and tournament_export filename stem.
+     */
+    public function export_tournament(): void
+    {
+        $this->guard_export();
+
+        $accreditation = isset($_GET['tournament_accreditation']) ? sanitize_text_field(wp_unslash($_GET['tournament_accreditation'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+
+        $filter   = ($accreditation !== '') ? [$accreditation] : null;
+        $filename = 'tournament_export' . ($filter ? '_' . sanitize_file_name($accreditation) : '') . '_' . gmdate('F_Y') . '.csv';
+
+        $this->stream_report_csv('WSO_Tournament_Reporting', 'Tournament Accreditation', $filter, $filename);
     }
 
     // -------------------------------------------------------------------------
