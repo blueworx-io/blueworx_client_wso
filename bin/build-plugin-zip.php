@@ -24,7 +24,17 @@ if (!class_exists('ZipArchive')) {
 }
 
 $plugin_root = dirname(__DIR__);
-$slug        = basename($plugin_root);
+
+// The packaged slug is intentionally decoupled from the repository folder name.
+// WordPress names the installed plugin folder after the top-level directory
+// inside the zip, and Plugin Check derives the expected Text Domain from that
+// slug. The slug MUST be hyphenated to satisfy two Plugin Check rules at once:
+//   * the Text Domain header may contain only lowercase letters, numbers and
+//     hyphens — an underscore trips `textdomain_invalid_format`, and
+//   * the Text Domain must equal the slug — otherwise `TextDomainMismatch`.
+// The repo folder stays "blueworx_client_wso"; the shipped slug is hyphenated
+// so the installed folder, slug and Text Domain all agree.
+$slug        = 'blueworx-client-wso';
 $zip_path    = dirname($plugin_root) . DIRECTORY_SEPARATOR . $slug . '.zip';
 
 // Production files/dirs to ship, relative to the plugin root.

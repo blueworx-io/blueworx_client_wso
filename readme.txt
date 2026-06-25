@@ -4,7 +4,7 @@ Tags: blueworx, users, api
 Requires at least: 5.8
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.2.3
+Stable tag: 1.2.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,6 +24,9 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 4. Go to **Settings > WSO Enhancements** to view WSO role protections.
 
 == Changelog ==
+
+= 1.2.4 =
+Resolved the Plugin Check text-domain findings at their root. The deployment package now ships under the hyphenated slug folder "blueworx-client-wso/", so the install folder, plugin slug and Text Domain header all match. This satisfies both Plugin Check rules at once — the Text Domain must be lowercase and hyphenated (an underscore trips the invalid-format error), and it must equal the slug (otherwise every translatable string reports a mismatch) — which the previous underscore install folder made mutually exclusive. The build script now packages from an explicit "blueworx-client-wso" slug, independent of the repository folder name, and the duplicate-folder admin notice now names the hyphenated folder.
 
 = 1.2.3 =
 Plugin Check compliance pass. Restored the valid text domain "blueworx-client-wso" (lowercase and hyphenated) in the plugin header and across all translatable strings; the 1.2.2 change to the underscore form "blueworx_client_wso" reintroduced the invalid-text-domain-format error, because the Text Domain header must be lowercase letters, numbers, and hyphens regardless of the install-folder name. Fixed the deployment package so it ships only production files (main plugin file, uninstall routine, includes/, assets/, readme) — the previous archive bundled the entire development workspace (.superpowers/, .claude/, .agents/, docs/, and dotfiles), which was the source of the bulk of the Plugin Check findings. Added a repeatable build script that packages from an explicit allowlist to prevent development files from being shipped again.
