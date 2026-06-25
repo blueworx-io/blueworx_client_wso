@@ -44,7 +44,12 @@ final class BlueWorx_User_Screen
             add_filter('manage_users_custom_column', [$this, 'render_acf_user_column'], 10, 3);
         }
 
-        // Tasks 2.4–2.5 will add their own gated hook registrations here.
+        // Task 2.4 — snippet 21: hide unused profile fields and role nav.
+        if (BlueWorx_Feature_Registry::enabled('hide_profile_fields')) {
+            add_action('admin_enqueue_scripts', [$this, 'enqueue_profile_hide_css']);
+        }
+
+        // Task 2.5 will add its own gated hook registration here.
     }
 
     // -------------------------------------------------------------------------
@@ -136,6 +141,37 @@ final class BlueWorx_User_Screen
             'submit_value' => 'Update Profile',
         ]);
         return (string) ob_get_clean();
+    }
+
+    // -------------------------------------------------------------------------
+    // Task 2.4 — snippet 21: hide unused profile fields and role nav
+    // -------------------------------------------------------------------------
+
+    /**
+     * Enqueue the profile-hide stylesheet.
+     *
+     * Loaded on profile.php, user-edit.php, and users.php so both CSS blocks
+     * (profile :nth-child selectors and .subsubsub role-nav selectors) are
+     * available on every screen where they could apply. Each block only matches
+     * elements present on the relevant screen, so loading both everywhere is
+     * harmless and keeps this feature independent of the user_list_css toggle.
+     *
+     * CSS source: assets/user-profile-hide.css — ported verbatim from WSO snippet 21.
+     *
+     * @param string $hook The current admin page hook suffix.
+     */
+    public function enqueue_profile_hide_css(string $hook): void
+    {
+        if ($hook !== 'profile.php' && $hook !== 'user-edit.php' && $hook !== 'users.php') {
+            return;
+        }
+
+        wp_enqueue_style(
+            'blueworx-user-profile-hide',
+            BLUEWORX_CLIENT_WSO_URL . 'assets/user-profile-hide.css',
+            [],
+            BLUEWORX_CLIENT_WSO_VERSION
+        );
     }
 
     // -------------------------------------------------------------------------
