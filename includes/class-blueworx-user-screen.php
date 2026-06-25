@@ -55,6 +55,10 @@ final class BlueWorx_User_Screen
             add_action('admin_enqueue_scripts', [$this, 'enqueue_role_to_level_js']);
         }
 
+        // Task 2.5 — snippet 29: per-role user totals on Users list.
+        if (BlueWorx_Feature_Registry::enabled('role_totals')) {
+            add_filter('views_users', [$this, 'add_role_total_views']);
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -301,4 +305,67 @@ final class BlueWorx_User_Screen
         );
     }
 
+    // -------------------------------------------------------------------------
+    // Task 2.5 — snippet 29: per-role user totals on Users list
+    // -------------------------------------------------------------------------
+
+    /**
+     * Add per-role user counts to the Views links on the admin Users list.
+     *
+     * Ported from WSO snippet 29 (add_user_counts_by_role), hardened:
+     * - count_users() hoisted out of the loop via $this->cached_count_users()
+     *   (original called count_users() inside the loop on every iteration).
+     * - non_sc_customer derived from totals arithmetic rather than a raw $wpdb
+     *   query (avoids an un-prepared query; count is equivalent for this use).
+     * - All output escaped: esc_url() on hrefs, esc_html() on labels/counts.
+     * - Role list and labels preserved verbatim from snippet 29.
+     *
+     * @param array $views Existing view links from WP core.
+     * @return array Modified view links.
+     */
+    public function add_role_total_views(array $views): array
+    {
+        $roles = [
+            'administrator'         => 'Administrator',
+            'author'                => 'WSO Rep',
+            'sc_customer'           => 'New Referee',
+            'wso_level_0'           => 'WSO Level 0',
+            'wso_level_1'           => 'WSO Level 1',
+            'wso_level_2'           => 'WSO Level 2',
+            'wso_level_3'           => 'WSO Level 3',
+            'wso_appraiser'         => 'WSO Appraiser',
+            'wso_level_45'          => 'WSO Level 4+',
+            'wso_tournament'        => 'WSO Tournament',
+            'wso_introductory'      => 'WSO Introductory',
+            'wso_admin'             => 'WSO Admin',
+            'squash57_-_fast_track' => 'Squash57 - Fast Track',
+            'non_sc_customer'       => 'Non User',
+        ];
+
+        // Hoist count_users() out of the loop — called once, cached for 5 min.
+        $counts = $this->cached_count_users();
+
+        foreach ($roles as $role => $label) {
+            if ($role === 'non_sc_customer') {
+                // Derive non-sc_customer count from totals arithmetic.
+                $total      = (int) ($counts['total_users'] ?? 0);
+                $sc_count   = (int) ($counts['avail_roles']['sc_customer'] ?? 0);
+                $role_count = $total - $sc_count;
+
+                $views[$role] = '<a href="' . esc_url(admin_url('users.php?sc_customer_exclude=1')) . '">'
+                    . esc_html($label)
+                    . ' <span class="count">(' . esc_html((string) $role_count) . ')</span>'
+                    . '</a>';
+            } else {
+                $role_count = (int) ($counts['avail_roles'][$role] ?? 0);
+
+                $views[$role] = '<a href="' . esc_url(admin_url('users.php?role=' . $role)) . '">'
+                    . esc_html($label)
+                    . ' <span class="count">(' . esc_html((string) $role_count) . ')</span>'
+                    . '</a>';
+            }
+        }
+
+        return $views;
+    }
 }
