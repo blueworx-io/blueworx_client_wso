@@ -58,5 +58,45 @@ final class BlueWorx_LearnDash
         return date($atts['format'], $expiry); // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- byte-identical to original snippet
     }
 
-    // render_user_assignments added in Task 1.2
+    /**
+     * Render assignment uploads section on the user's admin profile page.
+     *
+     * Ported from WSO snippet 40. Hardening over original:
+     * - `$user instanceof WP_User` guard added.
+     * - `'no_found_rows' => true` added for performance.
+     * - `rel="noopener noreferrer"` added to target="_blank" link.
+     * - Title and link text escaped with esc_html/esc_url.
+     *
+     * @param WP_User $user The user whose profile is being displayed.
+     */
+    public function render_user_assignments(WP_User $user): void
+    {
+        if (!current_user_can('manage_options') || !($user instanceof WP_User)) {
+            return;
+        }
+
+        $assignments = get_posts([
+            'post_type'      => 'sfwd-assignment',
+            'posts_per_page' => -1,
+            'post_status'    => 'any',
+            'author'         => $user->ID,
+            'no_found_rows'  => true,
+        ]);
+
+        if (empty($assignments)) {
+            return;
+        }
+
+        echo '<h2>' . esc_html__('User Assignments', 'blueworx-client-wso') . '</h2>';
+        echo '<ul>';
+        foreach ($assignments as $assignment) {
+            $edit_link = get_edit_post_link($assignment->ID);
+            if (!$edit_link) {
+                continue;
+            }
+            echo '<li><a href="' . esc_url($edit_link) . '" target="_blank" rel="noopener noreferrer">'
+                . esc_html(get_the_title($assignment)) . '</a></li>';
+        }
+        echo '</ul>';
+    }
 }
