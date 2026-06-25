@@ -63,6 +63,10 @@ final class BlueWorx_Frontend
         if (BlueWorx_Feature_Registry::enabled('country_tiers')) {
             add_filter('body_class', [$this, 'add_country_tier_body_class']);
         }
+
+        if (BlueWorx_Feature_Registry::enabled('login_redirects')) {
+            add_action('template_redirect', [$this, 'handle_login_redirects']);
+        }
     }
 
     /**
@@ -136,6 +140,36 @@ final class BlueWorx_Frontend
             : '';
         $classes[] = $this->resolve_tier($raw);
         return $classes;
+    }
+
+    /**
+     * Redirect logged-in users from portal-login and customer-dashboard pages.
+     *
+     * Ported from WSO snippet 52. Debug console.log blocks from the original
+     * have been intentionally removed — they leaked the current user's roles to
+     * the browser. Redirect logic and targets are preserved exactly:
+     *
+     *   /portal-login/        → /customer-dashboard/ (always, regardless of auth)
+     *   /customer-dashboard/  → /portal/             (logged-in users only)
+     *
+     * URI is normalised (query-string stripped, unslashed) before comparison so
+     * that ?query params do not prevent matching.
+     */
+    public function handle_login_redirects(): void
+    {
+        $uri = strtok(wp_unslash($_SERVER['REQUEST_URI'] ?? ''), '?'); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated
+
+        if ($uri === BlueWorx_Config::PORTAL_LOGIN_PATH) {
+            wp_safe_redirect(BlueWorx_Config::CUSTOMER_DASHBOARD_URL);
+            exit;
+        }
+
+        if (is_user_logged_in()) {
+            if ($uri === BlueWorx_Config::CUSTOMER_DASHBOARD_PATH) {
+                wp_safe_redirect(BlueWorx_Config::PORTAL_URL);
+                exit;
+            }
+        }
     }
 
     /**
