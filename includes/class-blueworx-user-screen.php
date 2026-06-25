@@ -31,6 +31,15 @@ final class BlueWorx_User_Screen
             add_action('template_redirect', [$this, 'maybe_load_acf_form_head']);
             add_shortcode('my_acf_user_form', [$this, 'render_acf_user_form']);
             add_action('wp_enqueue_scripts', [$this, 'register_acf_profile_form_script']);
+
+            // Security hardening: the front-end form is rendered for the current
+            // user, but ACF core resolves the save target itself. These two
+            // filters ensure a non-privileged submitter can never (a) write
+            // another user's profile, nor (b) change the country field that the
+            // region-scoped report export authorises against. Run at a late
+            // priority so this plugin has the final say over the target.
+            add_filter('acf/pre_save_post', [$this, 'clamp_acf_user_form_ownership'], 99);
+            add_filter('acf/update_value/name=country', [$this, 'lock_country_for_non_admins'], 99, 3);
         }
 
         // Task 2.2 — snippet 15: admin Users-list CSS.
@@ -150,6 +159,72 @@ final class BlueWorx_User_Screen
             'submit_value' => 'Update Profile',
         ]);
         return (string) ob_get_clean();
+    }
+
+    /**
+     * acf/pre_save_post — force non-privileged front-end saves onto the
+     * submitter's own user object (IDOR clamp).
+     *
+     * render_acf_user_form() renders the form targeting 'user_<current id>',
+     * but ACF core resolves the save target on its own, and on older ACF
+     * versions that target derives from a tamperable hidden field. Without an
+     * edit_users capability check here, a logged-in user could in principle
+     * post a different 'user_<id>' and overwrite another member's profile.
+     *
+     * Only user-object targets are constrained — post, term, and option saves
+     * (which other ACF forms may legitimately use) pass through unchanged, and
+     * privileged users (edit_users) are never restricted.
+     *
+     * @param int|string $post_id ACF save target (e.g. 'user_42', a post ID, 'option').
+     * @return int|string The (possibly clamped) save target.
+     */
+    public function clamp_acf_user_form_ownership($post_id)
+    {
+        if (is_string($post_id) && strpos($post_id, 'user_') === 0) {
+            if (!current_user_can('edit_users')) {
+                return 'user_' . get_current_user_id();
+            }
+        }
+
+        return $post_id;
+    }
+
+    /**
+     * acf/update_value/name=country — prevent non-privileged users from
+     * changing an already-established country via the front-end profile form.
+     *
+     * The region-scoped report export (BlueWorx_Reporting::export_region)
+     * authorises a user against the region derived from their 'country' field.
+     * If that field were freely self-editable, a user could pivot their export
+     * scope to any region by editing one profile value. This enforces
+     * set-once semantics for non-admins: an empty country may still be set
+     * (so first-time onboarding works), but an existing value is preserved.
+     * Privileged users (edit_users) — e.g. admins on the user-edit screen —
+     * are unaffected and can still correct a member's country.
+     *
+     * @param mixed      $value   Incoming submitted value.
+     * @param int|string $post_id ACF save target.
+     * @param array      $field   ACF field array (unused).
+     * @return mixed The value to store.
+     */
+    public function lock_country_for_non_admins($value, $post_id, $field)
+    {
+        if (current_user_can('edit_users')) {
+            return $value;
+        }
+
+        if (!is_string($post_id) || strpos($post_id, 'user_') !== 0) {
+            return $value;
+        }
+
+        $uid      = (int) substr($post_id, 5);
+        $existing = get_user_meta($uid, 'country', true);
+
+        if (is_string($existing) && $existing !== '') {
+            return $existing;
+        }
+
+        return $value;
     }
 
     // -------------------------------------------------------------------------

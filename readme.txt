@@ -4,7 +4,7 @@ Tags: blueworx, users, api
 Requires at least: 5.8
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.2.0
+Stable tag: 1.2.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,6 +24,9 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 4. Go to **Settings > WSO Enhancements** to view WSO role protections.
 
 == Changelog ==
+
+= 1.2.1 =
+Security hardening for the front-end ACF profile form (snippet 09). Non-privileged submissions are now clamped to the submitter's own user object via an `acf/pre_save_post` filter, so a logged-in user cannot post a different user ID to overwrite another member's profile regardless of the installed ACF version. The `country` field — which the region-scoped report export authorises against — is now set-once for non-admins: a blank value can still be set during onboarding, but an established country is preserved, preventing a user from pivoting their export scope to another region by editing their profile. Administrators (`edit_users`) are unaffected and can still correct a member's country.
 
 = 1.2.0 =
 Imported the 24 legacy WSO "Code Snippets" into the plugin as individually toggle-able features, tracked on the renamed "BlueWorx Labs" settings page. Each snippet is now gated by a single `blueworx_labs_features` option so site owners can enable or disable individual behaviours without touching code. Security hardening across the board: the tournament bracket export and Federation API are no longer publicly accessible endpoints; the reporting CSV exports enforce real capability checks (`export_wso_reports`) and nonce verification, with per-user rate-limiting to prevent abuse; ACF field reads are guarded against missing fields; CSV-injection protection is extended to cover whitespace- and tab-prefixed formulas; and all debug output has been removed from production code.
