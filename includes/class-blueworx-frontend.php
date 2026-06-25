@@ -208,7 +208,7 @@ final class BlueWorx_Frontend
      */
     public function handle_login_redirects(): void
     {
-        $uri = strtok(wp_unslash($_SERVER['REQUEST_URI'] ?? ''), '?'); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated
+        $uri = strtok(sanitize_text_field(wp_unslash($_SERVER['REQUEST_URI'] ?? '')), '?'); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated
 
         if ($uri === BlueWorx_Config::PORTAL_LOGIN_PATH) {
             wp_safe_redirect(BlueWorx_Config::CUSTOMER_DASHBOARD_URL);
@@ -425,7 +425,7 @@ final class BlueWorx_Frontend
 
         // Allow access to the required profile page itself (verbatim exemption from snippet 62).
         $required_page_path = wp_parse_url(BlueWorx_Config::REFEREE_PROFILE_URL, PHP_URL_PATH);
-        $current_page_path  = strtok(wp_unslash($_SERVER['REQUEST_URI'] ?? ''), '?'); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated
+        $current_page_path  = strtok(sanitize_text_field(wp_unslash($_SERVER['REQUEST_URI'] ?? '')), '?'); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated
         if ($current_page_path === $required_page_path) {
             return;
         }
@@ -470,7 +470,7 @@ final class BlueWorx_Frontend
             font-size: 16px;
             line-height: 1.5;
         ">
-            <strong>' . esc_html__('Profile incomplete:', 'blueworx-client-wso') . '</strong> ' . esc_html__('Please complete your federation, country, date of birth, and gender before continuing.', 'blueworx-client-wso') . '
+            <strong>' . esc_html__('Profile incomplete:', 'blueworx_client_wso') . '</strong> ' . esc_html__('Please complete your federation, country, date of birth, and gender before continuing.', 'blueworx_client_wso') . '
         </div>
     ';
     }

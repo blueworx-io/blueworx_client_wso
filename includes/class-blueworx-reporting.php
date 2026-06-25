@@ -156,7 +156,7 @@ final class BlueWorx_Reporting
     private function verify_export_nonce(string $action = 'wso_export'): void
     {
         if (!wp_verify_nonce(sanitize_text_field(wp_unslash($_GET['_wpnonce'] ?? '')), $action)) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated
-            wp_die(esc_html__('Security check failed. Please reload the page and try again.', 'blueworx-client-wso'), 403);
+            wp_die(esc_html__('Security check failed. Please reload the page and try again.', 'blueworx_client_wso'), 403);
         }
     }
 
@@ -170,7 +170,7 @@ final class BlueWorx_Reporting
         $rate_key = 'wso_export_rl_' . get_current_user_id();
 
         if (get_transient($rate_key)) {
-            wp_die(esc_html__('Please wait a moment before downloading another report.', 'blueworx-client-wso'), 429);
+            wp_die(esc_html__('Please wait a moment before downloading another report.', 'blueworx_client_wso'), 429);
         }
 
         set_transient($rate_key, 1, 60);
@@ -194,7 +194,7 @@ final class BlueWorx_Reporting
     private function guard_export(string $nonce_action = 'wso_export'): void
     {
         if (!current_user_can(BlueWorx_Config::EXPORT_CAP)) {
-            wp_die(esc_html__('You do not have permission to export this data.', 'blueworx-client-wso'), 403);
+            wp_die(esc_html__('You do not have permission to export this data.', 'blueworx_client_wso'), 403);
         }
 
         $this->verify_export_nonce($nonce_action);
@@ -238,15 +238,17 @@ final class BlueWorx_Reporting
             );
             // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
         } else {
-            // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+            // $view_name is a trusted constant supplied by our own endpoints (never user
+            // input) and is interpolated with backticks; there are no bound values here.
+            // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
             $query = "SELECT * FROM `{$view_name}`";
         }
 
-        // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
         $results = $wpdb->get_results($query, ARRAY_A);
 
         if (empty($results)) {
-            wp_die(esc_html__('No data found.', 'blueworx-client-wso'), 404);
+            wp_die(esc_html__('No data found.', 'blueworx_client_wso'), 404);
         }
 
         if (ob_get_length()) {
@@ -340,20 +342,20 @@ final class BlueWorx_Reporting
         $region_key = isset($_GET['export_region']) ? sanitize_key(wp_unslash($_GET['export_region'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 
         if (!array_key_exists($region_key, self::REGIONS)) {
-            wp_die(esc_html__('Invalid region specified.', 'blueworx-client-wso'), 400);
+            wp_die(esc_html__('Invalid region specified.', 'blueworx_client_wso'), 400);
         }
 
         // Region-scoped authorisation: privileged users (EXPORT_CAP) may export
         // any region; all other logged-in users may only export their own.
         if (!current_user_can(BlueWorx_Config::EXPORT_CAP)) {
             if (!is_user_logged_in()) {
-                wp_die(esc_html__('You must be logged in to access this feature.', 'blueworx-client-wso'), 403);
+                wp_die(esc_html__('You must be logged in to access this feature.', 'blueworx_client_wso'), 403);
             }
 
             $own = $this->region_for_country($this->acf_user_value(get_current_user_id(), 'country'));
 
             if ($region_key !== $own) {
-                wp_die(esc_html__('You can only export your own region.', 'blueworx-client-wso'), 403);
+                wp_die(esc_html__('You can only export your own region.', 'blueworx_client_wso'), 403);
             }
         }
 
@@ -413,7 +415,7 @@ final class BlueWorx_Reporting
     {
         if (!is_user_logged_in()) {
             return '<p class="custom-dashboard-button-error">'
-                . esc_html__('Please log in to view this content.', 'blueworx-client-wso')
+                . esc_html__('Please log in to view this content.', 'blueworx_client_wso')
                 . '</p>';
         }
 
@@ -459,7 +461,7 @@ final class BlueWorx_Reporting
     {
         if (!is_user_logged_in()) {
             return '<p class="custom-dashboard-button-error">'
-                . esc_html__('Please log in to view this content.', 'blueworx-client-wso')
+                . esc_html__('Please log in to view this content.', 'blueworx_client_wso')
                 . '</p>';
         }
 
@@ -486,7 +488,7 @@ final class BlueWorx_Reporting
             <span class="elementor-cta__button elementor-button">%s</span>
         </a>',
             esc_url($url),
-            esc_html__('Download Continent Report', 'blueworx-client-wso')
+            esc_html__('Download Continent Report', 'blueworx_client_wso')
         );
     }
 }

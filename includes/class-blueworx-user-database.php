@@ -91,8 +91,8 @@ final class BlueWorx_User_Database
 
         if (!current_user_can('manage_options')) {
             wp_die(
-                esc_html__('You do not have permission to view this page.', 'blueworx-client-wso'),
-                esc_html__('Access denied', 'blueworx-client-wso'),
+                esc_html__('You do not have permission to view this page.', 'blueworx_client_wso'),
+                esc_html__('Access denied', 'blueworx_client_wso'),
                 ['response' => 403]
             );
         }
@@ -142,7 +142,7 @@ final class BlueWorx_User_Database
     <meta charset="<?php bloginfo('charset'); ?>">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
-    <title><?php esc_html_e('User Database', 'blueworx-client-wso'); ?></title>
+    <title><?php esc_html_e('User Database', 'blueworx_client_wso'); ?></title>
     <?php wp_print_styles('blueworx-user-database'); ?>
 </head>
 <body class="bwudb-standalone">
@@ -859,7 +859,7 @@ final class BlueWorx_User_Database
             if ($customers_truncated || $subscriptions_truncated) {
                 $message = sprintf(
                     /* translators: %s: maximum number of SureCart records loaded. */
-                    __('Showing the first %s SureCart records; some subscription data was not loaded.', 'blueworx-client-wso'),
+                    __('Showing the first %s SureCart records; some subscription data was not loaded.', 'blueworx_client_wso'),
                     number_format_i18n(self::SURECART_MAX_PAGES * self::SURECART_PER_PAGE)
                 );
             }

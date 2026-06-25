@@ -2,18 +2,18 @@
 /**
  * Plugin Name: BlueWorx Labs | World Squash Officiating
  * Description: Custom BlueWorx WordPress functions, including DataTalks user registration sync.
- * Version: 1.2.1
+ * Version: 1.2.2
  * Author: BlueWorx
  * License: GPLv2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
- * Text Domain: blueworx-client-wso
+ * Text Domain: blueworx_client_wso
  */
 
 if (!defined('ABSPATH')) {
     exit;
 }
 
-define('BLUEWORX_CLIENT_WSO_VERSION', '1.2.1');
+define('BLUEWORX_CLIENT_WSO_VERSION', '1.2.2');
 define('BLUEWORX_CLIENT_WSO_FILE', __FILE__);
 define('BLUEWORX_CLIENT_WSO_DIR', plugin_dir_path(__FILE__));
 define('BLUEWORX_CLIENT_WSO_URL', plugin_dir_url(__FILE__));
@@ -29,7 +29,7 @@ if (
         }
 
         echo '<div class="notice notice-warning"><p>';
-        echo esc_html__('A second copy of Blueworx - WSO Enhancements was detected. Keep only the blueworx_client_wso plugin folder.', 'blueworx-client-wso');
+        echo esc_html__('A second copy of Blueworx - WSO Enhancements was detected. Keep only the blueworx_client_wso plugin folder.', 'blueworx_client_wso');
         echo '</p></div>';
     });
 

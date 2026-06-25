@@ -36,30 +36,30 @@ delete_transient('blueworx_labs_count_users'); // Phase 0.4: cached user count.
 // one-off uninstall routine.
 global $wpdb;
 
-$prefixes = [
+$blueworx_prefixes = [
     '_transient_wso_export_rl_',
     '_transient_timeout_wso_export_rl_',
     '_transient_wso_userdata_',
     '_transient_timeout_wso_userdata_',
 ];
 
-foreach ($prefixes as $prefix) {
-    $like = $wpdb->esc_like( $prefix ) . '%';
+foreach ($blueworx_prefixes as $blueworx_prefix) {
+    $blueworx_like = $wpdb->esc_like( $blueworx_prefix ) . '%';
     // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
     $wpdb->query(
         $wpdb->prepare(
             "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s",
-            $like
+            $blueworx_like
         )
     );
 }
 
 // Remove the export_wso_reports capability that was granted in activate().
 // BlueWorx_Config is not loaded during uninstall, so use the literal string.
-foreach ( [ 'administrator', 'author' ] as $role_slug ) {
-    $role = get_role( $role_slug );
-    if ( null !== $role ) {
-        $role->remove_cap( 'export_wso_reports' );
+foreach ( [ 'administrator', 'author' ] as $blueworx_role_slug ) {
+    $blueworx_role = get_role( $blueworx_role_slug );
+    if ( null !== $blueworx_role ) {
+        $blueworx_role->remove_cap( 'export_wso_reports' );
     }
 }
 

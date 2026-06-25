@@ -149,9 +149,12 @@ final class BlueWorx_Federation_API
         }
 
         // ── 6. Look up user ──────────────────────────────────────────────────
+        // A meta_key/meta_value lookup is required to resolve a referee by their
+        // external federation identifier; the result is bounded to one row and
+        // cached in a transient above, so the slow-query sniffs are suppressed.
         $users = get_users([
-            'meta_key'   => $meta_key,
-            'meta_value' => $meta_value,
+            'meta_key'   => $meta_key,   // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+            'meta_value' => $meta_value, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
             'number'     => 1,
         ]);
 
@@ -191,7 +194,7 @@ final class BlueWorx_Federation_API
         // to avoid this.
         $auth = (string) get_option('blueworx_federation_course_auth', '');
         if ($auth === '') {
-            $auth = (string) ($_SERVER['HTTP_AUTHORIZATION'] ?? '');
+            $auth = sanitize_text_field(wp_unslash($_SERVER['HTTP_AUTHORIZATION'] ?? ''));
         }
 
         $request_args = ['headers' => []];

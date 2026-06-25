@@ -4,7 +4,7 @@ Tags: blueworx, users, api
 Requires at least: 5.8
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.2.1
+Stable tag: 1.2.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,6 +24,9 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 4. Go to **Settings > WSO Enhancements** to view WSO role protections.
 
 == Changelog ==
+
+= 1.2.2 =
+Plugin Check compliance pass. Aligned the text domain to the plugin slug "blueworx_client_wso" across the plugin header and every translatable string (the previous hyphenated "blueworx-client-wso" did not match the install folder). Hardened superglobal handling: the login/profile redirect logic now runs `$_SERVER['REQUEST_URI']` through `sanitize_text_field()`, and the Federation API now unslashes and sanitises the inbound `HTTP_AUTHORIZATION` header before use. Documented and scoped the remaining sniff exceptions — the trusted-constant report VIEW name in the CSV streamer and the bounded, transient-cached user lookup by federation id in the Federation API — to precise phpcs:ignore directives, and prefixed the uninstall routine's local variables with the plugin namespace.
 
 = 1.2.1 =
 Security hardening for the front-end ACF profile form (snippet 09). Non-privileged submissions are now clamped to the submitter's own user object via an `acf/pre_save_post` filter, so a logged-in user cannot post a different user ID to overwrite another member's profile regardless of the installed ACF version. The `country` field — which the region-scoped report export authorises against — is now set-once for non-admins: a blank value can still be set during onboarding, but an established country is preserved, preventing a user from pivoting their export scope to another region by editing their profile. Administrators (`edit_users`) are unaffected and can still correct a member's country.
