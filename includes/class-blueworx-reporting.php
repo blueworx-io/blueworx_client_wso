@@ -85,6 +85,10 @@ final class BlueWorx_Reporting
         }
 
         add_action('admin_init', [$this, 'ensure_export_cap']);
+
+        if (BlueWorx_Feature_Registry::enabled('report_user_export')) {
+            add_action('admin_post_blueworx_export_courses', [$this, 'export_courses']);
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -228,6 +232,31 @@ final class BlueWorx_Reporting
         fclose($output);
         // phpcs:enable WordPress.WP.AlternativeFunctions
         exit;
+    }
+
+    // -------------------------------------------------------------------------
+    // Export endpoints (task 4.3)
+    // -------------------------------------------------------------------------
+
+    /**
+     * admin_post_blueworx_export_courses — course report CSV download.
+     *
+     * Gated by report_user_export feature flag (constructor) and EXPORT_CAP
+     * capability + wso_export nonce + rate-limit (guard_export).
+     *
+     * Preserves snippet 32's view (WSO_Course_Reporting), filter column
+     * (Country), 'default'→all behaviour, and filename stem (data_export).
+     */
+    public function export_courses(): void
+    {
+        $this->guard_export();
+
+        $country = isset($_GET['country']) ? sanitize_text_field(wp_unslash($_GET['country'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+
+        $filter   = ($country !== '' && $country !== 'default') ? [$country] : null;
+        $filename = 'data_export' . ($filter ? '_' . sanitize_file_name($country) : '_all') . '_' . gmdate('F_Y') . '.csv';
+
+        $this->stream_report_csv('WSO_Course_Reporting', 'Country', $filter, $filename);
     }
 
     // -------------------------------------------------------------------------
