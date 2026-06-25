@@ -48,6 +48,7 @@ require_once __DIR__ . '/includes/class-blueworx-user-database.php';
 require_once __DIR__ . '/includes/class-blueworx-learndash.php';
 require_once __DIR__ . '/includes/class-blueworx-user-screen.php';
 require_once __DIR__ . '/includes/class-blueworx-frontend.php';
+require_once __DIR__ . '/includes/class-blueworx-reporting.php';
 
 new BlueWorx_DataTalks_Sync();
 new BlueWorx_WSO_Enhancements();
@@ -55,3 +56,5 @@ new BlueWorx_User_Database();
 new BlueWorx_LearnDash();
 new BlueWorx_User_Screen();
 new BlueWorx_Frontend();
+new BlueWorx_Reporting();
+register_activation_hook(BLUEWORX_CLIENT_WSO_FILE, ['BlueWorx_Reporting', 'activate']);
