@@ -277,7 +277,7 @@ final class BlueWorx_Frontend
 
         // Show content only if NOT self::LEVEL3_PASSED_SENTINEL ('Passed') — case-sensitive, verbatim from snippet 53.
         if ($value !== self::LEVEL3_PASSED_SENTINEL) {
-            return do_shortcode($content);
+            return do_shortcode((string) $content);
         }
 
         return '';
