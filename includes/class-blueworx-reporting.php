@@ -1,10 +1,12 @@
 <?php
 /**
- * BlueWorx Reporting — continent/region export scaffold.
+ * BlueWorx Reporting — export endpoints and dashboard shortcodes.
  *
- * Ports WSO snippet 56 (continent reporting endpoint).
+ * Ports WSO snippets 56 (continent/region export endpoint + button shortcode)
+ * and 36 (national reporting button shortcode).
  * Phase 4.1: export capability registration + region map + pure resolver.
- * Export endpoints are wired in 4.3/4.4 — not yet.
+ * Phase 4.3: course and tournament export endpoints.
+ * Phase 4.4: continent/region export endpoint + reporting dashboard buttons.
  *
  * @package BlueWorx_Client_WSO
  */
@@ -93,6 +95,10 @@ final class BlueWorx_Reporting
         if (BlueWorx_Feature_Registry::enabled('report_tournament_export')) {
             add_action('admin_post_blueworx_export_tournament', [$this, 'export_tournament']);
         }
+
+        if (BlueWorx_Feature_Registry::enabled('report_continent_export')) {
+            add_action('admin_post_blueworx_export_region', [$this, 'export_region']);
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -133,6 +139,39 @@ final class BlueWorx_Reporting
     // -------------------------------------------------------------------------
 
     /**
+     * Verify the export nonce in $_GET['_wpnonce'] against $action.
+     * Calls wp_die(403) and never returns on failure.
+     *
+     * Extracted from guard_export() so the continent endpoint (export_region)
+     * can reuse nonce + rate-limit without also requiring EXPORT_CAP for all
+     * users (region-scoped auth is handled separately there).
+     *
+     * @param string $action Nonce action string; defaults to 'wso_export'.
+     */
+    private function verify_export_nonce(string $action = 'wso_export'): void
+    {
+        if (!wp_verify_nonce(sanitize_text_field(wp_unslash($_GET['_wpnonce'] ?? '')), $action)) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated
+            wp_die(esc_html__('Security check failed. Please reload the page and try again.', 'blueworx-client-wso'), 403);
+        }
+    }
+
+    /**
+     * Enforce a per-user 60-second export rate limit via a transient.
+     * Calls wp_die(429) and never returns if the user is within the window;
+     * otherwise sets the transient and returns.
+     */
+    private function enforce_export_rate_limit(): void
+    {
+        $rate_key = 'wso_export_rl_' . get_current_user_id();
+
+        if (get_transient($rate_key)) {
+            wp_die(esc_html__('Please wait a moment before downloading another report.', 'blueworx-client-wso'), 429);
+        }
+
+        set_transient($rate_key, 1, 60);
+    }
+
+    /**
      * Pre-flight gate for course and tournament export endpoints (task 4.3).
      *
      * Enforces, in order:
@@ -153,17 +192,8 @@ final class BlueWorx_Reporting
             wp_die(esc_html__('You do not have permission to export this data.', 'blueworx-client-wso'), 403);
         }
 
-        if (!wp_verify_nonce(sanitize_text_field(wp_unslash($_GET['_wpnonce'] ?? '')), $nonce_action)) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated
-            wp_die(esc_html__('Security check failed. Please reload the page and try again.', 'blueworx-client-wso'), 403);
-        }
-
-        $rate_key = 'wso_export_rl_' . get_current_user_id();
-
-        if (get_transient($rate_key)) {
-            wp_die(esc_html__('Please wait a moment before downloading another report.', 'blueworx-client-wso'), 429);
-        }
-
-        set_transient($rate_key, 1, 60);
+        $this->verify_export_nonce($nonce_action);
+        $this->enforce_export_rate_limit();
     }
 
     /**
@@ -283,6 +313,53 @@ final class BlueWorx_Reporting
         $filename = 'tournament_export' . ($filter ? '_' . sanitize_file_name($accreditation) : '') . '_' . gmdate('F_Y') . '.csv';
 
         $this->stream_report_csv('WSO_Tournament_Reporting', 'Tournament Accreditation', $filter, $filename);
+    }
+
+    /**
+     * admin_post_blueworx_export_region — continent/region report CSV download.
+     *
+     * Gated by report_continent_export feature flag (constructor).
+     * Auth model differs from guard_export():
+     *   - All logged-in users may export, but only their own region.
+     *   - Users holding EXPORT_CAP may export any valid region.
+     * Both paths share nonce verification and the per-user rate limit.
+     *
+     * Preserves snippet 56's filename stem (data_export_<label>_F_Y.csv),
+     * safe-label sanitisation, region key validation, and WSO_Course_Reporting view.
+     */
+    public function export_region(): void
+    {
+        $this->verify_export_nonce();
+        $this->enforce_export_rate_limit();
+
+        $region_key = isset($_GET['export_region']) ? sanitize_key(wp_unslash($_GET['export_region'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+
+        if (!array_key_exists($region_key, self::REGIONS)) {
+            wp_die(esc_html__('Invalid region specified.', 'blueworx-client-wso'), 400);
+        }
+
+        // Region-scoped authorisation: privileged users (EXPORT_CAP) may export
+        // any region; all other logged-in users may only export their own.
+        if (!current_user_can(BlueWorx_Config::EXPORT_CAP)) {
+            if (!is_user_logged_in()) {
+                wp_die(esc_html__('You must be logged in to access this feature.', 'blueworx-client-wso'), 403);
+            }
+
+            $own = $this->region_for_country($this->acf_user_value(get_current_user_id(), 'country'));
+
+            if ($region_key !== $own) {
+                wp_die(esc_html__('You can only export your own region.', 'blueworx-client-wso'), 403);
+            }
+        }
+
+        $region    = self::REGIONS[$region_key];
+        $countries = $region['countries'];
+        $label     = $region['label'];
+
+        $safe_label = preg_replace('/[^A-Za-z0-9_\-]/', '_', $label);
+        $filename   = 'data_export_' . $safe_label . '_' . gmdate('F_Y') . '.csv';
+
+        $this->stream_report_csv('WSO_Course_Reporting', 'Country', $countries, $filename);
     }
 
     // -------------------------------------------------------------------------
