@@ -38,7 +38,13 @@ final class BlueWorx_User_Screen
             add_action('admin_enqueue_scripts', [$this, 'enqueue_user_list_css']);
         }
 
-        // Tasks 2.3–2.5 will add their own gated hook registrations here.
+        // Task 2.3 — snippet 16: ACF columns on admin Users list.
+        if (BlueWorx_Feature_Registry::enabled('acf_user_columns')) {
+            add_filter('manage_users_columns', [$this, 'add_acf_user_columns']);
+            add_filter('manage_users_custom_column', [$this, 'render_acf_user_column'], 10, 3);
+        }
+
+        // Tasks 2.4–2.5 will add their own gated hook registrations here.
     }
 
     // -------------------------------------------------------------------------
@@ -156,5 +162,48 @@ final class BlueWorx_User_Screen
             [],
             BLUEWORX_CLIENT_WSO_VERSION
         );
+    }
+
+    // -------------------------------------------------------------------------
+    // Task 2.3 — snippet 16: ACF columns on admin Users list
+    // -------------------------------------------------------------------------
+
+    /**
+     * Add Federation and Latest Course columns to the admin Users list.
+     *
+     * Ported from WSO snippet 16 (manage_users_columns). Column keys and labels
+     * are preserved verbatim from the original.
+     *
+     * @param array $columns Existing columns array.
+     * @return array Modified columns array.
+     */
+    public function add_acf_user_columns(array $columns): array
+    {
+        $columns['federation']    = __('Federation', 'blueworx-client-wso');
+        $columns['latest_course'] = __('Latest Course', 'blueworx-client-wso');
+        return $columns;
+    }
+
+    /**
+     * Populate the Federation and Latest Course columns with ACF field values.
+     *
+     * Ported from WSO snippet 16 (manage_users_custom_column). Values are read
+     * via acf_user_value() (guarded + sanitized by BlueWorx_Acf_Reader trait)
+     * and escaped with esc_html() — fixing the stored-XSS gap in the original,
+     * which echoed raw get_field() output.
+     *
+     * Note: manage_users_custom_column is a filter — return the value, do not echo.
+     *
+     * @param string $output      Current column output (empty string for custom columns).
+     * @param string $column_name Current column key.
+     * @param int    $user_id     User ID for the current row.
+     * @return string Column output HTML.
+     */
+    public function render_acf_user_column($output, string $column_name, int $user_id): string
+    {
+        if ($column_name === 'federation' || $column_name === 'latest_course') {
+            return esc_html($this->acf_user_value($user_id, $column_name));
+        }
+        return $output;
     }
 }
