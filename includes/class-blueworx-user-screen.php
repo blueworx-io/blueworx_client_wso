@@ -299,8 +299,8 @@ final class BlueWorx_User_Screen
      */
     public function add_acf_user_columns(array $columns): array
     {
-        $columns['federation']    = __('Federation', 'blueworx_client_wso');
-        $columns['latest_course'] = __('Latest Course', 'blueworx_client_wso');
+        $columns['federation']    = __('Federation', 'blueworx-client-wso');
+        $columns['latest_course'] = __('Latest Course', 'blueworx-client-wso');
         return $columns;
     }
 

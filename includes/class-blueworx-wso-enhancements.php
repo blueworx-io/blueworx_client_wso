@@ -518,7 +518,7 @@ final class BlueWorx_WSO_Enhancements
 
         return new WP_Error(
             'level_4_not_approved',
-            __('You are not approved to upgrade to Level 4/5 yet.', 'blueworx_client_wso'),
+            __('You are not approved to upgrade to Level 4/5 yet.', 'blueworx-client-wso'),
             ['status' => 403]
         );
     }

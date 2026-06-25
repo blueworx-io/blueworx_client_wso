@@ -470,7 +470,7 @@ final class BlueWorx_Frontend
             font-size: 16px;
             line-height: 1.5;
         ">
-            <strong>' . esc_html__('Profile incomplete:', 'blueworx_client_wso') . '</strong> ' . esc_html__('Please complete your federation, country, date of birth, and gender before continuing.', 'blueworx_client_wso') . '
+            <strong>' . esc_html__('Profile incomplete:', 'blueworx-client-wso') . '</strong> ' . esc_html__('Please complete your federation, country, date of birth, and gender before continuing.', 'blueworx-client-wso') . '
         </div>
     ';
     }

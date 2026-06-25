@@ -4,7 +4,7 @@ Tags: blueworx, users, api
 Requires at least: 5.8
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.2.2
+Stable tag: 1.2.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,6 +24,9 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 4. Go to **Settings > WSO Enhancements** to view WSO role protections.
 
 == Changelog ==
+
+= 1.2.3 =
+Plugin Check compliance pass. Restored the valid text domain "blueworx-client-wso" (lowercase and hyphenated) in the plugin header and across all translatable strings; the 1.2.2 change to the underscore form "blueworx_client_wso" reintroduced the invalid-text-domain-format error, because the Text Domain header must be lowercase letters, numbers, and hyphens regardless of the install-folder name. Fixed the deployment package so it ships only production files (main plugin file, uninstall routine, includes/, assets/, readme) — the previous archive bundled the entire development workspace (.superpowers/, .claude/, .agents/, docs/, and dotfiles), which was the source of the bulk of the Plugin Check findings. Added a repeatable build script that packages from an explicit allowlist to prevent development files from being shipped again.
 
 = 1.2.2 =
 Plugin Check compliance pass. Aligned the text domain to the plugin slug "blueworx_client_wso" across the plugin header and every translatable string (the previous hyphenated "blueworx-client-wso" did not match the install folder). Hardened superglobal handling: the login/profile redirect logic now runs `$_SERVER['REQUEST_URI']` through `sanitize_text_field()`, and the Federation API now unslashes and sanitises the inbound `HTTP_AUTHORIZATION` header before use. Documented and scoped the remaining sniff exceptions — the trusted-constant report VIEW name in the CSV streamer and the bounded, transient-cached user lookup by federation id in the Federation API — to precise phpcs:ignore directives, and prefixed the uninstall routine's local variables with the plugin namespace.

@@ -87,7 +87,7 @@ final class BlueWorx_LearnDash
             return;
         }
 
-        echo '<h2>' . esc_html__('User Assignments', 'blueworx_client_wso') . '</h2>';
+        echo '<h2>' . esc_html__('User Assignments', 'blueworx-client-wso') . '</h2>';
         echo '<ul>';
         foreach ($assignments as $assignment) {
             $edit_link = get_edit_post_link($assignment->ID);
