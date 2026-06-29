@@ -17,6 +17,9 @@ final class BlueWorx_User_Database
     private const TOTAL_USERS_CACHE_TTL = 5 * MINUTE_IN_SECONDS;
     private const PER_PAGE_DEFAULT = 25;
     private const EXPORT_BATCH = 500;
+    private const FIELD_VALUES_LIMIT = 200;
+    private const FIELD_VALUES_CACHE_KEY_PREFIX = 'blueworx_user_database_field_values_';
+    private const FIELD_VALUES_CACHE_TTL = 15 * MINUTE_IN_SECONDS;
 
     public function __construct()
     {
@@ -25,6 +28,7 @@ final class BlueWorx_User_Database
         add_filter('query_vars', [$this, 'register_query_var']);
         add_action('template_redirect', [$this, 'maybe_render_standalone_page']);
         add_action('wp_ajax_blueworx_load_user_database', [$this, 'ajax_load_users']);
+        add_action('wp_ajax_blueworx_user_database_field_values', [$this, 'ajax_field_values']);
         add_action('admin_post_blueworx_export_user_database', [$this, 'export_users']);
     }
 
@@ -391,7 +395,7 @@ final class BlueWorx_User_Database
             'total_pages' => max(1, (int) ceil($matching / $per_page)),
             'matching' => $matching,
             'total_users' => $this->count_total_users(),
-            'acf_fields' => $acf_fields,
+            'acf_fields' => $this->public_acf_fields($acf_fields),
         ];
     }
 
@@ -586,6 +590,103 @@ final class BlueWorx_User_Database
         return $total;
     }
 
+    public function ajax_field_values(): void
+    {
+        if (!current_user_can('manage_options')) {
+            wp_send_json_error(['message' => 'You do not have permission to view this data.'], 403);
+        }
+
+        check_ajax_referer('blueworx_user_database', 'nonce');
+
+        $field = sanitize_key((string) ($_POST['field'] ?? ''));
+
+        wp_send_json_success($this->get_field_values($field));
+    }
+
+    /**
+     * Returns the selectable values for one ACF field. Choice-type fields use
+     * their defined choices; text/number fields use the distinct values stored
+     * in user meta, capped and cached. Shape: ['values'=>[['value','label']],
+     * 'truncated'=>bool].
+     */
+    private function get_field_values(string $field): array
+    {
+        $available = $this->get_acf_user_fields();
+
+        if ($field === '' || !isset($available[$field])) {
+            return ['values' => [], 'truncated' => false];
+        }
+
+        $choices = $available[$field]['choices'] ?? [];
+        if (!empty($choices)) {
+            $values = [];
+            foreach ($choices as $value => $label) {
+                $values[] = ['value' => (string) $value, 'label' => (string) $label];
+            }
+
+            return ['values' => $values, 'truncated' => false];
+        }
+
+        $cache_key = $this->field_values_cache_key($field);
+        $cached = get_transient($cache_key);
+        if (is_array($cached)) {
+            return $cached;
+        }
+
+        global $wpdb;
+
+        // Bounded, cached distinct lookup of a single ACF field's stored values
+        // for the filter UI. The LIMIT is one past the cap so truncation can be
+        // detected; the result is cached so this never runs on a plain load.
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        $rows = $wpdb->get_col(
+            $wpdb->prepare(
+                "SELECT DISTINCT meta_value FROM {$wpdb->usermeta} WHERE meta_key = %s AND meta_value <> '' ORDER BY meta_value ASC LIMIT %d",
+                $field,
+                self::FIELD_VALUES_LIMIT + 1
+            )
+        );
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+        $rows = array_map('strval', (array) $rows);
+        $truncated = count($rows) > self::FIELD_VALUES_LIMIT;
+        if ($truncated) {
+            $rows = array_slice($rows, 0, self::FIELD_VALUES_LIMIT);
+        }
+
+        $values = [];
+        foreach ($rows as $row) {
+            $clean = sanitize_text_field($row);
+            if ($clean === '') {
+                continue;
+            }
+            $values[] = ['value' => $clean, 'label' => $clean];
+        }
+
+        $result = ['values' => $values, 'truncated' => $truncated];
+        set_transient($cache_key, $result, self::FIELD_VALUES_CACHE_TTL);
+
+        return $result;
+    }
+
+    private function field_values_cache_key(string $field): string
+    {
+        return self::FIELD_VALUES_CACHE_KEY_PREFIX . md5($field);
+    }
+
+    private function public_acf_fields(array $fields): array
+    {
+        $public = [];
+        foreach ($fields as $name => $field) {
+            $public[$name] = [
+                'label' => $field['label'],
+                'type' => $field['type'],
+            ];
+        }
+
+        return $public;
+    }
+
     private function get_acf_user_fields(): array
     {
         $fields = [];
@@ -601,9 +702,29 @@ final class BlueWorx_User_Database
                         continue;
                     }
 
+                    $type = sanitize_key($field['type'] ?? 'text');
+
+                    // Choice-type fields expose a value=>label map; true_false has
+                    // no choices array but is effectively a 1/0 -> Yes/No choice,
+                    // so synthesise one (its stored meta is '1'/'0', not Yes/No).
+                    $choices = [];
+                    if (!empty($field['choices']) && is_array($field['choices'])) {
+                        foreach ($field['choices'] as $choice_value => $choice_label) {
+                            $choices[(string) $choice_value] = sanitize_text_field((string) $choice_label);
+                        }
+                    } elseif ($type === 'true_false') {
+                        $choices = ['1' => 'Yes', '0' => 'No'];
+                    }
+
+                    // Field types whose meta is stored as a serialized array.
+                    $multiple = $type === 'checkbox'
+                        || (!empty($field['multiple']) && in_array($type, ['select', 'post_object', 'user'], true));
+
                     $fields[sanitize_key($field['name'])] = [
                         'label' => sanitize_text_field($field['label'] ?? $field['name']),
-                        'type' => sanitize_key($field['type'] ?? 'text'),
+                        'type' => $type,
+                        'choices' => $choices,
+                        'multiple' => $multiple,
                     ];
                 }
             }
@@ -622,6 +743,8 @@ final class BlueWorx_User_Database
                 $fields[$field_name] = [
                     'label' => $label,
                     'type' => 'text',
+                    'choices' => [],
+                    'multiple' => false,
                 ];
             }
         }
