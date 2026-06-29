@@ -25,7 +25,6 @@ foreach ($blueworx_options as $blueworx_option) {
     delete_option($blueworx_option);
 }
 
-delete_transient('blueworx_user_database_surecart');
 delete_transient('blueworx_user_database_total_users');
 delete_transient('blueworx_labs_count_users'); // Phase 0.4: cached user count.
 

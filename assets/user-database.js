@@ -18,7 +18,6 @@
     const elements = {
         search: document.getElementById('bwudb-search'),
         role: document.getElementById('bwudb-role'),
-        subscription: document.getElementById('bwudb-subscription'),
         perPage: document.getElementById('bwudb-per-page'),
         head: document.getElementById('bwudb-table-head'),
         body: document.getElementById('bwudb-table-body'),
@@ -27,21 +26,18 @@
         pageLabel: document.getElementById('bwudb-page-label'),
         results: document.getElementById('bwudb-results'),
         exportLink: document.getElementById('bwudb-export'),
-        refresh: document.getElementById('bwudb-refresh-surecart'),
         columnsToggle: document.getElementById('bwudb-columns-toggle'),
         columns: document.getElementById('bwudb-columns'),
         notice: document.getElementById('bwudb-notice'),
         totalUsers: document.getElementById('bwudb-total-users'),
-        matchingUsers: document.getElementById('bwudb-matching-users'),
-        activeSubscriptions: document.getElementById('bwudb-active-subscriptions'),
-        surecartUpdated: document.getElementById('bwudb-surecart-updated')
+        matchingUsers: document.getElementById('bwudb-matching-users')
     };
 
     let searchTimer = 0;
 
     // Only these columns can be sorted in SQL without loading every user, so
-    // they are the only clickable headers. Role, subscription, plan, renewal
-    // and ACF columns are display-only.
+    // they are the only clickable headers. Role and ACF columns are
+    // display-only.
     const SORTABLE = {
         name: true,
         email: true,
@@ -54,19 +50,17 @@
         });
     }
 
-    function requestParams(refreshSureCart) {
+    function requestParams() {
         const params = new URLSearchParams({
             action: 'blueworx_load_user_database',
             nonce: config.nonce,
             search: elements.search.value.trim(),
             role: elements.role.value,
-            subscription: elements.subscription.value,
             page: String(state.page),
             per_page: String(state.perPage),
             sort: state.sort,
             order: state.order,
-            acf_fields_set: '1',
-            refresh_surecart: refreshSureCart ? '1' : ''
+            acf_fields_set: '1'
         });
 
         selectedAcfFields().forEach(function (field) {
@@ -76,7 +70,7 @@
         return params;
     }
 
-    async function loadUsers(refreshSureCart) {
+    async function loadUsers() {
         if (state.loading) {
             return;
         }
@@ -92,7 +86,7 @@
                 headers: {
                     'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8'
                 },
-                body: requestParams(refreshSureCart).toString()
+                body: requestParams().toString()
             });
             const result = await response.json();
 
@@ -114,7 +108,6 @@
 
     function setLoading(loading) {
         document.querySelector('.bwudb-panel').classList.toggle('is-loading', loading);
-        elements.refresh.disabled = loading;
         elements.prev.disabled = loading || !state.data || state.page <= 1;
         elements.next.disabled = loading || !state.data || state.page >= state.data.total_pages;
     }
@@ -125,18 +118,12 @@
 
         elements.totalUsers.textContent = formatNumber(data.total_users);
         elements.matchingUsers.textContent = formatNumber(data.matching);
-        elements.activeSubscriptions.textContent = data.surecart.loaded ? formatNumber(data.active_subscriptions) : '—';
-        elements.surecartUpdated.textContent = surecartUpdatedLabel(data.surecart);
         elements.results.textContent = data.matching
             ? 'Showing ' + formatNumber(((data.page - 1) * data.per_page) + 1) + '–' + formatNumber(Math.min(data.page * data.per_page, data.matching)) + ' of ' + formatNumber(data.matching)
             : 'No matching users';
         elements.pageLabel.textContent = 'Page ' + data.page + ' of ' + data.total_pages;
         elements.prev.disabled = data.page <= 1;
         elements.next.disabled = data.page >= data.total_pages;
-
-        if (data.surecart.message) {
-            showNotice(data.surecart.message, 'warning');
-        }
 
         updateExportLink();
     }
@@ -146,9 +133,6 @@
             ['name', 'User'],
             ['email', 'Email'],
             ['role', 'Role'],
-            ['subscription', 'Subscription'],
-            ['plan', 'Plan'],
-            ['renewal', 'Renews'],
             ['registered', 'Joined']
         ];
 
@@ -205,9 +189,6 @@
 
             appendTextCell(tableRow, row.email, 'bwudb-email');
             appendTextCell(tableRow, row.role || '—');
-            appendStatusCell(tableRow, row.subscription);
-            appendTextCell(tableRow, row.plan || '—');
-            appendTextCell(tableRow, row.renewal || '—');
             appendTextCell(tableRow, row.registered || '—');
 
             Object.keys(acfFields).forEach(function (fieldName) {
@@ -229,44 +210,12 @@
         row.appendChild(cell);
     }
 
-    function appendStatusCell(row, status) {
-        const cell = document.createElement('td');
-
-        // Empty status means SureCart data was not loaded for this view.
-        if (!status) {
-            cell.textContent = '—';
-            row.appendChild(cell);
-            return;
-        }
-
-        const badge = document.createElement('span');
-        const label = status === 'none' ? 'None' : status.replace(/_/g, ' ');
-
-        badge.className = 'bwudb-status is-' + status.replace(/[^a-z0-9_-]/g, '');
-        badge.textContent = label;
-        cell.appendChild(badge);
-        row.appendChild(cell);
-    }
-
-    function surecartUpdatedLabel(surecart) {
-        if (surecart.loaded && surecart.updated) {
-            return surecart.updated;
-        }
-
-        if (!surecart.available) {
-            return 'Not installed';
-        }
-
-        return 'Not loaded';
-    }
-
     function updateExportLink() {
         const params = new URLSearchParams({
             action: 'blueworx_export_user_database',
             nonce: config.exportNonce,
             search: elements.search.value.trim(),
             role: elements.role.value,
-            subscription: elements.subscription.value,
             sort: state.sort,
             order: state.order,
             acf_fields_set: '1',
@@ -299,21 +248,21 @@
         window.clearTimeout(searchTimer);
         searchTimer = window.setTimeout(function () {
             state.page = 1;
-            loadUsers(false);
+            loadUsers();
         }, 300);
     });
 
-    [elements.role, elements.subscription, elements.perPage].forEach(function (element) {
+    [elements.role, elements.perPage].forEach(function (element) {
         element.addEventListener('change', function () {
             state.page = 1;
             state.perPage = Number(elements.perPage.value);
-            loadUsers(false);
+            loadUsers();
         });
     });
 
     elements.columns.addEventListener('change', function () {
         state.page = 1;
-        loadUsers(false);
+        loadUsers();
     });
 
     elements.columnsToggle.addEventListener('click', function () {
@@ -343,27 +292,23 @@
         }
 
         state.page = 1;
-        loadUsers(false);
+        loadUsers();
     });
 
     elements.prev.addEventListener('click', function () {
         if (state.page > 1) {
             state.page--;
-            loadUsers(false);
+            loadUsers();
         }
     });
 
     elements.next.addEventListener('click', function () {
         if (state.data && state.page < state.data.total_pages) {
             state.page++;
-            loadUsers(false);
+            loadUsers();
         }
     });
 
-    elements.refresh.addEventListener('click', function () {
-        loadUsers(true);
-    });
-
     state.perPage = Number(elements.perPage.value);
-    loadUsers(false);
+    loadUsers();
 }());

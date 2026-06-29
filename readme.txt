@@ -4,7 +4,7 @@ Tags: blueworx, users, api
 Requires at least: 5.8
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.2.4
+Stable tag: 1.3.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,6 +24,12 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 4. Go to **Settings > WSO Enhancements** to view WSO role protections.
 
 == Changelog ==
+
+= 1.3.1 =
+User Database page (/wso-user-database/) presentation tweaks: the Weglot language switcher injected into the standalone front-end page is now hidden (the page is admin-only), and the search/filter bar is now pinned to the top of the page while scrolling the user table.
+
+= 1.3.0 =
+Removed the SureCart integration from the User Database page (/wso-user-database/). The standalone table and CSV export now show WordPress and ACF user data only — the Subscription, Plan and Renews columns, the subscription status filter, the "Active subscriptions" and "SureCart updated" stat cards, and the "Refresh SureCart" button have all been removed, along with the on-demand SureCart customer/subscription fetch, its 15-minute snapshot cache and the matching uninstall cleanup. The site-wide SureCart features (the sc_customer customer role, paid-checkout WordPress profile creation, the Level 4/5 upgrade guard and the portal login redirects) are unchanged.
 
 = 1.2.4 =
 Resolved the Plugin Check text-domain findings at their root. The deployment package now ships under the hyphenated slug folder "blueworx-client-wso/", so the install folder, plugin slug and Text Domain header all match. This satisfies both Plugin Check rules at once — the Text Domain must be lowercase and hyphenated (an underscore trips the invalid-format error), and it must equal the slug (otherwise every translatable string reports a mismatch) — which the previous underscore install folder made mutually exclusive. The build script now packages from an explicit "blueworx-client-wso" slug, independent of the repository folder name, and the duplicate-folder admin notice now names the hyphenated folder.

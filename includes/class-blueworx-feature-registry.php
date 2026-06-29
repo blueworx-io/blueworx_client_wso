@@ -265,7 +265,7 @@ final class BlueWorx_Feature_Registry
                     [
                         'slug'        => 'user_database',
                         'name'        => 'User Database',
-                        'description' => 'Standalone user intelligence table, CSV export and SureCart snapshot.',
+                        'description' => 'Standalone user intelligence table and CSV export.',
                         'default'     => '1',
                         'lock'        => true,
                     ],

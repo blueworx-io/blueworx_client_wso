@@ -71,10 +71,12 @@
     z-index: 1;
 }
 
-.bwudb .bwudb-refresh,
 .bwudb .bwudb-export {
     align-items: center;
+    background: var(--bw-accent);
+    border-color: var(--bw-accent);
     border-radius: 6px;
+    color: #17211c;
     display: inline-flex;
     font-weight: 600;
     justify-content: center;
@@ -82,24 +84,12 @@
     padding: 0 16px;
 }
 
-.bwudb .bwudb-refresh {
-    background: transparent;
-    border-color: #65716a;
-    color: #fff;
-}
-
-.bwudb .bwudb-export {
-    background: var(--bw-accent);
-    border-color: var(--bw-accent);
-    color: #17211c;
-}
-
 .bwudb-stats {
     background: var(--bw-card);
     border: 1px solid var(--bw-line);
     border-top: 0;
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(2, 1fr);
 }
 
 .bwudb-stats article {
@@ -123,12 +113,6 @@
     font-family: Georgia, "Times New Roman", serif;
     font-size: 29px;
     font-weight: 400;
-}
-
-.bwudb-stats .bwudb-stat-small {
-    font-family: inherit;
-    font-size: 15px;
-    font-weight: 600;
 }
 
 .bwudb-panel {
@@ -161,8 +145,11 @@
     border-bottom: 1px solid var(--bw-line);
     display: grid;
     gap: 12px;
-    grid-template-columns: minmax(260px, 2fr) minmax(150px, 1fr) minmax(170px, 1fr) auto auto;
+    grid-template-columns: minmax(260px, 2fr) minmax(150px, 1fr) auto auto;
     padding: 18px 20px;
+    position: sticky;
+    top: 0;
+    z-index: 30;
 }
 
 .bwudb-filters label > span {
@@ -253,7 +240,7 @@
 
 .bwudb-table {
     border-collapse: collapse;
-    min-width: 1120px;
+    min-width: 900px;
     width: 100%;
 }
 
@@ -324,40 +311,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-}
-
-.bwudb-status {
-    background: #eef1ef;
-    border-radius: 999px;
-    color: #56605a;
-    display: inline-block;
-    font-size: 10px;
-    font-weight: 800;
-    letter-spacing: 0.05em;
-    padding: 5px 9px;
-    text-transform: uppercase;
-    white-space: nowrap;
-}
-
-.bwudb-status.is-active {
-    background: #def5e6;
-    color: #17643a;
-}
-
-.bwudb-status.is-trialing {
-    background: #e4f1ff;
-    color: #185c91;
-}
-
-.bwudb-status.is-past_due,
-.bwudb-status.is-unpaid {
-    background: #fff0cf;
-    color: #7a5200;
-}
-
-.bwudb-status.is-canceled {
-    background: #f7e4e4;
-    color: #8b3030;
 }
 
 .bwudb-loading,
@@ -555,4 +508,11 @@ body.bwudb-standalone {
     position: absolute;
     white-space: nowrap;
     width: 1px;
+}
+
+/* Weglot injects a language switcher into this front-end page; the User
+   Database is admin-only, so hide it here. */
+.bwudb-standalone .weglot-dropdown,
+.bwudb-standalone aside.country-selector {
+    display: none !important;
 }
