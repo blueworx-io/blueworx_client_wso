@@ -497,6 +497,11 @@ final class BlueWorx_User_Database
             $values = $config['values'];
 
             if (empty($config['multiple'])) {
+                // Scalar field: exact match against any selected value. This
+                // matches only users with a stored meta row equal to a selected
+                // value; users who never saved the field (no meta row) are not
+                // matched even when the column would display a default — e.g. a
+                // true_false field renders unset as "No" but has no '0' row.
                 $meta_query[] = [
                     'key' => $field,
                     'value' => $values,
@@ -734,6 +739,16 @@ final class BlueWorx_User_Database
             }
 
             return ['values' => $values, 'truncated' => false];
+        }
+
+        // A multi-value (serialized) field with no choices cannot yield useful
+        // selectable values from a DISTINCT scan — it would return raw
+        // serialized blobs — so report none rather than scanning. Built-in
+        // multi-value fields (checkbox / multi-select) always carry choices and
+        // are handled above; this guards a field registered via the
+        // blueworx_user_database_acf_fields filter as multiple without choices.
+        if (!empty($available[$field]['multiple'])) {
+            return ['values' => [], 'truncated' => false];
         }
 
         $cache_key = $this->field_values_cache_key($field);
