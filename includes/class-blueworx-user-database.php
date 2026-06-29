@@ -20,6 +20,15 @@ final class BlueWorx_User_Database
     private const FIELD_VALUES_LIMIT = 200;
     private const FIELD_VALUES_CACHE_KEY_PREFIX = 'blueworx_user_database_field_values_';
     private const FIELD_VALUES_CACHE_TTL = 15 * MINUTE_IN_SECONDS;
+    private const FILTERABLE_FIELDS = [
+        'country',
+        'federation',
+        'level_3_status',
+        'level_4_approved',
+        'psa_group_communications',
+        'tournament_accreditation',
+        'latest_course',
+    ];
 
     public function __construct()
     {
@@ -407,9 +416,9 @@ final class BlueWorx_User_Database
     {
         $sort = sanitize_key((string) ($request['sort'] ?? 'registered'));
         $order = strtolower((string) ($request['order'] ?? 'desc')) === 'asc' ? 'asc' : 'desc';
-        [$orderby, $order] = $this->resolve_orderby($sort, $order);
 
         $fields = $this->get_acf_user_fields();
+        [$orderby, $order, $sort_meta] = $this->resolve_orderby($sort, $order, $fields);
 
         return [
             'search' => sanitize_text_field((string) ($request['search'] ?? '')),
@@ -417,6 +426,8 @@ final class BlueWorx_User_Database
             'sort' => $sort,
             'order' => $order,
             'orderby' => $orderby,
+            'sort_meta' => $sort_meta,
+            'sort_meta_numeric' => $sort_meta !== '' && (($fields[$sort_meta]['type'] ?? '') === 'number'),
             'page' => max(1, absint($request['page'] ?? 1)),
             'per_page' => $this->sanitize_per_page($request['per_page'] ?? self::PER_PAGE_DEFAULT),
             'acf_fields' => $this->get_selected_acf_fields($request, $fields),
@@ -525,11 +536,14 @@ final class BlueWorx_User_Database
     }
 
     /**
-     * Maps a column key to a column WP_User_Query can sort in SQL. Columns that
-     * live outside the users table (role, ACF) are not sortable without loading
-     * every user, so they fall back to a stable default.
+     * Maps a column key to ordering. Users-table columns sort directly; an
+     * "acf_<field>" key sorts by that field's stored meta value (handled via a
+     * named meta_query clause in build_base_query_args, referenced as
+     * 'bwudb_sort'). Returns [$orderby, $order, $sort_meta] where $sort_meta is
+     * the ACF field name to sort by, or '' for a users-table sort. Role is not
+     * sortable and falls back to the default.
      */
-    private function resolve_orderby(string $sort, string $order): array
+    private function resolve_orderby(string $sort, string $order, array $fields): array
     {
         $map = [
             'name' => 'display_name',
@@ -540,10 +554,17 @@ final class BlueWorx_User_Database
         ];
 
         if (isset($map[$sort])) {
-            return [$map[$sort], $order];
+            return [$map[$sort], $order, ''];
         }
 
-        return ['registered', 'desc'];
+        if (strpos($sort, 'acf_') === 0) {
+            $field = substr($sort, 4);
+            if (isset($fields[$field])) {
+                return ['bwudb_sort', $order, $field];
+            }
+        }
+
+        return ['registered', 'desc', ''];
     }
 
     private function sanitize_per_page($value): int
@@ -558,7 +579,7 @@ final class BlueWorx_User_Database
      * both the on-screen page query and the CSV export batches so the two can
      * never disagree about which users a filter matches.
      */
-    private function build_base_query_args(array $params): array
+    private function build_base_query_args(array $params, bool $with_sort = true): array
     {
         $args = [
             'fields' => 'ID',
@@ -576,6 +597,29 @@ final class BlueWorx_User_Database
         }
 
         $meta_query = $this->build_meta_query($params['acf_filter'] ?? []);
+
+        // Sort by an ACF column's stored value while still including users who
+        // have no value for it (the OR NOT EXISTS branch). The named 'bwudb_sort'
+        // clause is what $params['orderby'] references for this case.
+        if ($with_sort && ($params['sort_meta'] ?? '') !== '') {
+            if (empty($meta_query)) {
+                $meta_query = ['relation' => 'AND'];
+            }
+
+            $meta_query[] = [
+                'relation' => 'OR',
+                'bwudb_sort' => [
+                    'key' => $params['sort_meta'],
+                    'compare' => 'EXISTS',
+                    'type' => !empty($params['sort_meta_numeric']) ? 'NUMERIC' : 'CHAR',
+                ],
+                'bwudb_sort_missing' => [
+                    'key' => $params['sort_meta'],
+                    'compare' => 'NOT EXISTS',
+                ],
+            ];
+        }
+
         if (!empty($meta_query)) {
             // Admin-only, paginated query; meta_query over user meta is the
             // intended mechanism here.
@@ -597,7 +641,7 @@ final class BlueWorx_User_Database
 
     private function build_export_batch_args(array $params, int $page): array
     {
-        $args = $this->build_base_query_args($params);
+        $args = $this->build_base_query_args($params, false);
         $args['number'] = self::EXPORT_BATCH;
         $args['offset'] = ($page - 1) * self::EXPORT_BATCH;
         $args['count_total'] = false;
@@ -814,6 +858,7 @@ final class BlueWorx_User_Database
     private function get_acf_user_fields(): array
     {
         $fields = [];
+        $filterable = array_map('sanitize_key', (array) apply_filters('blueworx_user_database_filterable_fields', self::FILTERABLE_FIELDS));
 
         if (function_exists('acf_get_field_groups') && function_exists('acf_get_fields')) {
             foreach ((array) acf_get_field_groups() as $group) {
@@ -826,6 +871,7 @@ final class BlueWorx_User_Database
                         continue;
                     }
 
+                    $name = sanitize_key($field['name']);
                     $type = sanitize_key($field['type'] ?? 'text');
 
                     // Choice-type fields expose a value=>label map; true_false has
@@ -844,11 +890,12 @@ final class BlueWorx_User_Database
                     $multiple = $type === 'checkbox'
                         || (!empty($field['multiple']) && in_array($type, ['select', 'post_object', 'user'], true));
 
-                    $fields[sanitize_key($field['name'])] = [
+                    $fields[$name] = [
                         'label' => sanitize_text_field($field['label'] ?? $field['name']),
                         'type' => $type,
                         'choices' => $choices,
                         'multiple' => $multiple,
+                        'filterable' => in_array($name, $filterable, true),
                     ];
                 }
             }
@@ -869,6 +916,7 @@ final class BlueWorx_User_Database
                     'type' => 'text',
                     'choices' => [],
                     'multiple' => false,
+                    'filterable' => in_array($field_name, $filterable, true),
                 ];
             }
         }
@@ -896,7 +944,7 @@ final class BlueWorx_User_Database
 
     private function get_default_acf_fields(array $fields): array
     {
-        $preferred = ['psa_membership_id_2025', 'federation', 'level_3_status', 'level_4_approved'];
+        $preferred = array_map('sanitize_key', (array) apply_filters('blueworx_user_database_filterable_fields', self::FILTERABLE_FIELDS));
         $selected = array_values(array_intersect($preferred, array_keys($fields)));
 
         if (empty($selected)) {
