@@ -405,6 +405,8 @@ final class BlueWorx_User_Database
         $order = strtolower((string) ($request['order'] ?? 'desc')) === 'asc' ? 'asc' : 'desc';
         [$orderby, $order] = $this->resolve_orderby($sort, $order);
 
+        $fields = $this->get_acf_user_fields();
+
         return [
             'search' => sanitize_text_field((string) ($request['search'] ?? '')),
             'role' => sanitize_key((string) ($request['role'] ?? '')),
@@ -413,8 +415,104 @@ final class BlueWorx_User_Database
             'orderby' => $orderby,
             'page' => max(1, absint($request['page'] ?? 1)),
             'per_page' => $this->sanitize_per_page($request['per_page'] ?? self::PER_PAGE_DEFAULT),
-            'acf_fields' => $this->get_selected_acf_fields($request, $this->get_acf_user_fields()),
+            'acf_fields' => $this->get_selected_acf_fields($request, $fields),
+            'acf_filter' => $this->parse_acf_filter($request, $fields),
         ];
+    }
+
+    /**
+     * Validates the requested per-field value selections. Drops unknown fields,
+     * non-array value lists, and (for choice fields) values the field does not
+     * define. Returns map of field => ['values'=>string[], 'multiple'=>bool].
+     */
+    private function parse_acf_filter(array $request, array $available_fields): array
+    {
+        $raw = $request['acf_filter'] ?? [];
+        if (!is_array($raw)) {
+            return [];
+        }
+
+        $filters = [];
+
+        foreach ($raw as $field => $values) {
+            $field = sanitize_key((string) $field);
+
+            if (!isset($available_fields[$field]) || !is_array($values)) {
+                continue;
+            }
+
+            $choices = $available_fields[$field]['choices'] ?? [];
+            $clean = [];
+
+            foreach ($values as $value) {
+                if (!is_scalar($value)) {
+                    continue;
+                }
+
+                $value = sanitize_text_field((string) $value);
+                if ($value === '') {
+                    continue;
+                }
+
+                // For choice fields, only honour values the field defines.
+                if (!empty($choices) && !isset($choices[$value])) {
+                    continue;
+                }
+
+                $clean[] = $value;
+            }
+
+            $clean = array_values(array_unique($clean));
+
+            if (!empty($clean)) {
+                $filters[$field] = [
+                    'values' => $clean,
+                    'multiple' => !empty($available_fields[$field]['multiple']),
+                ];
+            }
+        }
+
+        return $filters;
+    }
+
+    /**
+     * Builds a WP_User_Query meta_query from validated filters. OR within a
+     * field, AND across fields. Scalar fields match exactly; multi-value
+     * (serialized) fields match the quoted value within the serialized blob so
+     * "Level 4" cannot match "Level 45".
+     */
+    private function build_meta_query(array $filters): array
+    {
+        if (empty($filters)) {
+            return [];
+        }
+
+        $meta_query = ['relation' => 'AND'];
+
+        foreach ($filters as $field => $config) {
+            $values = $config['values'];
+
+            if (empty($config['multiple'])) {
+                $meta_query[] = [
+                    'key' => $field,
+                    'value' => $values,
+                    'compare' => 'IN',
+                ];
+                continue;
+            }
+
+            $sub = ['relation' => 'OR'];
+            foreach ($values as $value) {
+                $sub[] = [
+                    'key' => $field,
+                    'value' => '"' . $value . '"',
+                    'compare' => 'LIKE',
+                ];
+            }
+            $meta_query[] = $sub;
+        }
+
+        return $meta_query;
     }
 
     /**
@@ -466,6 +564,13 @@ final class BlueWorx_User_Database
         if ($params['search'] !== '') {
             $args['search'] = '*' . $params['search'] . '*';
             $args['search_columns'] = ['ID', 'user_login', 'user_email', 'user_nicename', 'display_name'];
+        }
+
+        $meta_query = $this->build_meta_query($params['acf_filter'] ?? []);
+        if (!empty($meta_query)) {
+            // Admin-only, paginated query; meta_query over user meta is the
+            // intended mechanism here.
+            $args['meta_query'] = $meta_query; // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
         }
 
         return $args;
