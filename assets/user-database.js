@@ -12,7 +12,8 @@
         sort: 'registered',
         order: 'desc',
         loading: false,
-        data: null
+        data: null,
+        acfFilters: {}
     };
 
     const elements = {
@@ -34,6 +35,7 @@
     };
 
     let searchTimer = 0;
+    const valueCache = {};
 
     // Only these columns can be sorted in SQL without loading every user, so
     // they are the only clickable headers. Role and ACF columns are
@@ -45,8 +47,16 @@
     };
 
     function selectedAcfFields() {
-        return Array.from(elements.columns.querySelectorAll('input:checked')).map(function (input) {
+        return Array.from(elements.columns.querySelectorAll('.bwudb-acf-field-toggle input:checked')).map(function (input) {
             return input.value;
+        });
+    }
+
+    function appendAcfFilters(params) {
+        Object.keys(state.acfFilters).forEach(function (field) {
+            state.acfFilters[field].forEach(function (value) {
+                params.append('acf_filter[' + field + '][]', value);
+            });
         });
     }
 
@@ -67,7 +77,155 @@
             params.append('acf_fields[]', field);
         });
 
+        appendAcfFilters(params);
+
         return params;
+    }
+
+    async function fetchFieldValues(field) {
+        if (valueCache[field]) {
+            return valueCache[field];
+        }
+
+        const response = await fetch(config.ajaxUrl, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+            body: new URLSearchParams({
+                action: 'blueworx_user_database_field_values',
+                nonce: config.nonce,
+                field: field
+            }).toString()
+        });
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error('Could not load values.');
+        }
+
+        valueCache[field] = result.data;
+        return result.data;
+    }
+
+    async function showFieldValues(fieldEl, field) {
+        const container = fieldEl.querySelector('.bwudb-acf-values');
+        container.hidden = false;
+
+        if (container.dataset.loaded === '1' || container.dataset.loading === '1') {
+            return;
+        }
+
+        container.dataset.loading = '1';
+        container.innerHTML = '<p class="bwudb-acf-values-status">Loading values…</p>';
+
+        try {
+            const data = await fetchFieldValues(field);
+            renderFieldValues(container, field, data);
+            container.dataset.loaded = '1';
+        } catch (error) {
+            container.innerHTML = '<p class="bwudb-acf-values-status">Could not load values.</p>';
+        } finally {
+            container.dataset.loading = '';
+        }
+    }
+
+    function renderFieldValues(container, field, data) {
+        container.innerHTML = '';
+
+        if (!data.values.length) {
+            container.innerHTML = '<p class="bwudb-acf-values-status">No values found.</p>';
+            return;
+        }
+
+        const search = document.createElement('input');
+        search.type = 'search';
+        search.className = 'bwudb-acf-values-search';
+        search.placeholder = 'Search values';
+
+        const list = document.createElement('div');
+        list.className = 'bwudb-acf-values-list';
+
+        const selected = state.acfFilters[field] || [];
+
+        data.values.forEach(function (item) {
+            const option = document.createElement('label');
+            option.className = 'bwudb-acf-value-option';
+
+            const input = document.createElement('input');
+            input.type = 'checkbox';
+            input.value = item.value;
+            input.checked = selected.indexOf(item.value) !== -1;
+
+            const span = document.createElement('span');
+            span.textContent = item.label;
+
+            option.append(input, span);
+            list.appendChild(option);
+        });
+
+        search.addEventListener('input', function () {
+            const query = search.value.trim().toLowerCase();
+            list.querySelectorAll('.bwudb-acf-value-option').forEach(function (option) {
+                option.hidden = query !== '' && option.textContent.toLowerCase().indexOf(query) === -1;
+            });
+        });
+
+        container.append(search, list);
+
+        if (data.truncated) {
+            const note = document.createElement('p');
+            note.className = 'bwudb-acf-values-status';
+            note.textContent = 'Showing the first 200 values — use search to refine.';
+            container.appendChild(note);
+        }
+    }
+
+    function hideFieldValues(fieldEl, field) {
+        const container = fieldEl.querySelector('.bwudb-acf-values');
+        container.hidden = true;
+        container.querySelectorAll('.bwudb-acf-value-option input:checked').forEach(function (input) {
+            input.checked = false;
+        });
+        delete state.acfFilters[field];
+        updateFieldCount(fieldEl, 0);
+    }
+
+    function updateFieldFilter(fieldEl, field) {
+        const checked = Array.from(
+            fieldEl.querySelectorAll('.bwudb-acf-value-option input:checked')
+        ).map(function (input) { return input.value; });
+
+        if (checked.length) {
+            state.acfFilters[field] = checked;
+        } else {
+            delete state.acfFilters[field];
+        }
+
+        updateFieldCount(fieldEl, checked.length);
+    }
+
+    function updateFieldCount(fieldEl, count) {
+        const badge = fieldEl.querySelector('.bwudb-acf-count');
+        if (!badge) {
+            return;
+        }
+
+        if (count > 0) {
+            badge.textContent = '· ' + count;
+            badge.hidden = false;
+        } else {
+            badge.textContent = '';
+            badge.hidden = true;
+        }
+    }
+
+    function loadVisibleFieldValues() {
+        elements.columns.querySelectorAll('.bwudb-acf-field').forEach(function (fieldEl) {
+            const toggle = fieldEl.querySelector('.bwudb-acf-field-toggle input');
+            if (toggle && toggle.checked) {
+                showFieldValues(fieldEl, fieldEl.dataset.field);
+            }
+        });
     }
 
     async function loadUsers() {
@@ -226,6 +384,8 @@
             params.append('acf_fields[]', field);
         });
 
+        appendAcfFilters(params);
+
         elements.exportLink.href = config.exportUrl + '?' + params.toString();
     }
 
@@ -260,7 +420,28 @@
         });
     });
 
-    elements.columns.addEventListener('change', function () {
+    elements.columns.addEventListener('change', function (event) {
+        const target = event.target;
+        const fieldEl = target.closest('.bwudb-acf-field');
+        if (!fieldEl) {
+            return;
+        }
+
+        const field = fieldEl.dataset.field;
+
+        if (target.matches('.bwudb-acf-field-toggle input')) {
+            if (target.checked) {
+                showFieldValues(fieldEl, field);
+            } else {
+                hideFieldValues(fieldEl, field);
+            }
+        } else if (target.matches('.bwudb-acf-value-option input')) {
+            updateFieldFilter(fieldEl, field);
+        } else {
+            // The value search box fires change on blur; ignore it.
+            return;
+        }
+
         state.page = 1;
         loadUsers();
     });
@@ -269,6 +450,10 @@
         const willOpen = elements.columns.hidden;
         elements.columns.hidden = !willOpen;
         elements.columnsToggle.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+
+        if (willOpen) {
+            loadVisibleFieldValues();
+        }
     });
 
     document.addEventListener('click', function (event) {

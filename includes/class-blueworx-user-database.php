@@ -214,14 +214,18 @@ final class BlueWorx_User_Database
                                 <p>No ACF user fields were found.</p>
                             <?php else : ?>
                                 <?php foreach ($acf_fields as $field_name => $field) : ?>
-                                    <label>
-                                        <input
-                                            type="checkbox"
-                                            value="<?php echo esc_attr($field_name); ?>"
-                                            <?php checked(in_array($field_name, $default_fields, true)); ?>
-                                        >
-                                        <span><?php echo esc_html($field['label']); ?></span>
-                                    </label>
+                                    <div class="bwudb-acf-field" data-field="<?php echo esc_attr($field_name); ?>">
+                                        <label class="bwudb-acf-field-toggle">
+                                            <input
+                                                type="checkbox"
+                                                value="<?php echo esc_attr($field_name); ?>"
+                                                <?php checked(in_array($field_name, $default_fields, true)); ?>
+                                            >
+                                            <span><?php echo esc_html($field['label']); ?></span>
+                                            <em class="bwudb-acf-count" hidden></em>
+                                        </label>
+                                        <div class="bwudb-acf-values" hidden></div>
+                                    </div>
                                 <?php endforeach; ?>
                             <?php endif; ?>
                         </div>
