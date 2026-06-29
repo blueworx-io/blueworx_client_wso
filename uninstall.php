@@ -40,6 +40,8 @@ $blueworx_prefixes = [
     '_transient_timeout_wso_export_rl_',
     '_transient_wso_userdata_',
     '_transient_timeout_wso_userdata_',
+    '_transient_blueworx_user_database_field_values_',
+    '_transient_timeout_blueworx_user_database_field_values_',
 ];
 
 foreach ($blueworx_prefixes as $blueworx_prefix) {

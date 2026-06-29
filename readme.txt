@@ -4,7 +4,7 @@ Tags: blueworx, users, api
 Requires at least: 5.8
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.3.1
+Stable tag: 1.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,6 +24,9 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 4. Go to **Settings > WSO Enhancements** to view WSO role protections.
 
 == Changelog ==
+
+= 1.4.0 =
+User Database page (/wso-user-database/): each ACF field you enable as a column now offers an inline value selector so you can filter the table and CSV export to specific values for that field. Choice fields list their defined options; text fields list the distinct values found in the data (cached, capped at 200 with in-list search). Selecting values in one field matches any of them (OR); selecting across fields requires all (AND). The table and export always reflect the same filtered set.
 
 = 1.3.1 =
 User Database page (/wso-user-database/) presentation tweaks: the Weglot language switcher injected into the standalone front-end page is now hidden (the page is admin-only), and the search/filter bar is now pinned to the top of the page while scrolling the user table.
