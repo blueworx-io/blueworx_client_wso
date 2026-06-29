@@ -29,6 +29,7 @@
         exportLink: document.getElementById('bwudb-export'),
         columnsToggle: document.getElementById('bwudb-columns-toggle'),
         columns: document.getElementById('bwudb-columns'),
+        acfFilters: document.getElementById('bwudb-acf-filters'),
         notice: document.getElementById('bwudb-notice'),
         totalUsers: document.getElementById('bwudb-total-users'),
         matchingUsers: document.getElementById('bwudb-matching-users')
@@ -37,19 +38,34 @@
     let searchTimer = 0;
     const valueCache = {};
 
-    // Only these columns can be sorted in SQL without loading every user, so
-    // they are the only clickable headers. Role and ACF columns are
-    // display-only.
+    // Users-table columns sort directly; ACF columns (acf_*) sort by meta value
+    // server-side. Role is not sortable.
     const SORTABLE = {
         name: true,
         email: true,
         registered: true
     };
 
+    function isSortable(key) {
+        return SORTABLE[key] === true || key.indexOf('acf_') === 0;
+    }
+
     function selectedAcfFields() {
         return Array.from(elements.columns.querySelectorAll('.bwudb-acf-field-toggle input:checked')).map(function (input) {
             return input.value;
         });
+    }
+
+    // Shown columns that are also on the filter allowlist (data-filterable="1").
+    function filterableShownFields() {
+        return Array.from(elements.columns.querySelectorAll('.bwudb-acf-field-toggle[data-filterable="1"] input:checked')).map(function (input) {
+            return input.value;
+        });
+    }
+
+    function fieldLabel(field) {
+        const span = elements.columns.querySelector('.bwudb-acf-field-toggle[data-field="' + field + '"] span');
+        return span ? span.textContent : field;
     }
 
     function appendAcfFilters(params) {
@@ -107,33 +123,60 @@
         return result.data;
     }
 
-    async function showFieldValues(fieldEl, field) {
-        const container = fieldEl.querySelector('.bwudb-acf-values');
-        container.hidden = false;
+    // --- ACF value-filter dropdowns in the bar -----------------------------
 
-        if (container.dataset.loaded === '1' || container.dataset.loading === '1') {
-            return;
-        }
+    function createAcfFilter(field) {
+        const wrap = document.createElement('div');
+        wrap.className = 'bwudb-acf-filter';
+        wrap.dataset.field = field;
 
-        container.dataset.loading = '1';
-        container.innerHTML = '<p class="bwudb-acf-values-status">Loading values…</p>';
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'button bwudb-acf-filter-toggle';
+        button.setAttribute('aria-expanded', 'false');
+        button.textContent = fieldLabel(field);
 
-        try {
-            const data = await fetchFieldValues(field);
-            renderFieldValues(container, field, data);
-            container.dataset.loaded = '1';
-        } catch (error) {
-            container.innerHTML = '<p class="bwudb-acf-values-status">Could not load values.</p>';
-        } finally {
-            container.dataset.loading = '';
-        }
+        const count = document.createElement('em');
+        count.className = 'bwudb-acf-filter-count';
+        count.hidden = true;
+        button.appendChild(count);
+
+        const panel = document.createElement('div');
+        panel.className = 'bwudb-acf-filter-panel';
+        panel.hidden = true;
+
+        wrap.append(button, panel);
+        updateAcfFilterCount(wrap, (state.acfFilters[field] || []).length);
+
+        return wrap;
     }
 
-    function renderFieldValues(container, field, data) {
-        container.innerHTML = '';
+    // Rebuild the bar's filter dropdowns to match the shown, filterable columns,
+    // preserving active selections and dropping filters for hidden fields.
+    function syncAcfFilters() {
+        const fields = filterableShownFields();
+
+        Array.from(elements.acfFilters.children).forEach(function (wrap) {
+            if (fields.indexOf(wrap.dataset.field) === -1) {
+                delete state.acfFilters[wrap.dataset.field];
+                wrap.remove();
+            }
+        });
+
+        fields.forEach(function (field) {
+            let wrap = elements.acfFilters.querySelector('.bwudb-acf-filter[data-field="' + field + '"]');
+            if (!wrap) {
+                wrap = createAcfFilter(field);
+            }
+            elements.acfFilters.appendChild(wrap);
+        });
+    }
+
+    function renderFilterPanel(panel, field, data) {
+        panel.innerHTML = '';
 
         if (!data.values.length) {
-            container.innerHTML = '<p class="bwudb-acf-values-status">No values found.</p>';
+            panel.innerHTML = '<p class="bwudb-acf-values-status">No values found.</p>';
             return;
         }
 
@@ -170,48 +213,60 @@
             });
         });
 
-        container.append(search, list);
+        panel.append(search, list);
 
         if (data.truncated) {
             const note = document.createElement('p');
             note.className = 'bwudb-acf-values-status';
             note.textContent = 'Showing the first 200 values — use search to refine.';
-            container.appendChild(note);
+            panel.appendChild(note);
         }
     }
 
-    function hideFieldValues(fieldEl, field) {
-        const container = fieldEl.querySelector('.bwudb-acf-values');
-        container.hidden = true;
-        container.querySelectorAll('.bwudb-acf-value-option input:checked').forEach(function (input) {
-            input.checked = false;
-        });
-        delete state.acfFilters[field];
-        updateFieldCount(fieldEl, 0);
-    }
+    async function loadFilterPanel(wrap) {
+        const field = wrap.dataset.field;
+        const panel = wrap.querySelector('.bwudb-acf-filter-panel');
 
-    function updateFieldFilter(fieldEl, field) {
-        const checked = Array.from(
-            fieldEl.querySelectorAll('.bwudb-acf-value-option input:checked')
-        ).map(function (input) { return input.value; });
-
-        if (checked.length) {
-            state.acfFilters[field] = checked;
-        } else {
-            delete state.acfFilters[field];
+        if (panel.dataset.loaded === '1' || panel.dataset.loading === '1') {
+            return;
         }
 
-        updateFieldCount(fieldEl, checked.length);
+        panel.dataset.loading = '1';
+        panel.innerHTML = '<p class="bwudb-acf-values-status">Loading values…</p>';
+
+        try {
+            const data = await fetchFieldValues(field);
+            renderFilterPanel(panel, field, data);
+            panel.dataset.loaded = '1';
+        } catch (error) {
+            panel.innerHTML = '<p class="bwudb-acf-values-status">Could not load values.</p>';
+        } finally {
+            panel.dataset.loading = '';
+        }
     }
 
-    function updateFieldCount(fieldEl, count) {
-        const badge = fieldEl.querySelector('.bwudb-acf-count');
+    function toggleAcfFilter(wrap) {
+        const panel = wrap.querySelector('.bwudb-acf-filter-panel');
+        const button = wrap.querySelector('.bwudb-acf-filter-toggle');
+        const willOpen = panel.hidden;
+
+        closeAllPopovers();
+
+        if (willOpen) {
+            panel.hidden = false;
+            button.setAttribute('aria-expanded', 'true');
+            loadFilterPanel(wrap);
+        }
+    }
+
+    function updateAcfFilterCount(wrap, count) {
+        const badge = wrap.querySelector('.bwudb-acf-filter-count');
         if (!badge) {
             return;
         }
 
         if (count > 0) {
-            badge.textContent = '· ' + count;
+            badge.textContent = ' · ' + count;
             badge.hidden = false;
         } else {
             badge.textContent = '';
@@ -219,14 +274,26 @@
         }
     }
 
-    function loadVisibleFieldValues() {
-        elements.columns.querySelectorAll('.bwudb-acf-field').forEach(function (fieldEl) {
-            const toggle = fieldEl.querySelector('.bwudb-acf-field-toggle input');
-            if (toggle && toggle.checked) {
-                showFieldValues(fieldEl, fieldEl.dataset.field);
-            }
+    function closeColumnsPopover() {
+        elements.columns.hidden = true;
+        elements.columnsToggle.setAttribute('aria-expanded', 'false');
+    }
+
+    function closeAcfFilterPanels() {
+        elements.acfFilters.querySelectorAll('.bwudb-acf-filter-panel').forEach(function (panel) {
+            panel.hidden = true;
+        });
+        elements.acfFilters.querySelectorAll('.bwudb-acf-filter-toggle').forEach(function (button) {
+            button.setAttribute('aria-expanded', 'false');
         });
     }
+
+    function closeAllPopovers() {
+        closeColumnsPopover();
+        closeAcfFilterPanels();
+    }
+
+    // --- table load + render -----------------------------------------------
 
     async function loadUsers() {
         if (state.loading) {
@@ -301,13 +368,14 @@
         const row = document.createElement('tr');
         columns.forEach(function (column) {
             const cell = document.createElement('th');
+            const key = column[0];
 
-            if (SORTABLE[column[0]]) {
+            if (isSortable(key)) {
                 const button = document.createElement('button');
-                const isCurrent = state.sort === column[0];
+                const isCurrent = state.sort === key;
 
                 button.type = 'button';
-                button.dataset.sort = column[0];
+                button.dataset.sort = key;
                 button.textContent = column[1] + (isCurrent ? (state.order === 'asc' ? ' ↑' : ' ↓') : '');
                 button.setAttribute('aria-label', 'Sort by ' + column[1]);
                 cell.appendChild(button);
@@ -404,6 +472,8 @@
         return new Intl.NumberFormat().format(value || 0);
     }
 
+    // --- events ------------------------------------------------------------
+
     elements.search.addEventListener('input', function () {
         window.clearTimeout(searchTimer);
         searchTimer = window.setTimeout(function () {
@@ -420,46 +490,63 @@
         });
     });
 
+    elements.columnsToggle.addEventListener('click', function (event) {
+        event.stopPropagation();
+        const willOpen = elements.columns.hidden;
+        closeAllPopovers();
+        if (willOpen) {
+            elements.columns.hidden = false;
+            elements.columnsToggle.setAttribute('aria-expanded', 'true');
+        }
+    });
+
     elements.columns.addEventListener('change', function (event) {
-        const target = event.target;
-        const fieldEl = target.closest('.bwudb-acf-field');
-        if (!fieldEl) {
+        if (!event.target.matches('.bwudb-acf-field-toggle input')) {
             return;
         }
-
-        const field = fieldEl.dataset.field;
-
-        if (target.matches('.bwudb-acf-field-toggle input')) {
-            if (target.checked) {
-                showFieldValues(fieldEl, field);
-            } else {
-                hideFieldValues(fieldEl, field);
-            }
-        } else if (target.matches('.bwudb-acf-value-option input')) {
-            updateFieldFilter(fieldEl, field);
-        } else {
-            // The value search box fires change on blur; ignore it.
-            return;
-        }
-
+        syncAcfFilters();
         state.page = 1;
         loadUsers();
     });
 
-    elements.columnsToggle.addEventListener('click', function () {
-        const willOpen = elements.columns.hidden;
-        elements.columns.hidden = !willOpen;
-        elements.columnsToggle.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
-
-        if (willOpen) {
-            loadVisibleFieldValues();
+    elements.acfFilters.addEventListener('click', function (event) {
+        const button = event.target.closest('.bwudb-acf-filter-toggle');
+        if (!button) {
+            return;
         }
+        event.stopPropagation();
+        toggleAcfFilter(button.closest('.bwudb-acf-filter'));
+    });
+
+    elements.acfFilters.addEventListener('change', function (event) {
+        const input = event.target;
+        if (!input.matches('.bwudb-acf-value-option input')) {
+            return;
+        }
+
+        const wrap = input.closest('.bwudb-acf-filter');
+        const field = wrap.dataset.field;
+        const checked = Array.from(
+            wrap.querySelectorAll('.bwudb-acf-value-option input:checked')
+        ).map(function (i) { return i.value; });
+
+        if (checked.length) {
+            state.acfFilters[field] = checked;
+        } else {
+            delete state.acfFilters[field];
+        }
+
+        updateAcfFilterCount(wrap, checked.length);
+        state.page = 1;
+        loadUsers();
     });
 
     document.addEventListener('click', function (event) {
         if (!event.target.closest('.bwudb-columns-wrap')) {
-            elements.columns.hidden = true;
-            elements.columnsToggle.setAttribute('aria-expanded', 'false');
+            closeColumnsPopover();
+        }
+        if (!event.target.closest('.bwudb-acf-filter')) {
+            closeAcfFilterPanels();
         }
     });
 
@@ -494,6 +581,7 @@
         }
     });
 
+    syncAcfFilters();
     state.perPage = Number(elements.perPage.value);
     loadUsers();
 }());

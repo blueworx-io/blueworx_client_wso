@@ -170,6 +170,7 @@ final class BlueWorx_User_Database
         ?>
         <div class="bwudb">
             <section class="bwudb-hero">
+                <div class="bwudb-hero-bg" aria-hidden="true"></div>
                 <div>
                     <p class="bwudb-eyebrow">BLUEWORX / USER INTELLIGENCE</p>
                     <h1>User Database</h1>
@@ -179,6 +180,28 @@ final class BlueWorx_User_Database
                     <a class="button bwudb-back" href="<?php echo esc_url(admin_url()); ?>">
                         &larr; Dashboard
                     </a>
+                    <div class="bwudb-columns-wrap">
+                        <button type="button" class="button bwudb-config-toggle" id="bwudb-columns-toggle" aria-expanded="false">
+                            Config Report
+                        </button>
+                        <div class="bwudb-columns" id="bwudb-columns" hidden>
+                            <strong>Choose ACF fields</strong>
+                            <?php if (empty($acf_fields)) : ?>
+                                <p>No ACF user fields were found.</p>
+                            <?php else : ?>
+                                <?php foreach ($acf_fields as $field_name => $field) : ?>
+                                    <label class="bwudb-acf-field-toggle" data-field="<?php echo esc_attr($field_name); ?>" data-filterable="<?php echo !empty($field['filterable']) ? '1' : '0'; ?>">
+                                        <input
+                                            type="checkbox"
+                                            value="<?php echo esc_attr($field_name); ?>"
+                                            <?php checked(in_array($field_name, $default_fields, true)); ?>
+                                        >
+                                        <span><?php echo esc_html($field['label']); ?></span>
+                                    </label>
+                                <?php endforeach; ?>
+                            <?php endif; ?>
+                        </div>
+                    </div>
                     <a class="button button-primary bwudb-export" id="bwudb-export" href="#">
                         Export CSV
                     </a>
@@ -203,7 +226,7 @@ final class BlueWorx_User_Database
                         <input type="search" id="bwudb-search" placeholder="Search name, email or user ID">
                     </label>
 
-                    <label>
+                    <label class="bwudb-filter-role">
                         <span>Role</span>
                         <select id="bwudb-role">
                             <option value="">All roles</option>
@@ -213,32 +236,7 @@ final class BlueWorx_User_Database
                         </select>
                     </label>
 
-                    <div class="bwudb-columns-wrap">
-                        <button type="button" class="button" id="bwudb-columns-toggle" aria-expanded="false">
-                            ACF columns
-                        </button>
-                        <div class="bwudb-columns" id="bwudb-columns" hidden>
-                            <strong>Choose ACF fields</strong>
-                            <?php if (empty($acf_fields)) : ?>
-                                <p>No ACF user fields were found.</p>
-                            <?php else : ?>
-                                <?php foreach ($acf_fields as $field_name => $field) : ?>
-                                    <div class="bwudb-acf-field" data-field="<?php echo esc_attr($field_name); ?>">
-                                        <label class="bwudb-acf-field-toggle">
-                                            <input
-                                                type="checkbox"
-                                                value="<?php echo esc_attr($field_name); ?>"
-                                                <?php checked(in_array($field_name, $default_fields, true)); ?>
-                                            >
-                                            <span><?php echo esc_html($field['label']); ?></span>
-                                            <em class="bwudb-acf-count" hidden></em>
-                                        </label>
-                                        <div class="bwudb-acf-values" hidden></div>
-                                    </div>
-                                <?php endforeach; ?>
-                            <?php endif; ?>
-                        </div>
-                    </div>
+                    <div class="bwudb-acf-filters" id="bwudb-acf-filters"></div>
 
                     <label class="bwudb-per-page">
                         <span>Rows</span>
