@@ -1,134 +1,140 @@
-# ACF filters in the filter bar — User Database — Design
+# ACF filters in the filter bar + per-column sorting — User Database — Design
 
 Date: 2026-06-29
 Feature area: User Database standalone page (`/wso-user-database/`)
-Status: Approved (pending spec review)
+Status: Approved (revised after live feedback)
 
 ## Summary
 
-Relocate the per-ACF-field value-filter selectors built in v1.4.0 from inside the
-"ACF columns" popover out into the filter bar (next to Role), one dropdown per
-shown ACF column. Move the column-picker button out of the bar into the hero
-actions, between "← Dashboard" and "Export CSV", and rename it from
-"ACF columns" to "Config Report". The backend (value endpoint, request param,
-`meta_query` filtering) is unchanged — this is a front-end relocation only.
+Three combined changes to the v1.4.0 ACF value-filter feature on the User
+Database page:
 
-## Goals
-
-- A value-filter dropdown for each shown ACF column appears in the filter bar.
-- The column-picker button lives in the hero between Dashboard and Export CSV and
-  is labelled "Config Report".
-- The "Config Report" popover picks columns only (no value lists inside it).
-- Filtering behaviour, semantics, endpoint, and CSV parity are preserved exactly.
-
-## Non-goals
-
-- No backend changes; no change to filter semantics (OR within a field, AND across).
-- No new fields become filterable beyond what is shown as a column.
-- No change to any page other than the User Database standalone page.
+1. **Relocate** the per-field value-filter selectors out of the column-picker
+   popover into the filter bar (next to Role), and move + rename the
+   column-picker button to the hero between "← Dashboard" and "Export CSV" as
+   "Config Report".
+2. **Restrict filters** to a fixed allowlist of 7 ACF fields; only these get a
+   value-filter dropdown (when shown as a column).
+3. **Make every column sortable except Role** — including all ACF data columns,
+   sorted by their stored value in SQL (numeric fields numerically).
 
 ## Decisions (from brainstorming)
 
-1. Bar filters = **one per shown ACF column**, dynamic: toggling a column in
-   Config Report adds/removes both its table column and its bar filter dropdown.
-2. Each bar filter is a **labelled button + popover** (field label + active-count
-   badge → popover with search box + value checkbox-list), reusing the existing
-   lazy fetch, in-memory cache, and 200-value cap with in-list search.
-3. The **Config Report** button moves to the hero actions (between Dashboard and
-   Export CSV) and is renamed; its popover contains column checkboxes only.
-4. The hero's overflow clipping is reworked so the Config Report dropdown can open
-   over the page without being cut off (see Detailed design).
+- **Filterable allowlist (7 fields, by ACF field name):** `country`,
+  `federation`, `level_3_status`, `level_4_approved`, `psa_group_communications`,
+  `tournament_accreditation`, `latest_course` (label "WSO Level").
+- **Default columns = the 7 filterable fields** (those that exist), so all 7
+  filter dropdowns are visible on load; users can add/remove columns in Config
+  Report.
+- **Sorting:** all columns sortable EXCEPT Role. The 7 filterable columns are
+  ALSO sortable (filter + sort). ACF columns sort by usermeta value; `number`
+  fields sort numerically. Users with no value for the sorted field are included
+  and group at MySQL's natural NULL position (top on ascending, bottom on
+  descending).
+- **Role** is left non-sortable (roles are stored as serialized capabilities;
+  no clean SQL sort).
+- Bar filter control = labelled button + popover (search + value checkbox-list),
+  reusing the existing lazy fetch, `valueCache`, 200-cap, and `acf_filter[][]`
+  request param. Backend filter semantics unchanged.
 
 ## Detailed design
 
 ### Hero actions
-
-Order becomes: `← Dashboard` · `Config Report` · `Export CSV`. The Config Report
-button is the former `#bwudb-columns-toggle` (renamed text, moved here), and its
-column-picker popover (`#bwudb-columns`) moves with it, anchored under the button.
-
-Because `.bwudb-hero` uses `overflow: hidden` (to clip the decorative ring), a
-dropdown anchored inside it would be clipped. Move the decorative ring into a
-dedicated absolutely-positioned background layer that clips itself, and set the
-hero to `overflow: visible`, so the Config Report popover can overflow the hero.
-The ring's appearance is preserved.
+Order: `← Dashboard` · `Config Report` · `Export CSV`. The renamed column-picker
+button (`#bwudb-columns-toggle`) and its popover (`#bwudb-columns`) move into the
+hero. The hero's `overflow: hidden` (for the decorative ring) is moved to a
+dedicated clipped background layer (`.bwudb-hero-bg`) so the Config Report
+dropdown can open over the page un-clipped.
 
 ### Config Report popover (column picker)
-
-Reverts to column checkboxes only — one checkbox per available ACF field, as
-before v1.4.0. The inline value-selector containers are removed from here.
-Toggling a checkbox shows/hides the table column AND adds/removes that field's
-filter dropdown in the bar, then reloads the table (page reset to 1).
+Column checkboxes only (one per available ACF field). Each toggle carries
+`data-field` and `data-filterable` ("1"/"0"). Toggling a column shows/hides the
+table column, syncs the bar filter dropdowns (only filterable shown fields get
+one), and reloads.
 
 ### Filter bar
+Flex-wrap layout: Search (grows) · Role · `#bwudb-acf-filters` (dynamic
+dropdowns, `display: contents`) · Rows. JS builds one `.bwudb-acf-filter`
+(button + count badge + popover) per shown **filterable** column, in column
+order.
 
-The bar changes from a fixed CSS grid to a wrap-friendly flex layout so a variable
-number of dropdowns flow and wrap cleanly. Order: Search (grows) · Role ·
-[ACF filter dropdowns, one per shown column, in column order] · Rows. A container
-`#bwudb-acf-filters` holds the dynamic dropdowns; JS rebuilds it whenever the set
-of shown columns changes.
+### Bar filter dropdown
+Button (field label + `· N` count when active) → popover with search box + value
+checkbox-list, lazy-loaded once via `blueworx_user_database_field_values`
+(cached), 200-cap truncation note. Ticking values updates `state.acfFilters`,
+resets to page 1, reloads table + export. In-list search filters options
+client-side only. Outside-click closes any open popover; opening one closes
+others.
 
-### Per-field bar filter dropdown
+### Filterable allowlist (backend)
+`get_acf_user_fields()` adds `'filterable' => bool` per field (true if the field
+name is in the allowlist), exposed via
+`apply_filters('blueworx_user_database_filterable_fields', $allowlist)`. The
+allowlist is the 7 fields above. The flag is surfaced to the front-end via the
+`data-filterable` attribute on each Config Report checkbox (not via the table
+response payload).
 
-Each is a `.bwudb-acf-filter` wrapper (position: relative) containing:
-- a toggle button: field label + a hidden `.bwudb-acf-filter-count` badge that
-  shows `· N` when N values are selected;
-- a popover panel (absolutely positioned under the button, hidden by default)
-  holding the search box + value checkbox-list, lazy-loaded on first open via the
-  existing `blueworx_user_database_field_values` endpoint (cached in the existing
-  in-memory `valueCache`), with the 200-cap truncation note.
+### Default columns (backend)
+`get_default_acf_fields()` returns the filterable allowlist intersected with the
+available fields (preserving allowlist order); falls back to the first few
+available fields if none match.
 
-Interactions:
-- Click the button → toggle its popover; first open lazy-loads its values.
-- Tick/untick a value → update `state.acfFilters[field]`, refresh the count
-  badge, reset to page 1, reload the table (and export link).
-- In-list search filters the visible options client-side only (no reload).
-- Click outside closes any open popover (same pattern as the existing columns
-  popover); opening one filter popover closes any other that is open.
+### Sorting (backend)
+- A column sort key is one of `name|username|email|registered|id` (users-table
+  columns, as today) or `acf_<field>` for an ACF column.
+- `resolve_orderby($sort, $order, $fields)` returns `[$orderby, $order,
+  $sort_meta]`. For `acf_<field>` where `<field>` is available, it returns
+  `['bwudb_sort', $order, $field]`; otherwise the existing column mapping with
+  `$sort_meta = ''`.
+- `parse_request()` stores `sort_meta` and `sort_meta_numeric`
+  (`$fields[$sort_meta]['type'] === 'number'`).
+- `build_base_query_args($params, $with_sort = true)`: when `$with_sort` and
+  `sort_meta !== ''`, append a nested `OR` clause to the meta_query:
+  `bwudb_sort` = `['key'=>$field,'compare'=>'EXISTS','type'=>NUMERIC|CHAR]` and
+  `bwudb_sort_missing` = `['key'=>$field,'compare'=>'NOT EXISTS']`, with
+  `orderby => 'bwudb_sort'`. The OR includes users without the value; the named
+  clause drives the order. Filter clauses (AND) and the sort clause coexist in
+  one meta_query.
+- CSV export calls `build_base_query_args($params, false)` (it already overrides
+  orderby to ascending ID for stable paging), so the sort clause is not added to
+  export.
 
-### State & requests
-
-`state.acfFilters` (`field => string[]`), `appendAcfFilters()`, `fetchFieldValues`,
-`renderFieldValues` value-list rendering, and the `acf_filter[field][]` request
-params are reused unchanged. `selectedAcfFields()` continues to read the Config
-Report column checkboxes.
-
-### Dynamic rebuild
-
-On load and whenever Config Report checkboxes change, JS syncs `#bwudb-acf-filters`
-to the set of shown columns: create a filter dropdown for each newly-shown field
-(preserving any existing selection in `state.acfFilters`), and remove the dropdown
-for any field no longer shown, clearing its entry in `state.acfFilters`.
+### Sorting (front-end)
+`renderHead()` makes a column sortable when its key is in `SORTABLE`
+(name/email/registered) OR begins with `acf_`. Role renders as a static header.
+Sortable ACF headers send `sort=acf_<field>`; the existing head-click handler and
+asc/desc toggle are unchanged.
 
 ## Affected files
 
-- `includes/class-blueworx-user-database.php` — `render_app_markup()` only: move the
-  Config Report button + popover into the hero; revert the popover to column
-  checkboxes; add the `#bwudb-acf-filters` container to the bar; add the hero
-  background-ring element.
-- `assets/user-database.js` — render/sync bar filter dropdowns; move toggle/open
-  logic from the in-panel selectors to the bar dropdowns; keep state/endpoint/params.
-- `assets/user-database.css` — hero overflow/ring rework; bar flex layout; bar
-  filter button + popover styles; remove the now-unused in-panel value-selector
-  styles.
-- Version bump + readme changelog + rebuilt zip per project deployment rules.
+- `includes/class-blueworx-user-database.php`:
+  - `get_acf_user_fields()` — add `filterable`; `get_default_acf_fields()` —
+    default to the filterable allowlist; new `FILTERABLE_FIELDS` const + filter.
+  - `resolve_orderby()` / `parse_request()` / `build_base_query_args()` /
+    `build_user_query_args()` / `build_export_batch_args()` — ACF meta sorting.
+  - `render_app_markup()` — hero (bg layer + Config Report button/popover with
+    `data-filterable`), bar (`#bwudb-acf-filters`).
+- `assets/user-database.js` — bar filter dropdowns built from filterable shown
+  columns; sortable ACF headers; popover open/close; state/endpoint reused.
+- `assets/user-database.css` — hero overflow/ring rework; bar flex; filter
+  dropdown + Config Report hero-button styles; remove dead in-panel styles.
+- `blueworx-datatalks-registration.php`, `readme.txt` — bump to 1.5.0 + changelog.
 
 ## Edge cases
 
-- High-cardinality text column (e.g. PSA Membership ID) still gets a bar dropdown;
-  its list is capped at 200 with in-list search (unchanged behaviour).
-- A field unchecked in Config Report: its bar dropdown is removed and its filter
-  cleared, so the next load is not silently filtered by a hidden field.
-- Sticky filter bar: filter popovers must layer above table rows (z-index) and
-  must not be clipped by the bar.
-- Multiple open popovers: opening one and clicking elsewhere closes it; the Config
-  Report popover and the bar filter popovers share the same outside-click close.
+- A shown column that is not filterable → sortable header, no bar dropdown.
+- Toggling a filterable column off → removes its bar dropdown and clears its
+  filter; the column is also no longer sortable (it's gone).
+- Sorting by an ACF field with many missing values → included, grouped at the
+  NULL position; in-SQL + paginated, so it stays fast.
+- Numeric ACF fields (`number` type: PSA Membership IDs) sort numerically, not
+  lexically.
+- Export ignores the ACF sort (pages by ascending ID) — unchanged.
 
 ## Testing considerations
 
-- No automated harness / no local WP runtime: verify with `php -l` + `node --check`;
-  behavioural checks are manual post-deploy.
-- Manual: Config Report sits between Dashboard and Export CSV and opens un-clipped;
-  toggling a column adds/removes its bar dropdown; ticking values filters table +
-  export identically; in-list search does not reload; high-cardinality field capped
-  at 200; unchecking a filtered column clears its filter.
+No automated harness / no local WP runtime: verify with `php -l` + `node --check`;
+behavioural checks are manual post-deploy. Manual: 7 filter dropdowns visible by
+default and filter table+export; non-filter ACF columns have no dropdown but sort;
+clicking any ACF header sorts asc/desc (numeric fields numerically); Role is not
+clickable; Config Report opens un-clipped between Dashboard and Export CSV.

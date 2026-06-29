@@ -1,133 +1,401 @@
-# ACF filters in the filter bar Implementation Plan
+# ACF filters in the bar + per-column sorting Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Move the per-ACF-field value-filter selectors out of the "ACF columns" popover into the filter bar (one dropdown per shown column), and move + rename the column-picker button to the hero as "Config Report".
+**Goal:** Move ACF value filters into the filter bar for an allowlist of 7 fields, move + rename the column picker to the hero ("Config Report"), default-show the 7 filterable fields, and make every column sortable except Role (ACF columns sort by stored value).
 
-**Architecture:** Pure front-end relocation. The PHP markup moves the column-picker button/popover into the hero, reverts the popover to column checkboxes only, and adds an empty `#bwudb-acf-filters` container to the bar. The JS builds one filter dropdown (button + popover) per shown column into that container, reusing the existing value endpoint, `valueCache`, `state.acfFilters`, and `acf_filter[field][]` request params. CSS reworks the hero so its dropdown isn't clipped, switches the bar to a wrap-friendly flex layout, and styles the bar dropdowns. Backend is unchanged.
+**Architecture:** Backend gains a `filterable` flag (allowlist of 7 fields), default columns = that allowlist, and ACF meta-column sorting via a named `OR EXISTS/NOT EXISTS` meta_query clause referenced by `orderby` (includes users without the value; numeric fields sort numerically; export keeps ID paging). Front-end builds bar filter dropdowns only for filterable shown columns, makes all `acf_*` headers sortable (Role stays static), and moves/renames the column picker. The value endpoint, `valueCache`, `state.acfFilters`, and `acf_filter[][]` params are reused.
 
-**Tech Stack:** WordPress plugin PHP 7.4 (markup only), vanilla ES (no build step), enqueued CSS.
+**Tech Stack:** WordPress plugin PHP 7.4 (`WP_User_Query`/`WP_Meta_Query`), vanilla ES (no build step), enqueued CSS.
 
 ## Global Constraints
 
-- Text Domain is `blueworx-client-wso` (hyphenated) — verbatim in any translatable string; never the underscore form.
-- No new third-party dependencies; front-end stays vanilla JS, no build step.
-- Scope is the User Database standalone page only; do not touch SureCart or any other feature, and do not change the backend (endpoint, `parse_acf_filter`, `build_meta_query`).
-- Version bump: this is a noticeable UX change → minor bump to **1.5.0**, kept in sync across `blueworx-datatalks-registration.php` (`* Version:` header AND `BLUEWORX_CLIENT_WSO_VERSION`) and `readme.txt` (`Stable tag:`).
-- Build the zip ONLY via `php -d extension=zip bin/build-plugin-zip.php`.
+- Text Domain `blueworx-client-wso` (hyphenated) — verbatim in any translatable string.
+- No new dependencies; vanilla JS, no build step.
+- Scope: User Database page only; do not touch SureCart or other features.
+- Version bump to **1.5.0** synced across `blueworx-datatalks-registration.php` (`* Version:` + `BLUEWORX_CLIENT_WSO_VERSION`) and `readme.txt` (`Stable tag:`).
+- Build the zip only via `php -d extension=zip bin/build-plugin-zip.php`.
 - No automated test harness / no local WP runtime: verify with `php -l` / `node --check`; behavioural checks are manual post-deploy.
-- Work on branch `feat/acf-filters-to-bar` (already created). Commit per the steps.
+- Branch `feat/acf-filters-to-bar` (already created); commit per the steps; end each commit message with `Co-Authored-By: Claude Opus 4.8 (1M context) <noreply@anthropic.com>`.
+- Filterable allowlist (ACF field names): `country`, `federation`, `level_3_status`, `level_4_approved`, `psa_group_communications`, `tournament_accreditation`, `latest_course`.
 
 ---
 
-## File Structure
+## Task 1: Backend — filterable flag, default columns, ACF meta sorting
 
-- `includes/class-blueworx-user-database.php` — `render_app_markup()` only: hero (add bg layer; add Config Report button + popover; revert popover to column checkboxes) and filter bar (Role keeps a class; add `#bwudb-acf-filters`; remove the old columns-wrap from the bar).
-- `assets/user-database.js` — full rewrite of the selector logic: build/sync bar filter dropdowns, open/close popovers, value selection → state → reload. Table load/render unchanged.
-- `assets/user-database.css` — hero overflow/ring rework; bar flex layout; Config Report hero-button + bar filter dropdown styles; remove dead in-panel selector styles.
-- `blueworx-datatalks-registration.php`, `readme.txt` — version bump + changelog.
+**Files:** Modify `includes/class-blueworx-user-database.php`
 
----
+**Interfaces produced:** `get_acf_user_fields()` entries gain `'filterable' => bool`; `parse_request()` result gains `'sort_meta' => string` and `'sort_meta_numeric' => bool`; `build_base_query_args(array $params, bool $with_sort = true)`.
 
-## Task 1: Relocate ACF value filters to the bar; move/rename Config Report
+- [ ] **Step 1: Add the filterable allowlist constant**
 
-**Files:**
-- Modify: `includes/class-blueworx-user-database.php` (`render_app_markup()` markup)
-- Modify: `assets/user-database.js` (full rewrite)
-- Modify: `assets/user-database.css`
-
-**Interfaces:**
-- Consumes (unchanged, backend): AJAX action `blueworx_user_database_field_values` returning `{ values:[{value,label}], truncated }`; load/export accept `acf_filter[<field>][]=<value>`.
-- Produces: bar dropdowns driven by the Config Report column checkboxes; `state.acfFilters` (`field => string[]`) unchanged.
-
-- [ ] **Step 1: Replace the hero + filter-bar markup (PHP)**
-
-In `includes/class-blueworx-user-database.php`, replace this exact block (the `<section class="bwudb-hero">` opening through the closing `</div>` of `.bwudb-filters`):
+In the constants block (after `FIELD_VALUES_CACHE_TTL`), add:
 
 ```php
-            <section class="bwudb-hero">
-                <div>
-                    <p class="bwudb-eyebrow">BLUEWORX / USER INTELLIGENCE</p>
-                    <h1>User Database</h1>
-                    <p>Search, filter and export WordPress and ACF user data.</p>
-                </div>
-                <div class="bwudb-hero-actions">
-                    <a class="button bwudb-back" href="<?php echo esc_url(admin_url()); ?>">
-                        &larr; Dashboard
-                    </a>
-                    <a class="button button-primary bwudb-export" id="bwudb-export" href="#">
-                        Export CSV
-                    </a>
-                </div>
-            </section>
+    private const FILTERABLE_FIELDS = [
+        'country',
+        'federation',
+        'level_3_status',
+        'level_4_approved',
+        'psa_group_communications',
+        'tournament_accreditation',
+        'latest_course',
+    ];
+```
 
-            <section class="bwudb-stats" aria-label="User totals">
-                <article>
-                    <span>Site users</span>
-                    <strong id="bwudb-total-users">&mdash;</strong>
-                </article>
-                <article>
-                    <span>Matching users</span>
-                    <strong id="bwudb-matching-users">&mdash;</strong>
-                </article>
-            </section>
+- [ ] **Step 2: Mark fields filterable in `get_acf_user_fields()`**
 
-            <section class="bwudb-panel">
-                <div class="bwudb-filters">
-                    <label class="bwudb-search">
-                        <span class="screen-reader-text">Search users</span>
-                        <input type="search" id="bwudb-search" placeholder="Search name, email or user ID">
-                    </label>
+At the start of `get_acf_user_fields()`, after `$fields = [];`, add:
 
-                    <label>
-                        <span>Role</span>
-                        <select id="bwudb-role">
-                            <option value="">All roles</option>
-                            <?php foreach ($roles as $role_key => $role_name) : ?>
-                                <option value="<?php echo esc_attr($role_key); ?>"><?php echo esc_html($role_name); ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </label>
+```php
+        $filterable = array_map('sanitize_key', (array) apply_filters('blueworx_user_database_filterable_fields', self::FILTERABLE_FIELDS));
+```
 
-                    <div class="bwudb-columns-wrap">
-                        <button type="button" class="button" id="bwudb-columns-toggle" aria-expanded="false">
-                            ACF columns
-                        </button>
-                        <div class="bwudb-columns" id="bwudb-columns" hidden>
-                            <strong>Choose ACF fields</strong>
-                            <?php if (empty($acf_fields)) : ?>
-                                <p>No ACF user fields were found.</p>
-                            <?php else : ?>
-                                <?php foreach ($acf_fields as $field_name => $field) : ?>
-                                    <div class="bwudb-acf-field" data-field="<?php echo esc_attr($field_name); ?>">
-                                        <label class="bwudb-acf-field-toggle">
-                                            <input
-                                                type="checkbox"
-                                                value="<?php echo esc_attr($field_name); ?>"
-                                                <?php checked(in_array($field_name, $default_fields, true)); ?>
-                                            >
-                                            <span><?php echo esc_html($field['label']); ?></span>
-                                            <em class="bwudb-acf-count" hidden></em>
-                                        </label>
-                                        <div class="bwudb-acf-values" hidden></div>
-                                    </div>
-                                <?php endforeach; ?>
-                            <?php endif; ?>
-                        </div>
-                    </div>
+In the ACF loop, replace:
 
-                    <label class="bwudb-per-page">
-                        <span>Rows</span>
-                        <select id="bwudb-per-page">
-                            <option value="25">25</option>
-                            <option value="50">50</option>
-                            <option value="100">100</option>
-                        </select>
-                    </label>
-                </div>
+```php
+                foreach ((array) acf_get_fields($group) as $field) {
+                    if (empty($field['name'])) {
+                        continue;
+                    }
+
+                    $type = sanitize_key($field['type'] ?? 'text');
+```
+
+with (compute `$name` up front, used for the key and the filterable check):
+
+```php
+                foreach ((array) acf_get_fields($group) as $field) {
+                    if (empty($field['name'])) {
+                        continue;
+                    }
+
+                    $name = sanitize_key($field['name']);
+                    $type = sanitize_key($field['type'] ?? 'text');
+```
+
+and replace the field assignment:
+
+```php
+                    $fields[sanitize_key($field['name'])] = [
+                        'label' => sanitize_text_field($field['label'] ?? $field['name']),
+                        'type' => $type,
+                        'choices' => $choices,
+                        'multiple' => $multiple,
+                    ];
 ```
 
 with:
+
+```php
+                    $fields[$name] = [
+                        'label' => sanitize_text_field($field['label'] ?? $field['name']),
+                        'type' => $type,
+                        'choices' => $choices,
+                        'multiple' => $multiple,
+                        'filterable' => in_array($name, $filterable, true),
+                    ];
+```
+
+Then in the `$known_fields` fallback, replace:
+
+```php
+                $fields[$field_name] = [
+                    'label' => $label,
+                    'type' => 'text',
+                    'choices' => [],
+                    'multiple' => false,
+                ];
+```
+
+with:
+
+```php
+                $fields[$field_name] = [
+                    'label' => $label,
+                    'type' => 'text',
+                    'choices' => [],
+                    'multiple' => false,
+                    'filterable' => in_array($field_name, $filterable, true),
+                ];
+```
+
+- [ ] **Step 3: Default columns = the filterable allowlist**
+
+Replace `get_default_acf_fields()`:
+
+```php
+    private function get_default_acf_fields(array $fields): array
+    {
+        $preferred = ['psa_membership_id_2025', 'federation', 'level_3_status', 'level_4_approved'];
+        $selected = array_values(array_intersect($preferred, array_keys($fields)));
+
+        if (empty($selected)) {
+            $selected = array_slice(array_keys($fields), 0, 4);
+        }
+
+        return $selected;
+    }
+```
+
+with:
+
+```php
+    private function get_default_acf_fields(array $fields): array
+    {
+        $preferred = array_map('sanitize_key', (array) apply_filters('blueworx_user_database_filterable_fields', self::FILTERABLE_FIELDS));
+        $selected = array_values(array_intersect($preferred, array_keys($fields)));
+
+        if (empty($selected)) {
+            $selected = array_slice(array_keys($fields), 0, 4);
+        }
+
+        return $selected;
+    }
+```
+
+- [ ] **Step 4: Teach `resolve_orderby()` ACF columns**
+
+Replace `resolve_orderby()`:
+
+```php
+    /**
+     * Maps a column key to a column WP_User_Query can sort in SQL. Columns that
+     * live outside the users table (role, ACF) are not sortable without loading
+     * every user, so they fall back to a stable default.
+     */
+    private function resolve_orderby(string $sort, string $order): array
+    {
+        $map = [
+            'name' => 'display_name',
+            'username' => 'user_login',
+            'email' => 'user_email',
+            'registered' => 'registered',
+            'id' => 'ID',
+        ];
+
+        if (isset($map[$sort])) {
+            return [$map[$sort], $order];
+        }
+
+        return ['registered', 'desc'];
+    }
+```
+
+with:
+
+```php
+    /**
+     * Maps a column key to ordering. Users-table columns sort directly; an
+     * "acf_<field>" key sorts by that field's stored meta value (handled via a
+     * named meta_query clause in build_base_query_args, referenced as
+     * 'bwudb_sort'). Returns [$orderby, $order, $sort_meta] where $sort_meta is
+     * the ACF field name to sort by, or '' for a users-table sort. Role is not
+     * sortable and falls back to the default.
+     */
+    private function resolve_orderby(string $sort, string $order, array $fields): array
+    {
+        $map = [
+            'name' => 'display_name',
+            'username' => 'user_login',
+            'email' => 'user_email',
+            'registered' => 'registered',
+            'id' => 'ID',
+        ];
+
+        if (isset($map[$sort])) {
+            return [$map[$sort], $order, ''];
+        }
+
+        if (strpos($sort, 'acf_') === 0) {
+            $field = substr($sort, 4);
+            if (isset($fields[$field])) {
+                return ['bwudb_sort', $order, $field];
+            }
+        }
+
+        return ['registered', 'desc', ''];
+    }
+```
+
+- [ ] **Step 5: Thread sort_meta through `parse_request()`**
+
+Replace `parse_request()`:
+
+```php
+    private function parse_request(array $request): array
+    {
+        $sort = sanitize_key((string) ($request['sort'] ?? 'registered'));
+        $order = strtolower((string) ($request['order'] ?? 'desc')) === 'asc' ? 'asc' : 'desc';
+        [$orderby, $order] = $this->resolve_orderby($sort, $order);
+
+        $fields = $this->get_acf_user_fields();
+
+        return [
+            'search' => sanitize_text_field((string) ($request['search'] ?? '')),
+            'role' => sanitize_key((string) ($request['role'] ?? '')),
+            'sort' => $sort,
+            'order' => $order,
+            'orderby' => $orderby,
+            'page' => max(1, absint($request['page'] ?? 1)),
+            'per_page' => $this->sanitize_per_page($request['per_page'] ?? self::PER_PAGE_DEFAULT),
+            'acf_fields' => $this->get_selected_acf_fields($request, $fields),
+            'acf_filter' => $this->parse_acf_filter($request, $fields),
+        ];
+    }
+```
+
+with:
+
+```php
+    private function parse_request(array $request): array
+    {
+        $sort = sanitize_key((string) ($request['sort'] ?? 'registered'));
+        $order = strtolower((string) ($request['order'] ?? 'desc')) === 'asc' ? 'asc' : 'desc';
+
+        $fields = $this->get_acf_user_fields();
+        [$orderby, $order, $sort_meta] = $this->resolve_orderby($sort, $order, $fields);
+
+        return [
+            'search' => sanitize_text_field((string) ($request['search'] ?? '')),
+            'role' => sanitize_key((string) ($request['role'] ?? '')),
+            'sort' => $sort,
+            'order' => $order,
+            'orderby' => $orderby,
+            'sort_meta' => $sort_meta,
+            'sort_meta_numeric' => $sort_meta !== '' && (($fields[$sort_meta]['type'] ?? '') === 'number'),
+            'page' => max(1, absint($request['page'] ?? 1)),
+            'per_page' => $this->sanitize_per_page($request['per_page'] ?? self::PER_PAGE_DEFAULT),
+            'acf_fields' => $this->get_selected_acf_fields($request, $fields),
+            'acf_filter' => $this->parse_acf_filter($request, $fields),
+        ];
+    }
+```
+
+- [ ] **Step 6: Add the sort clause in `build_base_query_args()` (+ export opts out)**
+
+Replace `build_base_query_args()` signature + body:
+
+```php
+    private function build_base_query_args(array $params): array
+    {
+        $args = [
+            'fields' => 'ID',
+            'orderby' => $params['orderby'],
+            'order' => $params['order'],
+        ];
+
+        if ($params['role'] !== '') {
+            $args['role'] = $params['role'];
+        }
+
+        if ($params['search'] !== '') {
+            $args['search'] = '*' . $params['search'] . '*';
+            $args['search_columns'] = ['ID', 'user_login', 'user_email', 'user_nicename', 'display_name'];
+        }
+
+        $meta_query = $this->build_meta_query($params['acf_filter'] ?? []);
+        if (!empty($meta_query)) {
+            // Admin-only, paginated query; meta_query over user meta is the
+            // intended mechanism here.
+            $args['meta_query'] = $meta_query; // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+        }
+
+        return $args;
+    }
+```
+
+with:
+
+```php
+    private function build_base_query_args(array $params, bool $with_sort = true): array
+    {
+        $args = [
+            'fields' => 'ID',
+            'orderby' => $params['orderby'],
+            'order' => $params['order'],
+        ];
+
+        if ($params['role'] !== '') {
+            $args['role'] = $params['role'];
+        }
+
+        if ($params['search'] !== '') {
+            $args['search'] = '*' . $params['search'] . '*';
+            $args['search_columns'] = ['ID', 'user_login', 'user_email', 'user_nicename', 'display_name'];
+        }
+
+        $meta_query = $this->build_meta_query($params['acf_filter'] ?? []);
+
+        // Sort by an ACF column's stored value while still including users who
+        // have no value for it (the OR NOT EXISTS branch). The named 'bwudb_sort'
+        // clause is what $params['orderby'] references for this case.
+        if ($with_sort && ($params['sort_meta'] ?? '') !== '') {
+            if (empty($meta_query)) {
+                $meta_query = ['relation' => 'AND'];
+            }
+
+            $meta_query[] = [
+                'relation' => 'OR',
+                'bwudb_sort' => [
+                    'key' => $params['sort_meta'],
+                    'compare' => 'EXISTS',
+                    'type' => !empty($params['sort_meta_numeric']) ? 'NUMERIC' : 'CHAR',
+                ],
+                'bwudb_sort_missing' => [
+                    'key' => $params['sort_meta'],
+                    'compare' => 'NOT EXISTS',
+                ],
+            ];
+        }
+
+        if (!empty($meta_query)) {
+            // Admin-only, paginated query; meta_query over user meta is the
+            // intended mechanism here.
+            $args['meta_query'] = $meta_query; // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+        }
+
+        return $args;
+    }
+```
+
+Then in `build_export_batch_args()`, replace:
+
+```php
+        $args = $this->build_base_query_args($params);
+        $args['number'] = self::EXPORT_BATCH;
+```
+
+with (export pages by ascending ID and must not pull in the sort clause):
+
+```php
+        $args = $this->build_base_query_args($params, false);
+        $args['number'] = self::EXPORT_BATCH;
+```
+
+(`build_user_query_args()` keeps calling `build_base_query_args($params)` — the default `$with_sort = true`.)
+
+- [ ] **Step 7: Syntax check + commit**
+
+Run: `php -l includes/class-blueworx-user-database.php`
+Expected: `No syntax errors detected`
+
+```bash
+git add includes/class-blueworx-user-database.php
+git commit -m "feat(user-db): filterable allowlist, default columns, ACF meta sorting"
+```
+
+---
+
+## Task 2: Front-end — bar filters (filterable only) + sortable ACF headers + Config Report
+
+**Files:** Modify `includes/class-blueworx-user-database.php` (`render_app_markup()`), `assets/user-database.js` (full rewrite), `assets/user-database.css`.
+
+**Interfaces consumed:** `get_acf_user_fields()` `filterable` flag (Task 1); ACF sort accepted server-side (Task 1); value endpoint + `acf_filter[][]` (unchanged).
+
+- [ ] **Step 1: Replace the hero + filter-bar markup (PHP)**
+
+In `render_app_markup()`, replace the exact block from `<section class="bwudb-hero">` through the closing `</div>` of `.bwudb-filters` (currently lines ~163–242) with:
 
 ```php
             <section class="bwudb-hero">
@@ -151,7 +419,7 @@ with:
                                 <p>No ACF user fields were found.</p>
                             <?php else : ?>
                                 <?php foreach ($acf_fields as $field_name => $field) : ?>
-                                    <label class="bwudb-acf-field-toggle" data-field="<?php echo esc_attr($field_name); ?>">
+                                    <label class="bwudb-acf-field-toggle" data-field="<?php echo esc_attr($field_name); ?>" data-filterable="<?php echo !empty($field['filterable']) ? '1' : '0'; ?>">
                                         <input
                                             type="checkbox"
                                             value="<?php echo esc_attr($field_name); ?>"
@@ -210,12 +478,12 @@ with:
                 </div>
 ```
 
-- [ ] **Step 2: Verify PHP syntax**
+- [ ] **Step 2: Verify PHP + commit-with-Task-2 (defer commit to Step 5)**
 
 Run: `php -l includes/class-blueworx-user-database.php`
 Expected: `No syntax errors detected`
 
-- [ ] **Step 3: Replace `assets/user-database.js` in full**
+- [ ] **Step 3: Overwrite `assets/user-database.js` in full**
 
 Overwrite `assets/user-database.js` with exactly:
 
@@ -260,17 +528,27 @@ Overwrite `assets/user-database.js` with exactly:
     let searchTimer = 0;
     const valueCache = {};
 
-    // Only these columns can be sorted in SQL without loading every user, so
-    // they are the only clickable headers. Role and ACF columns are
-    // display-only.
+    // Users-table columns sort directly; ACF columns (acf_*) sort by meta value
+    // server-side. Role is not sortable.
     const SORTABLE = {
         name: true,
         email: true,
         registered: true
     };
 
+    function isSortable(key) {
+        return SORTABLE[key] === true || key.indexOf('acf_') === 0;
+    }
+
     function selectedAcfFields() {
         return Array.from(elements.columns.querySelectorAll('.bwudb-acf-field-toggle input:checked')).map(function (input) {
+            return input.value;
+        });
+    }
+
+    // Shown columns that are also on the filter allowlist (data-filterable="1").
+    function filterableShownFields() {
+        return Array.from(elements.columns.querySelectorAll('.bwudb-acf-field-toggle[data-filterable="1"] input:checked')).map(function (input) {
             return input.value;
         });
     }
@@ -363,10 +641,10 @@ Overwrite `assets/user-database.js` with exactly:
         return wrap;
     }
 
-    // Rebuild the bar's filter dropdowns to match the shown ACF columns,
+    // Rebuild the bar's filter dropdowns to match the shown, filterable columns,
     // preserving active selections and dropping filters for hidden fields.
     function syncAcfFilters() {
-        const fields = selectedAcfFields();
+        const fields = filterableShownFields();
 
         Array.from(elements.acfFilters.children).forEach(function (wrap) {
             if (fields.indexOf(wrap.dataset.field) === -1) {
@@ -380,7 +658,6 @@ Overwrite `assets/user-database.js` with exactly:
             if (!wrap) {
                 wrap = createAcfFilter(field);
             }
-            // Re-append in column order.
             elements.acfFilters.appendChild(wrap);
         });
     }
@@ -581,13 +858,14 @@ Overwrite `assets/user-database.js` with exactly:
         const row = document.createElement('tr');
         columns.forEach(function (column) {
             const cell = document.createElement('th');
+            const key = column[0];
 
-            if (SORTABLE[column[0]]) {
+            if (isSortable(key)) {
                 const button = document.createElement('button');
-                const isCurrent = state.sort === column[0];
+                const isCurrent = state.sort === key;
 
                 button.type = 'button';
-                button.dataset.sort = column[0];
+                button.dataset.sort = key;
                 button.textContent = column[1] + (isCurrent ? (state.order === 'asc' ? ' ↑' : ' ↓') : '');
                 button.setAttribute('aria-label', 'Sort by ' + column[1]);
                 cell.appendChild(button);
@@ -702,7 +980,6 @@ Overwrite `assets/user-database.js` with exactly:
         });
     });
 
-    // Config Report popover (column picker) open/close.
     elements.columnsToggle.addEventListener('click', function (event) {
         event.stopPropagation();
         const willOpen = elements.columns.hidden;
@@ -713,7 +990,6 @@ Overwrite `assets/user-database.js` with exactly:
         }
     });
 
-    // Toggling a column rebuilds the bar's filter dropdowns and reloads.
     elements.columns.addEventListener('change', function (event) {
         if (!event.target.matches('.bwudb-acf-field-toggle input')) {
             return;
@@ -723,7 +999,6 @@ Overwrite `assets/user-database.js` with exactly:
         loadUsers();
     });
 
-    // Bar filter dropdowns: toggle a panel; update selection on value change.
     elements.acfFilters.addEventListener('click', function (event) {
         const button = event.target.closest('.bwudb-acf-filter-toggle');
         if (!button) {
@@ -756,7 +1031,6 @@ Overwrite `assets/user-database.js` with exactly:
         loadUsers();
     });
 
-    // Close any open popover when clicking outside it.
     document.addEventListener('click', function (event) {
         if (!event.target.closest('.bwudb-columns-wrap')) {
             closeColumnsPopover();
@@ -803,50 +1077,18 @@ Overwrite `assets/user-database.js` with exactly:
 }());
 ```
 
-- [ ] **Step 4: Verify JS syntax**
+- [ ] **Step 4: Verify JS**
 
 Run: `node --check assets/user-database.js`
-Expected: clean exit (no output).
+Expected: clean exit.
 
-- [ ] **Step 5: CSS — hero overflow + decorative ring rework**
+- [ ] **Step 5: CSS edits**
 
-In `assets/user-database.css`, change the hero to allow overflow and move the ring into a clipped background layer.
+Apply the CSS changes in `assets/user-database.css`:
 
-5a. Change `overflow: hidden;` to `overflow: visible;` inside the `.bwudb-hero {` rule:
+5a. In `.bwudb-hero { ... }` change `overflow: hidden;` to `overflow: visible;`.
 
-```css
-.bwudb-hero {
-    align-items: flex-end;
-    background:
-        linear-gradient(120deg, rgba(185, 242, 39, 0.12), transparent 44%),
-        #17211c;
-    border-radius: 14px 14px 0 0;
-    color: #fff;
-    display: flex;
-    justify-content: space-between;
-    min-height: 172px;
-    overflow: visible;
-    padding: 32px 36px;
-    position: relative;
-}
-```
-
-5b. Replace the `.bwudb-hero::after { ... }` rule with a background layer that owns the clipping, plus the ring on that layer. Replace:
-
-```css
-.bwudb-hero::after {
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 50%;
-    content: "";
-    height: 260px;
-    position: absolute;
-    right: 22%;
-    top: -170px;
-    width: 260px;
-}
-```
-
-with:
+5b. Replace the `.bwudb-hero::after { ... }` rule with the clipped background layer + ring:
 
 ```css
 .bwudb-hero-bg {
@@ -869,17 +1111,7 @@ with:
 }
 ```
 
-- [ ] **Step 6: CSS — Config Report button styling in the hero**
-
-Replace the bar-era columns button rule:
-
-```css
-.bwudb-columns-wrap > .button {
-    min-height: 38px;
-}
-```
-
-with the hero secondary-button styling:
+5c. Replace `.bwudb-columns-wrap > .button { min-height: 38px; }` with:
 
 ```css
 .bwudb-columns-wrap > .button {
@@ -902,26 +1134,7 @@ with the hero secondary-button styling:
 }
 ```
 
-- [ ] **Step 7: CSS — bar to flex layout**
-
-Replace the `.bwudb-filters {` rule:
-
-```css
-.bwudb-filters {
-    align-items: flex-end;
-    background: var(--bw-paper);
-    border-bottom: 1px solid var(--bw-line);
-    display: grid;
-    gap: 12px;
-    grid-template-columns: minmax(260px, 2fr) minmax(150px, 1fr) auto auto;
-    padding: 18px 20px;
-    position: sticky;
-    top: 0;
-    z-index: 30;
-}
-```
-
-with:
+5d. Replace the `.bwudb-filters { ... }` rule (the grid version) with the flex version + child sizing:
 
 ```css
 .bwudb-filters {
@@ -951,39 +1164,7 @@ with:
 }
 ```
 
-- [ ] **Step 8: CSS — bar filter dropdown styles; remove dead in-panel styles**
-
-Replace this block (the dead in-panel selector styles):
-
-```css
-.bwudb-acf-field {
-    border-bottom: 1px solid #eef1ee;
-    padding: 2px 0;
-}
-
-.bwudb-acf-field:last-child {
-    border-bottom: 0;
-}
-
-.bwudb-acf-count {
-    color: var(--bw-teal);
-    font-size: 11px;
-    font-style: normal;
-    font-weight: 700;
-    margin-left: auto;
-}
-
-.bwudb-acf-values {
-    margin: 2px 0 8px 24px;
-}
-
-.bwudb-acf-values-search {
-    margin-bottom: 6px;
-    width: 100%;
-}
-```
-
-with the bar filter dropdown styles (the value-list styles that follow — `.bwudb-acf-values-list`, `.bwudb-acf-value-option`, `.bwudb-acf-values-status` — are reused and stay):
+5e. Replace the dead in-panel selector block (`.bwudb-acf-field`, `.bwudb-acf-field:last-child`, `.bwudb-acf-count`, `.bwudb-acf-values`, `.bwudb-acf-values-search`) with the bar filter dropdown styles (the `.bwudb-acf-values-list`, `.bwudb-acf-value-option`, `.bwudb-acf-value-option > span`, `.bwudb-acf-values-status` rules that follow are reused — keep them):
 
 ```css
 .bwudb-acf-filter {
@@ -1023,9 +1204,7 @@ with the bar filter dropdown styles (the value-list styles that follow — `.bwu
 }
 ```
 
-- [ ] **Step 9: CSS — drop dead grid rules from the responsive blocks**
-
-In the `@media (max-width: 1000px)` block, remove these two rules (flex-wrap now handles narrow layout):
+5f. In `@media (max-width: 1000px)`, remove these two now-dead rules:
 
 ```css
     .bwudb-filters {
@@ -1037,7 +1216,7 @@ In the `@media (max-width: 1000px)` block, remove these two rules (flex-wrap now
     }
 ```
 
-In the `@media (max-width: 720px)` block, remove the `.bwudb-filters` grid rule from the combined selector. Change:
+5g. In `@media (max-width: 720px)`, change:
 
 ```css
     .bwudb-filters,
@@ -1054,40 +1233,34 @@ to:
     }
 ```
 
-- [ ] **Step 10: Verify CSS-adjacent syntax + commit**
+- [ ] **Step 6: Verify + commit**
 
-Run: `php -l includes/class-blueworx-user-database.php` (Expected: No syntax errors) and `node --check assets/user-database.js` (Expected: clean).
+Run: `php -l includes/class-blueworx-user-database.php` and `node --check assets/user-database.js` (both clean).
 
 ```bash
 git add includes/class-blueworx-user-database.php assets/user-database.js assets/user-database.css
-git commit -m "feat(user-db): move ACF value filters to the bar; rename column picker to Config Report"
+git commit -m "feat(user-db): bar filters for allowlist fields, sortable ACF columns, Config Report header button"
 ```
-End the commit message with:
-`Co-Authored-By: Claude Opus 4.8 (1M context) <noreply@anthropic.com>`
 
-- [ ] **Step 11: Behavioural check (human, post-deploy)**
+- [ ] **Step 7: Behavioural check (human, post-deploy)**
 
-Not runnable locally. After deploy: Config Report sits between Dashboard and Export CSV and opens un-clipped; the bar shows a filter dropdown per shown column; ticking values filters table + export; toggling a column in Config Report adds/removes its bar dropdown and clears its filter when removed; in-list search does not reload; clicking outside closes open popovers.
+7 filter dropdowns visible by default and filter table+export; non-filter ACF columns (after enabling them) have no dropdown but sort; every ACF header click sorts asc/desc (Membership IDs numerically); Role not clickable; Config Report between Dashboard/Export CSV opens un-clipped; toggling a column syncs its bar dropdown.
 
 ---
 
-## Task 2: Version bump, changelog, rebuild zip
+## Task 3: Version bump, changelog, rebuild zip
 
-**Files:**
-- Modify: `blueworx-datatalks-registration.php`
-- Modify: `readme.txt`
+**Files:** Modify `blueworx-datatalks-registration.php`, `readme.txt`.
 
-**Interfaces:** none.
+- [ ] **Step 1: Bump to 1.5.0**
 
-- [ ] **Step 1: Bump version to 1.5.0**
+In `blueworx-datatalks-registration.php`: `* Version: 1.4.0` → `* Version: 1.5.0`; `define('BLUEWORX_CLIENT_WSO_VERSION', '1.4.0');` → `'1.5.0'`.
 
-In `blueworx-datatalks-registration.php`: change `* Version: 1.4.0` → `* Version: 1.5.0` and `define('BLUEWORX_CLIENT_WSO_VERSION', '1.4.0');` → `define('BLUEWORX_CLIENT_WSO_VERSION', '1.5.0');`.
-
-In `readme.txt`: change `Stable tag: 1.4.0` → `Stable tag: 1.5.0` and add this entry directly above `= 1.4.0 =`:
+In `readme.txt`: `Stable tag: 1.4.0` → `Stable tag: 1.5.0` and add above `= 1.4.0 =`:
 
 ```
 = 1.5.0 =
-User Database page (/wso-user-database/): the per-field ACF value filters now appear as dropdowns in the filter bar next to Role — one per shown ACF column — instead of inside the column picker. The column picker button moved into the page header between "Dashboard" and "Export CSV" and is renamed "Config Report"; it now chooses which ACF columns show, and each shown column gets its own value-filter dropdown in the bar. Filtering behaviour is unchanged (table and export stay in sync).
+User Database page (/wso-user-database/): ACF value filters moved into the filter bar as dropdowns next to Role — for the fields that support filtering (Country, Federation, Level 3 Status, Level 4 Approved, PSA Group Communications, Tournament Accreditation, WSO Level), shown one per visible column. The column picker moved into the header between "Dashboard" and "Export CSV" and is renamed "Config Report"; the seven filterable fields now show as columns by default. Every column is now sortable (ascending/descending) except Role, including all ACF data columns (numeric fields sort numerically). Filtering behaviour and CSV parity are unchanged.
 ```
 
 - [ ] **Step 2: Syntax check**
@@ -1098,33 +1271,21 @@ Expected: `No syntax errors detected`
 - [ ] **Step 3: Rebuild the zip**
 
 Run: `php -d extension=zip bin/build-plugin-zip.php`
-Expected: `Built …blueworx-client-wso.zip` with a file count.
+Expected: `Built …blueworx-client-wso.zip` with file count.
 
 - [ ] **Step 4: Commit**
 
 ```bash
 git add blueworx-datatalks-registration.php readme.txt
-git commit -m "chore(user-db): bump to 1.5.0 for bar-based ACF filters"
+git commit -m "chore(user-db): bump to 1.5.0 for bar filters + sortable columns"
 ```
-End the commit message with:
-`Co-Authored-By: Claude Opus 4.8 (1M context) <noreply@anthropic.com>`
 
 ---
 
 ## Self-Review
 
-**Spec coverage:**
-- Value dropdowns → bar, one per shown column → Task 1 Steps 1, 3 (`syncAcfFilters`, `createAcfFilter`).
-- Config Report button moved to hero between Dashboard/Export + renamed → Task 1 Step 1.
-- Config Report popover = column checkboxes only → Task 1 Step 1 (markup) + Step 3 (no inline value selectors).
-- Dynamic add/remove on column toggle, clears filter on remove → Task 1 Step 3 (`syncAcfFilters` deletes `state.acfFilters[field]`).
-- Lazy fetch + cache + 200-cap reused → Task 1 Step 3 (`fetchFieldValues`, `renderFilterPanel`).
-- Hero overflow rework so dropdown isn't clipped → Task 1 Steps 5a/5b.
-- Bar flex layout → Task 1 Step 7.
-- Outside-click + single-open popovers → Task 1 Step 3 (`closeAllPopovers`, document handler).
-- Backend unchanged → confirmed (no PHP method changes beyond markup).
-- Version bump + changelog + zip → Task 2.
+**Spec coverage:** filterable allowlist → T1 S1–S2; default columns → T1 S3; ACF meta sorting (numeric, include-missing, export opt-out) → T1 S4–S6; bar relocation + Config Report move/rename + data-filterable → T2 S1; filter dropdowns for filterable shown columns → T2 S3 (`filterableShownFields`, `syncAcfFilters`); sortable ACF headers, Role static → T2 S3 (`isSortable`, `renderHead`); hero un-clip + bar flex + styles → T2 S5; version/changelog/zip → T3.
 
-**Placeholder scan:** none — full file content and exact before/after blocks provided.
+**Placeholder scan:** none — full file + exact before/after blocks.
 
-**Type consistency:** `state.acfFilters` (`field => string[]`), `acf_filter[field][]` param, `fetchFieldValues`→`{values,truncated}`, and class names (`.bwudb-acf-filter`, `.bwudb-acf-filter-toggle`, `.bwudb-acf-filter-count`, `.bwudb-acf-filter-panel`, `.bwudb-acf-field-toggle`, `.bwudb-acf-filters`, `.bwudb-hero-bg`, `.bwudb-config-toggle`) are consistent between the PHP markup, JS, and CSS steps.
+**Type consistency:** `sort_meta`/`sort_meta_numeric` produced in `parse_request` (T1 S5) and consumed in `build_base_query_args` (T1 S6); `'bwudb_sort'` orderby (T1 S4) matches the named meta_query clause (T1 S6); `data-filterable` written in markup (T2 S1) read by `filterableShownFields` (T2 S3); `isSortable`/`acf_` prefix consistent between `renderHead` and the server `acf_<field>` sort key (T1 S4); CSS classes (`.bwudb-hero-bg`, `.bwudb-acf-filters`, `.bwudb-acf-filter*`, `.bwudb-config-toggle`) consistent across markup/JS/CSS.
