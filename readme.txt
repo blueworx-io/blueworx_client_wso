@@ -4,7 +4,7 @@ Tags: blueworx, users, api
 Requires at least: 5.8
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.4.0
+Stable tag: 1.5.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,6 +24,9 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 4. Go to **Settings > WSO Enhancements** to view WSO role protections.
 
 == Changelog ==
+
+= 1.5.0 =
+User Database page (/wso-user-database/): ACF value filters moved into the filter bar as dropdowns next to Role — for the fields that support filtering (Country, Federation, Level 3 Status, Level 4 Approved, PSA Group Communications, Tournament Accreditation, WSO Level), shown one per visible column. The column picker moved into the header between "Dashboard" and "Export CSV" and is renamed "Config Report"; the seven filterable fields now show as columns by default. Every column is now sortable (ascending/descending) except Role, including all ACF data columns (numeric fields sort numerically). Filtering behaviour and CSV parity are unchanged.
 
 = 1.4.0 =
 User Database page (/wso-user-database/): each ACF field you enable as a column now offers an inline value selector so you can filter the table and CSV export to specific values for that field. Choice fields list their defined options; text fields list the distinct values found in the data (cached, capped at 200 with in-list search). Selecting values in one field matches any of them (OR); selecting across fields requires all (AND). The table and export always reflect the same filtered set.
