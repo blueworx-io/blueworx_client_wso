@@ -76,7 +76,7 @@
     display: flex;
     gap: 10px;
     position: relative;
-    z-index: 1;
+    z-index: 40;
 }
 
 .bwudb .bwudb-export {
@@ -170,7 +170,12 @@
 }
 
 .bwudb-acf-filters {
-    display: contents;
+    align-items: flex-end;
+    display: flex;
+    flex-basis: 100%;
+    flex-wrap: wrap;
+    gap: 12px;
+    order: 1;
 }
 
 .bwudb-filters label > span {
