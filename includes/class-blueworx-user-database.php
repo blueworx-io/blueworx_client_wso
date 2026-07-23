@@ -1128,13 +1128,17 @@ final class BlueWorx_User_Database
      * and the administrators — then read, serving one country's values to
      * another country's user.
      *
+     * The bucket carries a tier prefix ('u|' unrestricted, 'c|' restricted) so
+     * the unrestricted bucket can never collide with a restricted viewer whose
+     * stored country happened to be the sentinel value.
+     *
      * @param string $field ACF field name.
      * @return string
      */
     private function field_values_cache_key(string $field): string
     {
         $scope = $this->scope();
-        $bucket = $scope->is_unrestricted ? '*' : $scope->country;
+        $bucket = $scope->is_unrestricted ? 'u|' : 'c|' . $scope->country;
 
         return self::FIELD_VALUES_CACHE_KEY_PREFIX . md5($field . '|' . $bucket);
     }
