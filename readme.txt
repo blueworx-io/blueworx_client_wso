@@ -4,7 +4,7 @@ Tags: blueworx, users, api
 Requires at least: 5.8
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.6.3
+Stable tag: 1.7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,6 +24,9 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 4. Go to **Settings > WSO Enhancements** to view WSO role protections.
 
 == Changelog ==
+
+= 1.7.0 =
+User Database (/wso-user-database/): the page is now open to WSO Reps as well as administrators. Reps see only users in their own country — in the table, in the filter dropdowns, in the Site users total and in the CSV export — while administrators continue to see everyone. Added one-click report download buttons to the page header: Reps get their own country and continent reports, administrators get country, continent and (when the tournament export feature is enabled) tournament reports with a dropdown to pick the country, region or accreditation. The buttons ignore the table's filters, so a standard export never needs the table configured first. The tournament report is administrator-only because its data has no country dimension to scope by. A Rep whose profile has no country set now sees an explanatory notice instead of a silently empty table.
 
 = 1.6.3 =
 Level 4 banner: the notice now appears on every portal page (any URL containing /portal/ — Subscription, Referee Profile, My Courses, etc.), not only the portal home. Restyled to sit centred within the portal content grid (max-width tied to --portal-home-grid-width, top margin only) with a tighter all-round 2% margin on mobile.
