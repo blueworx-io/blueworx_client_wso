@@ -225,7 +225,10 @@ final class BlueWorx_Reporting
      * capability + wso_export nonce + rate-limit (guard_export).
      *
      * Preserves snippet 32's view (WSO_Course_Reporting), filter column
-     * (Country), 'default'→all behaviour, and filename stem (data_export).
+     * (Country), and filename stem (data_export). The 'default'→all-countries
+     * behaviour is preserved only for unrestricted (manage_options) viewers;
+     * a scoped viewer's 'default'/omitted country resolves to their own
+     * country instead, never to "all".
      */
     public function export_courses(): void
     {
@@ -242,7 +245,11 @@ final class BlueWorx_Reporting
                 wp_die(esc_html__('You can only export your own country.', 'blueworx-client-wso'), 403);
             }
 
-            if ($scope->country === '') {
+            // 'default' is also the all-countries sentinel below; treating a
+            // scoped country of 'default' as unset (rather than as a real,
+            // matching country) stops that sentinel from ever being read out
+            // of ACF data and used to unlock the unfiltered view.
+            if ($scope->country === '' || $scope->country === 'default') {
                 wp_die(
                     esc_html__('Your profile has no country set, so there is nothing to export.', 'blueworx-client-wso'),
                     403
@@ -267,13 +274,17 @@ final class BlueWorx_Reporting
      * Snippet 33 had NO authentication; guard_export() intentionally closes
      * that public leak. Preserves WSO_Tournament_Reporting view, Tournament
      * Accreditation filter column, and tournament_export filename stem.
+     *
+     * WSO_Tournament_Reporting has no country dimension, so a scoped viewer's
+     * request could not be narrowed to their own data — the report is
+     * restricted to unrestricted (manage_options) viewers only, expressed via
+     * BlueWorx_Report_Scope so all three endpoints agree on that definition.
      */
     public function export_tournament(): void
     {
-        // WSO_Tournament_Reporting has no country dimension, so a scoped
-        // viewer's request could not be narrowed to their own data. The report
-        // is therefore administrator-only rather than EXPORT_CAP-wide.
-        if (!current_user_can('manage_options')) {
+        $scope = new BlueWorx_Report_Scope();
+
+        if (!$scope->is_unrestricted) {
             wp_die(esc_html__('You do not have permission to export this data.', 'blueworx-client-wso'), 403);
         }
 
@@ -292,17 +303,24 @@ final class BlueWorx_Reporting
      *
      * Gated by report_continent_export feature flag (constructor).
      * Auth model differs from guard_export():
-     *   - All logged-in users may export, but only their own region.
-     *   - Users holding EXPORT_CAP may export any valid region.
-     * Both paths share nonce verification and the per-user rate limit.
+     *   - Unrestricted viewers (manage_options) may export any valid region.
+     *   - Every other logged-in user — including EXPORT_CAP holders who are
+     *     not admins — may export only their own resolved region; an unmapped
+     *     or empty region is always denied. EXPORT_CAP does not widen access
+     *     here: it only unlocks the course/tournament endpoints.
+     *   - Logged-out callers get nothing.
+     * Authorisation is checked before the nonce and rate-limit so a denied
+     * caller never consumes the shared per-user rate-limit slot; the nonce is
+     * still required for everyone who does pass authorisation.
      *
      * Preserves snippet 56's filename stem (data_export_<label>_F_Y.csv),
      * safe-label sanitisation, region key validation, and WSO_Course_Reporting view.
      */
     public function export_region(): void
     {
-        $this->verify_export_nonce();
-        $this->enforce_export_rate_limit();
+        if (!is_user_logged_in()) {
+            wp_die(esc_html__('You must be logged in to access this feature.', 'blueworx-client-wso'), 403);
+        }
 
         $region_key = isset($_GET['export_region']) ? sanitize_key(wp_unslash($_GET['export_region'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 
@@ -310,15 +328,14 @@ final class BlueWorx_Reporting
             wp_die(esc_html__('Invalid region specified.', 'blueworx-client-wso'), 400);
         }
 
-        // Region-scoped authorisation: privileged users (EXPORT_CAP) may export
-        // any region; all other logged-in users may only export their own.
-        // Resolved through BlueWorx_Report_Scope so this endpoint and the User
-        // Database agree on which region a person belongs to.
-        if (!current_user_can(BlueWorx_Config::EXPORT_CAP)) {
-            if (!is_user_logged_in()) {
-                wp_die(esc_html__('You must be logged in to access this feature.', 'blueworx-client-wso'), 403);
-            }
+        // Region-scoped authorisation: unrestricted viewers (manage_options)
+        // may export any region; every other caller — EXPORT_CAP holder or
+        // not — may only export their own. Resolved through
+        // BlueWorx_Report_Scope so this endpoint and the User Database agree
+        // on both "who is unrestricted" and "which region a person belongs to".
+        $scope = new BlueWorx_Report_Scope();
 
+        if (!$scope->is_unrestricted) {
             $own = BlueWorx_Report_Scope::region_for_country(
                 $this->acf_user_value(get_current_user_id(), 'country')
             );
@@ -327,6 +344,9 @@ final class BlueWorx_Reporting
                 wp_die(esc_html__('You can only export your own region.', 'blueworx-client-wso'), 403);
             }
         }
+
+        $this->verify_export_nonce();
+        $this->enforce_export_rate_limit();
 
         $region    = BlueWorx_Report_Scope::REGIONS[$region_key];
         $countries = $region['countries'];
