@@ -609,6 +609,21 @@ final class BlueWorx_User_Database
             'order' => $params['order'],
         ];
 
+        // Row-level scope. A restricted viewer with no country on their
+        // profile must match zero rows. "Match nobody" cannot be expressed as
+        // a meta_query clause here: WP_Meta_Query ignores 'value' for
+        // NOT EXISTS, so a `['key' => 'country', 'compare' => 'NOT EXISTS']`
+        // clause actually matches every user who has no 'country' meta row at
+        // all — the opposite of what's intended, and a real data leak.
+        // include => [0] is the WP_User_Query idiom for "no results": it
+        // becomes `AND wp_users.ID IN (0)`, which no row can satisfy.
+        $scope = $this->scope();
+        if (!$scope->is_unrestricted && $scope->country === '') {
+            $args['include'] = [0];
+
+            return $args;
+        }
+
         if ($params['role'] !== '') {
             $args['role'] = $params['role'];
         }
@@ -620,28 +635,18 @@ final class BlueWorx_User_Database
 
         $meta_query = $this->build_meta_query($params['acf_filter'] ?? []);
 
-        // Row-level scope. A restricted viewer only ever sees users in their
-        // own country; a restricted viewer with no country set sees nobody,
-        // which is why the impossible-match branch is explicit rather than
-        // being left to an empty string comparison.
-        $scope = $this->scope();
+        // Row-level scope for a restricted viewer with a country: pin every
+        // result to it, ANDed onto any existing ACF filters.
         if (!$scope->is_unrestricted) {
             if (empty($meta_query)) {
                 $meta_query = ['relation' => 'AND'];
             }
 
-            $meta_query[] = $scope->country !== ''
-                ? [
-                    'key'     => 'country',
-                    'value'   => $scope->country,
-                    'compare' => '=',
-                ]
-                : [
-                    // No country on the profile: match nothing at all.
-                    'key'     => 'country',
-                    'compare' => 'NOT EXISTS',
-                    'value'   => '__blueworx_no_scope__',
-                ];
+            $meta_query[] = [
+                'key'     => 'country',
+                'value'   => $scope->country,
+                'compare' => '=',
+            ];
         }
 
         // Sort by an ACF column's stored value while still including users who
@@ -914,8 +919,8 @@ final class BlueWorx_User_Database
             $rows = $wpdb->get_col(
                 $wpdb->prepare(
                     "SELECT DISTINCT um.meta_value FROM {$wpdb->usermeta} um"
-                    . " INNER JOIN {$wpdb->usermeta} scope"
-                    . " ON scope.user_id = um.user_id AND scope.meta_key = 'country' AND scope.meta_value = %s"
+                    . " INNER JOIN {$wpdb->usermeta} sc"
+                    . " ON sc.user_id = um.user_id AND sc.meta_key = 'country' AND sc.meta_value = %s"
                     . " WHERE um.meta_key = %s AND um.meta_value <> ''"
                     . " ORDER BY um.meta_value ASC LIMIT %d",
                     $scope->country,
