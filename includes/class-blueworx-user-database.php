@@ -461,6 +461,7 @@ final class BlueWorx_User_Database
                         <input type="search" id="bwudb-search" placeholder="Search name, email or user ID">
                     </label>
 
+                    <?php if ($this->scope()->is_unrestricted) : ?>
                     <label class="bwudb-filter-role">
                         <span>Role</span>
                         <select id="bwudb-role">
@@ -470,6 +471,7 @@ final class BlueWorx_User_Database
                             <?php endforeach; ?>
                         </select>
                     </label>
+                    <?php endif; ?>
 
                     <div class="bwudb-acf-filters" id="bwudb-acf-filters"></div>
 
@@ -661,9 +663,17 @@ final class BlueWorx_User_Database
         $fields = $this->get_acf_user_fields();
         [$orderby, $order, $sort_meta] = $this->resolve_orderby($sort, $order, $fields);
 
+        // The Role filter is administrator-only. Drop it for a restricted
+        // viewer so a crafted role= request cannot narrow their table (and, by
+        // inference, disclose the role membership the hidden Role column and
+        // Role-less CSV withhold).
+        $role = $this->scope()->is_unrestricted
+            ? sanitize_key((string) ($request['role'] ?? ''))
+            : '';
+
         return [
             'search' => sanitize_text_field((string) ($request['search'] ?? '')),
-            'role' => sanitize_key((string) ($request['role'] ?? '')),
+            'role' => $role,
             'sort' => $sort,
             'order' => $order,
             'orderby' => $orderby,

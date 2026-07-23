@@ -82,7 +82,7 @@
             action: 'blueworx_load_user_database',
             nonce: config.nonce,
             search: elements.search.value.trim(),
-            role: elements.role.value,
+            role: elements.role ? elements.role.value : '',
             page: String(state.page),
             per_page: String(state.perPage),
             sort: state.sort,
@@ -475,7 +475,7 @@
             action: 'blueworx_export_user_database',
             nonce: config.exportNonce,
             search: elements.search.value.trim(),
-            role: elements.role.value,
+            role: elements.role ? elements.role.value : '',
             sort: state.sort,
             order: state.order,
             acf_fields_set: '1',
@@ -516,7 +516,9 @@
         }, 300);
     });
 
-    [elements.role, elements.perPage].forEach(function (element) {
+    // elements.role is absent for restricted viewers (the Role filter is not
+    // rendered for WSO Reps), so filter it out before binding.
+    [elements.role, elements.perPage].filter(Boolean).forEach(function (element) {
         element.addEventListener('change', function () {
             state.page = 1;
             state.perPage = Number(elements.perPage.value);
