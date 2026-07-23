@@ -448,6 +448,34 @@
     vertical-align: middle;
 }
 
+/* Every data column is at least 200px wide. The loading/empty message cells
+   are excluded so they stay at natural width rather than a stuck 200px box. */
+.bwudb-table th,
+.bwudb-table td:not(.bwudb-loading):not(.bwudb-empty) {
+    min-width: 200px;
+}
+
+/* Freeze the first column (User) to the left while the rest of the table
+   scrolls horizontally. The frozen cells carry an opaque background so the
+   scrolling columns pass underneath, and the row-hover tint is re-applied so
+   the frozen cell tracks the hovered row. */
+.bwudb-table th:first-child,
+.bwudb-table td:first-child:not(.bwudb-loading):not(.bwudb-empty) {
+    background: #fff;
+    border-right: 1px solid var(--bw-line);
+    left: 0;
+    position: sticky;
+    z-index: 2;
+}
+
+.bwudb-table thead th:first-child {
+    z-index: 3;
+}
+
+.bwudb-table tbody tr:hover td:first-child:not(.bwudb-loading):not(.bwudb-empty) {
+    background: #f2f8ff;
+}
+
 .bwudb-table tbody tr {
     transition: background 0.15s ease;
 }
