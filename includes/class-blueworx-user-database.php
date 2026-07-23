@@ -294,6 +294,19 @@ final class BlueWorx_User_Database
                 'tournament_accreditation'
             );
         }
+
+        if (BlueWorx_Feature_Registry::enabled('report_course_completion')) {
+            $this->render_report_picker(
+                'course',
+                __('Course Report', 'blueworx-client-wso'),
+                array_merge(
+                    [['value' => 'default', 'label' => __('All countries', 'blueworx-client-wso')]],
+                    $this->get_field_values('country')['values']
+                ),
+                'blueworx_export_course_report',
+                'country'
+            );
+        }
     }
 
     /**
@@ -330,6 +343,20 @@ final class BlueWorx_User_Database
                         /* translators: %s: the viewer's own region, e.g. Europe. */
                         __('Download %s Report', 'blueworx-client-wso'),
                         BlueWorx_Report_Scope::region_label($scope->region)
+                    )
+                )
+            );
+        }
+
+        if ($scope->country !== '' && BlueWorx_Feature_Registry::enabled('report_course_completion')) {
+            printf(
+                '<a class="button bwudb-report-direct" href="%s" target="_blank" rel="noreferrer noopener">%s</a>',
+                esc_url($this->report_url('blueworx_export_course_report', ['country' => $scope->country])),
+                esc_html(
+                    sprintf(
+                        /* translators: %s: the viewer's own country. */
+                        __('Download %s Course Report', 'blueworx-client-wso'),
+                        $scope->country
                     )
                 )
             );
