@@ -30,6 +30,27 @@ final class BlueWorx_User_Database
         'latest_course',
     ];
 
+    /**
+     * ACF fields only an administrator may see. Stripped from a restricted
+     * viewer's field list at the get_acf_user_fields() boundary, so a WSO Rep
+     * never gets them as a table column, a filter chip, a Config Report option,
+     * a value dropdown, or a CSV column. The core Role column is hidden from
+     * Reps separately (it is not an ACF field): server-side in the CSV export
+     * and client-side in the table.
+     */
+    private const ADMIN_ONLY_FIELDS = [
+        'psa_group_communications',
+    ];
+
+    /**
+     * Display-label overrides for the report UI, keyed by ACF field name. Lets
+     * the report relabel a field without editing its ACF definition, which the
+     * profile form and other consumers share. Applied for every viewer.
+     */
+    private const FIELD_LABEL_OVERRIDES = [
+        'latest_course' => 'Latest WSO Course',
+    ];
+
     /** @var BlueWorx_Report_Scope|null Memoised per-request viewer scope. */
     private $scope = null;
 
@@ -507,14 +528,17 @@ final class BlueWorx_User_Database
         // phpcs:disable WordPress.WP.AlternativeFunctions
         $output = fopen('php://output', 'w');
 
-        fputcsv($output, array_merge([
-            'User ID',
-            'Name',
-            'Username',
-            'Email',
-            'Role',
-            'Registered',
-        ], array_map(static function (array $field): string {
+        // Role is hidden from restricted viewers (WSO Reps), matching the
+        // on-screen table; the header and every row must agree on its presence.
+        $show_role = $this->scope()->is_unrestricted;
+
+        $header = array_merge(
+            ['User ID', 'Name', 'Username', 'Email'],
+            $show_role ? ['Role'] : [],
+            ['Registered']
+        );
+
+        fputcsv($output, array_merge($header, array_map(static function (array $field): string {
             return $field['label'];
         }, $acf_fields)));
 
@@ -931,14 +955,12 @@ final class BlueWorx_User_Database
 
     private function write_export_row($output, array $row, array $acf_fields): void
     {
-        $line = [
-            $row['id'],
-            $row['name'],
-            $row['username'],
-            $row['email'],
-            $row['role'],
-            $row['registered'],
-        ];
+        // Mirror the header: Role is present only for unrestricted viewers.
+        $line = array_merge(
+            [$row['id'], $row['name'], $row['username'], $row['email']],
+            $this->scope()->is_unrestricted ? [$row['role']] : [],
+            [$row['registered']]
+        );
 
         foreach (array_keys($acf_fields) as $field_name) {
             $line[] = $row['acf'][$field_name] ?? '';
@@ -1226,7 +1248,27 @@ final class BlueWorx_User_Database
             return strcasecmp($first['label'], $second['label']);
         });
 
-        return apply_filters('blueworx_user_database_acf_fields', $fields);
+        $fields = apply_filters('blueworx_user_database_acf_fields', $fields);
+
+        // Display-label overrides (e.g. latest_course -> "Latest WSO Course").
+        // Applied after the filter so a relabel is not lost to a re-sort; the
+        // list is already sorted by the ACF label, which is close enough.
+        foreach (self::FIELD_LABEL_OVERRIDES as $override_name => $override_label) {
+            if (isset($fields[$override_name])) {
+                $fields[$override_name]['label'] = $override_label;
+            }
+        }
+
+        // A restricted viewer (WSO Rep) never sees the admin-only fields. This
+        // one boundary feeds every field-aware path — columns, filter chips,
+        // the Config Report picker, value dropdowns, selection/sort validation
+        // and the CSV columns — so stripping here removes them everywhere at
+        // once and fails closed for a crafted request.
+        if (!$this->scope()->is_unrestricted) {
+            $fields = array_diff_key($fields, array_flip(self::ADMIN_ONLY_FIELDS));
+        }
+
+        return $fields;
     }
 
     private function is_user_field_group(array $group): bool

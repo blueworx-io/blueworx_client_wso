@@ -371,13 +371,22 @@
         updateExportLink();
     }
 
+    // Role is hidden from restricted viewers (WSO Reps). renderHead and
+    // renderRows both consult this so the header and body never disagree on
+    // the column count.
+    function showRoleColumn() {
+        return !(state.data && state.data.scope && state.data.scope.restricted);
+    }
+
     function renderHead(acfFields) {
         const columns = [
             ['name', 'User'],
             ['email', 'Email'],
             ['role', 'Role'],
             ['registered', 'Joined']
-        ];
+        ].filter(function (column) {
+            return column[0] !== 'role' || showRoleColumn();
+        });
 
         Object.keys(acfFields).forEach(function (fieldName) {
             columns.push(['acf_' + fieldName, acfFields[fieldName].label]);
@@ -437,7 +446,9 @@
             tableRow.appendChild(userCell);
 
             appendTextCell(tableRow, row.email, 'bwudb-email');
-            appendTextCell(tableRow, row.role || '—');
+            if (showRoleColumn()) {
+                appendTextCell(tableRow, row.role || '—');
+            }
             appendTextCell(tableRow, row.registered || '—');
 
             Object.keys(acfFields).forEach(function (fieldName) {
