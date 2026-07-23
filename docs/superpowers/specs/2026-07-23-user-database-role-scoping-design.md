@@ -98,8 +98,18 @@ static factory. It is `require_once`d before
   the menu item.
 - `build_base_query_args()` gains one clause: when `!is_unrestricted`, AND a
   `meta_query` row of `country = $scope->country` into the existing meta query.
-  Because the on-screen table, the user CSV export and the field-value
-  dropdowns all route through this method, a single edit scopes all three.
+  The on-screen table and the user CSV export both route through this method,
+  so one edit scopes both.
+- `get_field_values()` does **not** route through `build_base_query_args()` — it
+  runs its own raw `DISTINCT meta_value` scan over `wp_usermeta`. When scoped it
+  must join to the viewer's country so a Rep's filter dropdowns cannot enumerate
+  values belonging to other countries, and its transient cache key must include
+  the scope country so one Rep's cached list is never served to another. This
+  path only bites for fields with no ACF choices (choice fields return their
+  defined options and touch no user data), but it must be closed regardless.
+- `count_total_users()` (the "Site users" tile) counts every user on the site.
+  When scoped it must count only the viewer's country, and its transient key
+  must likewise include the scope country.
 - A scoped user with an empty country produces a query matching nothing. The
   response carries a flag that renders a notice explaining the profile country
   is missing, with a link to the referee profile — a silent empty table would
@@ -176,8 +186,10 @@ Unit-testable without WordPress:
 Requires WordPress; verify manually on staging:
 
 - Scope resolution for each of the three tiers.
-- Rep sees only their country in the table, in the field-value dropdowns, and
-  in the user CSV export.
+- Rep sees only their country in the table, in the field-value dropdowns, in
+  the "Site users" tile and in the user CSV export.
+- Two Reps in different countries do not see each other's cached field values
+  (exercises the scope-keyed transients).
 - Rep with no country: empty table plus notice, not a 403 and not a silent
   blank.
 - Rep URL-editing `&country=` to another country: 403.
