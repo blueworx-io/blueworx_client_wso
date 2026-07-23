@@ -976,7 +976,11 @@ final class BlueWorx_User_Database
             'role' => $role_label,
             'registered' => $registered_timestamp ? wp_date('j M Y', $registered_timestamp) : '',
             'acf' => $acf_values,
-            'edit_url' => get_edit_user_link((int) $user->ID),
+            // Only unrestricted viewers (admins) get a clickable profile link.
+            // A Rep gets '' for every row — including their own profile, which
+            // get_edit_user_link() would otherwise return — so the front end
+            // renders every name as plain text.
+            'edit_url' => $this->scope()->is_unrestricted ? get_edit_user_link((int) $user->ID) : '',
         ];
     }
 
