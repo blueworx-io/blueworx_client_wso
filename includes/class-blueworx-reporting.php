@@ -39,6 +39,10 @@ final class BlueWorx_Reporting
             add_action('admin_post_blueworx_export_region', [$this, 'export_region']);
         }
 
+        if (BlueWorx_Feature_Registry::enabled('report_course_completion')) {
+            add_action('admin_post_blueworx_export_course_report', [$this, 'export_course_report']);
+        }
+
         if (BlueWorx_Feature_Registry::enabled('report_buttons')) {
             add_shortcode('user_reporting_shortcode', [$this, 'render_user_report_button']);
             add_shortcode('continent_reporting_shortcode', [$this, 'render_continent_report_button']);
@@ -356,6 +360,167 @@ final class BlueWorx_Reporting
         $filename   = 'data_export_' . $safe_label . '_' . gmdate('F_Y') . '.csv';
 
         $this->stream_report_csv('WSO_Course_Reporting', 'Country', $countries, $filename);
+    }
+
+    /**
+     * admin_post_blueworx_export_course_report — LearnDash course completion CSV.
+     *
+     * Gated by report_course_completion (constructor) and EXPORT_CAP + nonce +
+     * rate-limit (guard_export). Country resolution mirrors export_courses()
+     * exactly: a restricted viewer is forced to their own country and 403s on
+     * any other country, on no country, or if their own stored country is
+     * literally 'default' (which would otherwise unlock the all-countries
+     * sentinel below); an admin uses the requested country, or all countries
+     * for 'default'/omitted.
+     */
+    public function export_course_report(): void
+    {
+        $this->guard_export();
+
+        $scope   = new BlueWorx_Report_Scope();
+        $country = isset($_GET['country']) ? sanitize_text_field(wp_unslash($_GET['country'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+
+        if (!$scope->is_unrestricted) {
+            // A scoped viewer may only ever export their own country. An
+            // omitted or 'default' country resolves to their own rather than
+            // to "all", so dropping the parameter cannot widen the export.
+            if ($country !== '' && $country !== 'default' && $country !== $scope->country) {
+                wp_die(esc_html__('You can only export your own country.', 'blueworx-client-wso'), 403);
+            }
+
+            // 'default' is also the all-countries sentinel below; treating a
+            // scoped country of 'default' as unset (rather than as a real,
+            // matching country) stops that sentinel from ever being read out
+            // of ACF data and used to unlock the unfiltered view.
+            if ($scope->country === '' || $scope->country === 'default') {
+                wp_die(
+                    esc_html__('Your profile has no country set, so there is nothing to export.', 'blueworx-client-wso'),
+                    403
+                );
+            }
+
+            $country = $scope->country;
+        }
+
+        $filter   = ($country !== '' && $country !== 'default') ? $country : null;
+        $filename = 'course_report' . ($filter !== null ? '_' . sanitize_file_name($country) : '_all') . '_' . gmdate('F_Y') . '.csv';
+
+        $this->stream_course_report($filter, $filename);
+    }
+
+    /**
+     * Build the pivoted LearnDash completion query, format each row against the
+     * course catalog, and stream it as a CSV download, then exit.
+     *
+     * One row per user in scope. Course data is pivoted with MAX(CASE ...):
+     * a status rank of 2 (completed) / 1 (row exists, incomplete) / NULL (no
+     * row), and the latest activity_completed timestamp. Expiry is computed in
+     * PHP so the rule lives in the unit-tested catalog, not in SQL.
+     *
+     * @param string|null $country_filter Country to scope to, or null for all.
+     * @param string      $filename       CSV download filename.
+     */
+    private function stream_course_report(?string $country_filter, string $filename): void
+    {
+        global $wpdb;
+
+        // Trusted integer course IDs from the catalog; safe to interpolate.
+        $select_courses = [];
+        foreach (array_keys(BlueWorx_Course_Catalog::COURSES) as $course_id) {
+            $course_id = (int) $course_id;
+            $select_courses[] = "MAX(CASE WHEN a.course_id = {$course_id} THEN IF(a.activity_status = 1, 2, 1) END) AS status_{$course_id}";
+            $select_courses[] = "MAX(CASE WHEN a.course_id = {$course_id} THEN a.activity_completed END) AS completed_{$course_id}";
+        }
+
+        $select = "u.display_name AS display_name, u.user_email AS user_email,"
+            . " MAX(CASE WHEN um.meta_key = 'federation' THEN um.meta_value END) AS federation,"
+            . " MAX(CASE WHEN um.meta_key = 'country' THEN um.meta_value END) AS country,"
+            . " MAX(CASE WHEN um.meta_key = 'level_3_status' THEN um.meta_value END) AS level_3_status,"
+            . implode(', ', $select_courses);
+
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        $sql = "SELECT {$select}"
+            . " FROM {$wpdb->users} u"
+            . " LEFT JOIN {$wpdb->usermeta} um ON um.user_id = u.ID AND um.meta_key IN ('federation', 'country', 'level_3_status')"
+            . " LEFT JOIN {$wpdb->prefix}learndash_user_activity a ON a.user_id = u.ID AND a.activity_type = 'course'";
+
+        if ($country_filter !== null) {
+            // Restrict to users in one country via an indexed meta join; the
+            // country value is the only user-supplied input and is bound.
+            $sql .= $wpdb->prepare(
+                " INNER JOIN {$wpdb->usermeta} sc ON sc.user_id = u.ID AND sc.meta_key = 'country' AND sc.meta_value = %s",
+                $country_filter
+            );
+        }
+
+        $sql .= " GROUP BY u.ID, u.display_name, u.user_email ORDER BY u.display_name ASC";
+
+        $rows = $wpdb->get_results($sql, ARRAY_A);
+        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+        if (empty($rows)) {
+            wp_die(esc_html__('No data found.', 'blueworx-client-wso'), 404);
+        }
+
+        if (ob_get_length()) {
+            ob_end_clean();
+        }
+
+        $this->send_csv_download_headers($filename);
+
+        // Streaming a CSV download to the PHP output buffer; the WP_Filesystem
+        // API does not apply to an output stream, so direct stream calls are used.
+        // phpcs:disable WordPress.WP.AlternativeFunctions
+        $output = fopen('php://output', 'w');
+
+        $this->write_csv_bom($output);
+
+        $header = array_merge(
+            ['User Name', 'User Email', 'Federation', 'Country'],
+            BlueWorx_Course_Catalog::course_column_headers(),
+            ['Level 3 Status']
+        );
+        fputcsv($output, array_map([$this, 'protect_csv_value'], $header));
+
+        foreach ($rows as $row) {
+            fputcsv($output, array_map([$this, 'protect_csv_value'], $this->build_course_report_row($row)));
+        }
+
+        fclose($output);
+        // phpcs:enable WordPress.WP.AlternativeFunctions
+        exit;
+    }
+
+    /**
+     * Assemble one CSV line from a pivoted query row, in report column order.
+     *
+     * @param array<string, mixed> $row Associative query row.
+     * @return array<int, string>
+     */
+    private function build_course_report_row(array $row): array
+    {
+        $line = [
+            (string) ($row['display_name'] ?? ''),
+            (string) ($row['user_email'] ?? ''),
+            (string) ($row['federation'] ?? ''),
+            (string) ($row['country'] ?? ''),
+        ];
+
+        foreach (BlueWorx_Course_Catalog::COURSES as $course_id => $course) {
+            $completed = (int) ($row['completed_' . $course_id] ?? 0);
+
+            $line[] = BlueWorx_Course_Catalog::status_label($row['status_' . $course_id] ?? null);
+            $line[] = $completed > 0 ? gmdate('Y-m-d', $completed) : '';
+
+            if ((int) $course['expiry_years'] > 0) {
+                $expiry = BlueWorx_Course_Catalog::expiry_timestamp((int) $course_id, $completed);
+                $line[] = $expiry !== null ? gmdate('Y-m-d', $expiry) : '';
+            }
+        }
+
+        $line[] = (string) ($row['level_3_status'] ?? '');
+
+        return $line;
     }
 
     // -------------------------------------------------------------------------
