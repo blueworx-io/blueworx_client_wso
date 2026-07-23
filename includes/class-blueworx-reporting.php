@@ -19,67 +19,6 @@ final class BlueWorx_Reporting
 {
     use BlueWorx_Csv_Export, BlueWorx_Acf_Reader;
 
-    /**
-     * Region/country map — verbatim from WSO snippet 56.
-     * Keys, labels, spellings, and ordering are preserved byte-for-byte,
-     * including quirks such as 'Nederlands', 'Panam_North', 'Panam_CS',
-     * and comma-containing country names.
-     */
-    private const REGIONS = [
-        'africa' => [
-            'label'     => 'Africa',
-            'countries' => [
-                'Botswana', 'DR Congo', 'Egypt', 'Gambia', 'Kenya', 'Libya',
-                'Malawi', 'Mauritius', 'Namibia', 'Nigeria', 'Seychelles',
-                'Sierra Leone', 'Uganda', 'Zimbabwe',
-            ],
-        ],
-        'asia' => [
-            'label'     => 'Asia',
-            'countries' => [
-                'Bahrain', 'Bangladesh', 'China', 'Chinese Taipei', 'Hong Kong',
-                'India', 'Indonesia', 'Iran, Islamic Republic of', 'Iraq', 'Japan',
-                'Jordan', 'South Korea', 'Kuwait', 'Nepal', 'Macao', 'Malaysia',
-                'Pakistan', 'Philippines', 'Qatar', 'Saudi Arabia', 'Singapore',
-                'Sri Lanka', 'United Arab Emirates', 'Thailand',
-            ],
-        ],
-        'europe' => [
-            'label'     => 'Europe',
-            'countries' => [
-                'Armenia', 'Austria', 'Belarus', 'Belgium', 'Bulgaria', 'Croatia',
-                'Cyprus', 'Czech Republic', 'Denmark', 'Estonia', 'Finland', 'France',
-                'Germany', 'Gibraltar', 'Greece', 'Guernsey', 'Hungary', 'Iceland',
-                'Ireland', 'Isle of Man', 'Israel', 'Italy', 'Jersey', 'Latvia',
-                'Liechtenstein', 'Lithuania', 'Luxembourg', 'Malta', 'Monaco',
-                'Nederlands', 'Norway', 'Poland', 'Portugal', 'Romania', 'Russia',
-                'Scotland', 'Serbia', 'Slovakia', 'Slovenia', 'Spain', 'Sweden',
-                'Switzerland', 'Turkey', 'Ukraine', 'Wales',
-            ],
-        ],
-        'oceania' => [
-            'label'     => 'Oceania',
-            'countries' => [
-                'Australia', 'Cook Islands', 'Fiji', 'New Caledonia', 'New Zealand',
-                'Norfolk Island', 'Papua New Guinea', 'Samoa', 'French Polynesia',
-            ],
-        ],
-        'panam_north' => [
-            'label'     => 'Panam_North',
-            'countries' => [ 'Canada', 'Mexico', 'United States' ],
-        ],
-        'panam_cs' => [
-            'label'     => 'Panam_CS',
-            'countries' => [
-                'Argentina', 'Barbados', 'Bermuda', 'Bolivia', 'Brazil',
-                'Virgin Islands, British', 'Cayman Islands', 'Chile', 'Colombia',
-                'Costa Rica', 'Ecuador', 'El Salvador', 'Guatemala', 'Guyana',
-                'Jamaica', 'Peru', 'St Lucia', 'St Vincent & the Grenadines',
-                'Trinidad & Tobago',
-            ],
-        ],
-    ];
-
     public function __construct(bool $test_mode = false)
     {
         if ($test_mode) {
@@ -341,7 +280,7 @@ final class BlueWorx_Reporting
 
         $region_key = isset($_GET['export_region']) ? sanitize_key(wp_unslash($_GET['export_region'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 
-        if (!array_key_exists($region_key, self::REGIONS)) {
+        if (!array_key_exists($region_key, BlueWorx_Report_Scope::REGIONS)) {
             wp_die(esc_html__('Invalid region specified.', 'blueworx-client-wso'), 400);
         }
 
@@ -359,7 +298,7 @@ final class BlueWorx_Reporting
             }
         }
 
-        $region    = self::REGIONS[$region_key];
+        $region    = BlueWorx_Report_Scope::REGIONS[$region_key];
         $countries = $region['countries'];
         $label     = $region['label'];
 
@@ -375,25 +314,18 @@ final class BlueWorx_Reporting
 
     /**
      * Return the region key for a given country string, or '' if not found.
-     * Matching is strict / case-sensitive, mirroring the original snippet's
-     * in_array( $country, $region['countries'], true ) semantics.
+     *
+     * Delegates to BlueWorx_Report_Scope, which now owns the region map so the
+     * User Database and these endpoints cannot disagree about which countries
+     * are in which region. Kept as a private method because the existing unit
+     * test reaches it by reflection.
      *
      * @param string $country Country name as stored in the database.
      * @return string Region key (e.g. 'europe'), or '' when not matched.
      */
     private function region_for_country(string $country): string
     {
-        if ($country === '') {
-            return '';
-        }
-
-        foreach (self::REGIONS as $region_key => $region) {
-            if (in_array($country, $region['countries'], true)) {
-                return $region_key;
-            }
-        }
-
-        return '';
+        return BlueWorx_Report_Scope::region_for_country($country);
     }
 
     // -------------------------------------------------------------------------

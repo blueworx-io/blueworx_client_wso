@@ -44,6 +44,7 @@ require_once __DIR__ . '/includes/class-blueworx-wso-enhancements.php';
 require_once __DIR__ . '/includes/trait-blueworx-acf-reader.php';
 require_once __DIR__ . '/includes/trait-blueworx-csv-export.php';
 require_once __DIR__ . '/includes/trait-blueworx-user-counts.php';
+require_once __DIR__ . '/includes/class-blueworx-report-scope.php';
 require_once __DIR__ . '/includes/class-blueworx-user-database.php';
 require_once __DIR__ . '/includes/class-blueworx-learndash.php';
 require_once __DIR__ . '/includes/class-blueworx-federation-api.php';
