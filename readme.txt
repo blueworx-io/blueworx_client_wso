@@ -4,7 +4,7 @@ Tags: blueworx, users, api
 Requires at least: 5.8
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.5.1
+Stable tag: 1.6.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,6 +24,18 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 4. Go to **Settings > WSO Enhancements** to view WSO role protections.
 
 == Changelog ==
+
+= 1.6.3 =
+Level 4 banner: the notice now appears on every portal page (any URL containing /portal/ — Subscription, Referee Profile, My Courses, etc.), not only the portal home. Restyled to sit centred within the portal content grid (max-width tied to --portal-home-grid-width, top margin only) with a tighter all-round 2% margin on mobile.
+
+= 1.6.2 =
+Level 4 banner: enrolled referees who haven't completed the Level 4 – Continental course now see the notice even when they are administrators. Previously the banner was suppressed for anyone with admin capabilities, so an enrolled-but-incomplete admin saw nothing (only the ?wso_level4_preview=1 override rendered it). Admin status now only drives the preview override and the console diagnostics, not whether the real banner shows. Non-enrolled and course-complete users still see nothing, as before.
+
+= 1.6.1 =
+Level 4 banner: added an admin-only preview override — append ?wso_level4_preview=1 to the /portal/ URL as a logged-in admin to force-render the banner regardless of enrolment/completion, for placement and styling checks. Also added admin-only browser-console diagnostics: the console reports whether the banner was inserted (and where in the portal), or, when it is hidden, the viewer's Level 4 state (logged in, admin, enrolled, completed). Regular referees see no console output.
+
+= 1.6.0 =
+Portal (/portal/): referees enrolled in the Level 4 – Continental course who haven't completed it now see an amber notice at the top of the portal explaining they are not yet a Level 4 referee until they finish the course and receive their certificate, with a button through to the course. It hides automatically on completion, is never shown to admins, and can be toggled off under Courses / LearnDash in the Labs settings.
 
 = 1.5.1 =
 User Database page (/wso-user-database/) filter-bar tweaks: the search box, Role dropdown and Rows selector now stay together on the first row, with the variable filter buttons (Country, Federation, Level 3 Status, Level 4 Approved, PSA Group Communications, Tournament Accreditation, WSO Level) wrapped onto their own second row. The "Config Report" dropdown now layers above the sticky filter bar and table header instead of being clipped behind them.

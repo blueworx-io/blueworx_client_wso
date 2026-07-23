@@ -51,6 +51,13 @@ final class BlueWorx_Feature_Registry
                         'default'     => '1',
                         'lock'        => false,
                     ],
+                    [
+                        'slug'        => 'level4_banner',
+                        'name'        => 'Level 4 status banner',
+                        'description' => "Portal banner for users enrolled in the Level 4 course who haven't completed it.",
+                        'default'     => '1',
+                        'lock'        => false,
+                    ],
                 ],
             ],
             [

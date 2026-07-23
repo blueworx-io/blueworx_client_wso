@@ -26,4 +26,13 @@ final class BlueWorx_Config
 
     /** Custom capability gating the reporting CSV exports. */
     public const EXPORT_CAP = 'export_wso_reports';
+
+    /** LearnDash course id for WSO Level 4 – Continental. */
+    public const LEVEL_4_COURSE_ID = 3468;
+
+    /** Public URL of the Level 4 course (for the portal banner CTA). */
+    public const LEVEL_4_COURSE_URL = 'https://worldsquashofficiating.com/courses/wso-level-4-continental/';
+
+    /** Request path of the SureDash portal home. */
+    public const PORTAL_PATH = '/portal/';
 }
