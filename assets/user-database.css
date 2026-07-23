@@ -267,6 +267,62 @@
     text-transform: none;
 }
 
+/* Report download buttons in the hero. The dropdown variant reuses the
+   Config Report popover's shape; the direct variant is a plain hero button. */
+.bwudb-report-wrap {
+    position: relative;
+}
+
+.bwudb-report-wrap > .button,
+.bwudb .bwudb-report-direct {
+    align-items: center;
+    background: transparent;
+    border-color: rgba(35, 170, 255, 0.45);
+    border-radius: 6px;
+    color: #fff;
+    display: inline-flex;
+    font-weight: 600;
+    justify-content: center;
+    min-height: 40px;
+    padding: 0 16px;
+    white-space: nowrap;
+}
+
+.bwudb-report-wrap > .button:hover,
+.bwudb .bwudb-report-direct:hover {
+    border-color: var(--bw-blue);
+    color: var(--bw-blue);
+}
+
+.bwudb-report-panel {
+    background: #fff;
+    border: 1px solid var(--bw-line);
+    border-radius: 8px;
+    box-shadow: 0 16px 40px rgba(8, 12, 35, 0.22);
+    max-height: 320px;
+    min-width: 230px;
+    overflow: auto;
+    padding: 8px;
+    position: absolute;
+    right: 0;
+    top: calc(100% + 7px);
+    z-index: 20;
+}
+
+.bwudb-report-option {
+    border-radius: 5px;
+    color: var(--bw-ink);
+    display: block;
+    font-size: 13px;
+    padding: 7px 10px;
+    text-decoration: none;
+}
+
+.bwudb-report-option:hover {
+    background: #f2f8ff;
+    color: var(--bw-navy);
+}
+
 .bwudb-acf-filter {
     flex: 0 0 auto;
     position: relative;
