@@ -30,6 +30,9 @@ final class BlueWorx_User_Database
         'latest_course',
     ];
 
+    /** @var BlueWorx_Report_Scope|null Memoised per-request viewer scope. */
+    private $scope = null;
+
     public function __construct()
     {
         add_action('admin_menu', [$this, 'add_admin_link']);
@@ -42,6 +45,22 @@ final class BlueWorx_User_Database
     }
 
     /**
+     * Viewer scope for this request, resolved once and reused.
+     *
+     * Every data path in this class routes through here so the page gate, the
+     * table query, the distinct-value scan, the user count and the CSV export
+     * cannot disagree about which rows the viewer is entitled to.
+     */
+    private function scope(): BlueWorx_Report_Scope
+    {
+        if ($this->scope === null) {
+            $this->scope = new BlueWorx_Report_Scope();
+        }
+
+        return $this->scope;
+    }
+
+    /**
      * Adds a Users submenu item that links straight to the standalone front-end
      * page instead of rendering inside wp-admin.
      */
@@ -51,7 +70,7 @@ final class BlueWorx_User_Database
             'users.php',
             'User Database',
             'User Database',
-            'manage_options',
+            BlueWorx_Config::EXPORT_CAP,
             $this->get_page_url()
         );
     }
@@ -98,7 +117,7 @@ final class BlueWorx_User_Database
             auth_redirect();
         }
 
-        if (!current_user_can('manage_options')) {
+        if (!$this->scope()->can_view) {
             wp_die(
                 esc_html__('You do not have permission to view this page.', 'blueworx-client-wso'),
                 esc_html__('Access denied', 'blueworx-client-wso'),
@@ -276,7 +295,7 @@ final class BlueWorx_User_Database
 
     public function ajax_load_users(): void
     {
-        if (!current_user_can('manage_options')) {
+        if (!$this->scope()->can_view) {
             wp_send_json_error(['message' => 'You do not have permission to view this data.'], 403);
         }
 
@@ -289,7 +308,7 @@ final class BlueWorx_User_Database
 
     public function export_users(): void
     {
-        if (!current_user_can('manage_options')) {
+        if (!$this->scope()->can_view) {
             wp_die('You do not have permission to export this data.');
         }
 
@@ -748,7 +767,7 @@ final class BlueWorx_User_Database
 
     public function ajax_field_values(): void
     {
-        if (!current_user_can('manage_options')) {
+        if (!$this->scope()->can_view) {
             wp_send_json_error(['message' => 'You do not have permission to view this data.'], 403);
         }
 
