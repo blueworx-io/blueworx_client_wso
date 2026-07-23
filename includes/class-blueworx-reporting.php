@@ -231,7 +231,26 @@ final class BlueWorx_Reporting
     {
         $this->guard_export();
 
+        $scope   = new BlueWorx_Report_Scope();
         $country = isset($_GET['country']) ? sanitize_text_field(wp_unslash($_GET['country'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+
+        if (!$scope->is_unrestricted) {
+            // A scoped viewer may only ever export their own country. An
+            // omitted or 'default' country resolves to their own rather than
+            // to "all", so dropping the parameter cannot widen the export.
+            if ($country !== '' && $country !== 'default' && $country !== $scope->country) {
+                wp_die(esc_html__('You can only export your own country.', 'blueworx-client-wso'), 403);
+            }
+
+            if ($scope->country === '') {
+                wp_die(
+                    esc_html__('Your profile has no country set, so there is nothing to export.', 'blueworx-client-wso'),
+                    403
+                );
+            }
+
+            $country = $scope->country;
+        }
 
         $filter   = ($country !== '' && $country !== 'default') ? [$country] : null;
         $filename = 'data_export' . ($filter ? '_' . sanitize_file_name($country) : '_all') . '_' . gmdate('F_Y') . '.csv';
@@ -251,6 +270,13 @@ final class BlueWorx_Reporting
      */
     public function export_tournament(): void
     {
+        // WSO_Tournament_Reporting has no country dimension, so a scoped
+        // viewer's request could not be narrowed to their own data. The report
+        // is therefore administrator-only rather than EXPORT_CAP-wide.
+        if (!current_user_can('manage_options')) {
+            wp_die(esc_html__('You do not have permission to export this data.', 'blueworx-client-wso'), 403);
+        }
+
         $this->guard_export();
 
         $accreditation = isset($_GET['tournament_accreditation']) ? sanitize_text_field(wp_unslash($_GET['tournament_accreditation'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -286,14 +312,18 @@ final class BlueWorx_Reporting
 
         // Region-scoped authorisation: privileged users (EXPORT_CAP) may export
         // any region; all other logged-in users may only export their own.
+        // Resolved through BlueWorx_Report_Scope so this endpoint and the User
+        // Database agree on which region a person belongs to.
         if (!current_user_can(BlueWorx_Config::EXPORT_CAP)) {
             if (!is_user_logged_in()) {
                 wp_die(esc_html__('You must be logged in to access this feature.', 'blueworx-client-wso'), 403);
             }
 
-            $own = $this->region_for_country($this->acf_user_value(get_current_user_id(), 'country'));
+            $own = BlueWorx_Report_Scope::region_for_country(
+                $this->acf_user_value(get_current_user_id(), 'country')
+            );
 
-            if ($region_key !== $own) {
+            if ($own === '' || $region_key !== $own) {
                 wp_die(esc_html__('You can only export your own region.', 'blueworx-client-wso'), 403);
             }
         }
