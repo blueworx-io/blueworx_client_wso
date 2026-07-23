@@ -426,6 +426,11 @@ final class BlueWorx_User_Database
             'matching' => $matching,
             'total_users' => $this->count_total_users(),
             'acf_fields' => $this->public_acf_fields($acf_fields),
+            'scope' => [
+                'restricted'      => !$this->scope()->is_unrestricted,
+                'country'         => $this->scope()->country,
+                'missing_country' => !$this->scope()->is_unrestricted && $this->scope()->country === '',
+            ],
         ];
     }
 
@@ -615,6 +620,30 @@ final class BlueWorx_User_Database
 
         $meta_query = $this->build_meta_query($params['acf_filter'] ?? []);
 
+        // Row-level scope. A restricted viewer only ever sees users in their
+        // own country; a restricted viewer with no country set sees nobody,
+        // which is why the impossible-match branch is explicit rather than
+        // being left to an empty string comparison.
+        $scope = $this->scope();
+        if (!$scope->is_unrestricted) {
+            if (empty($meta_query)) {
+                $meta_query = ['relation' => 'AND'];
+            }
+
+            $meta_query[] = $scope->country !== ''
+                ? [
+                    'key'     => 'country',
+                    'value'   => $scope->country,
+                    'compare' => '=',
+                ]
+                : [
+                    // No country on the profile: match nothing at all.
+                    'key'     => 'country',
+                    'compare' => 'NOT EXISTS',
+                    'value'   => '__blueworx_no_scope__',
+                ];
+        }
+
         // Sort by an ACF column's stored value while still including users who
         // have no value for it (the OR NOT EXISTS branch). The named 'bwudb_sort'
         // clause is what $params['orderby'] references for this case.
@@ -746,21 +775,58 @@ final class BlueWorx_User_Database
         fputcsv($output, array_map([$this, 'protect_csv_value'], $line));
     }
 
+    /**
+     * Total users shown in the "Site users" tile.
+     *
+     * Unrestricted viewers get the site-wide figure from count_users(), which
+     * matches the Users screen. A restricted viewer gets the count of users in
+     * their own country instead — showing them the global total would disclose
+     * the size of a population they cannot otherwise see. Both figures are
+     * cached briefly under scope-specific keys so pagination, filtering and
+     * sorting do not recompute them.
+     */
     private function count_total_users(): int
     {
-        $cached = get_transient(self::TOTAL_USERS_CACHE_KEY);
+        $scope = $this->scope();
+
+        if (!$scope->is_unrestricted && $scope->country === '') {
+            return 0;
+        }
+
+        $cache_key = self::TOTAL_USERS_CACHE_KEY
+            . ($scope->is_unrestricted ? '' : '_' . md5($scope->country));
+
+        $cached = get_transient($cache_key);
         if ($cached !== false) {
             return (int) $cached;
         }
 
-        // count_users() is scoped to the current site (correct on multisite,
-        // unlike a raw COUNT(*) on the network-wide users table) and matches the
-        // figure on the Users screen. Cache it briefly so it is not recomputed
-        // on every pagination/filter/sort request.
-        $counts = count_users();
-        $total = (int) ($counts['total_users'] ?? 0);
+        if ($scope->is_unrestricted) {
+            // count_users() is scoped to the current site (correct on multisite,
+            // unlike a raw COUNT(*) on the network-wide users table) and matches
+            // the figure on the Users screen.
+            $counts = count_users();
+            $total  = (int) ($counts['total_users'] ?? 0);
+        } else {
+            $query = new WP_User_Query([
+                'fields'      => 'ID',
+                'number'      => 1,
+                'count_total' => true,
+                // Admin-only, cached count over user meta; meta_query is the
+                // intended mechanism here.
+                'meta_query'  => [ // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+                    [
+                        'key'     => 'country',
+                        'value'   => $scope->country,
+                        'compare' => '=',
+                    ],
+                ],
+            ]);
 
-        set_transient(self::TOTAL_USERS_CACHE_KEY, $total, self::TOTAL_USERS_CACHE_TTL);
+            $total = (int) $query->get_total();
+        }
+
+        set_transient($cache_key, $total, self::TOTAL_USERS_CACHE_TTL);
 
         return $total;
     }
@@ -823,15 +889,42 @@ final class BlueWorx_User_Database
         // Bounded, cached distinct lookup of a single ACF field's stored values
         // for the filter UI. The LIMIT is one past the cap so truncation can be
         // detected; the result is cached so this never runs on a plain load.
-        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-        $rows = $wpdb->get_col(
-            $wpdb->prepare(
-                "SELECT DISTINCT meta_value FROM {$wpdb->usermeta} WHERE meta_key = %s AND meta_value <> '' ORDER BY meta_value ASC LIMIT %d",
-                $field,
-                self::FIELD_VALUES_LIMIT + 1
-            )
-        );
-        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        $scope = $this->scope();
+
+        if ($scope->is_unrestricted) {
+            // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+            $rows = $wpdb->get_col(
+                $wpdb->prepare(
+                    "SELECT DISTINCT meta_value FROM {$wpdb->usermeta} WHERE meta_key = %s AND meta_value <> '' ORDER BY meta_value ASC LIMIT %d",
+                    $field,
+                    self::FIELD_VALUES_LIMIT + 1
+                )
+            );
+            // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        } elseif ($scope->country === '') {
+            // Restricted viewer with no country: no users are in scope, so no
+            // values are either.
+            $rows = [];
+        } else {
+            // Restricted viewer: only values belonging to users in their own
+            // country. Without this join a Rep's filter dropdowns would
+            // enumerate every country's stored values even though their table
+            // shows one country.
+            // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+            $rows = $wpdb->get_col(
+                $wpdb->prepare(
+                    "SELECT DISTINCT um.meta_value FROM {$wpdb->usermeta} um"
+                    . " INNER JOIN {$wpdb->usermeta} scope"
+                    . " ON scope.user_id = um.user_id AND scope.meta_key = 'country' AND scope.meta_value = %s"
+                    . " WHERE um.meta_key = %s AND um.meta_value <> ''"
+                    . " ORDER BY um.meta_value ASC LIMIT %d",
+                    $scope->country,
+                    $field,
+                    self::FIELD_VALUES_LIMIT + 1
+                )
+            );
+            // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        }
 
         $rows = array_map('strval', (array) $rows);
         $truncated = count($rows) > self::FIELD_VALUES_LIMIT;
@@ -854,9 +947,23 @@ final class BlueWorx_User_Database
         return $result;
     }
 
+    /**
+     * Transient key for one field's distinct values.
+     *
+     * The scope country is part of the key: without it, the first Rep to open
+     * a filter dropdown would populate a cache entry that every other Rep —
+     * and the administrators — then read, serving one country's values to
+     * another country's user.
+     *
+     * @param string $field ACF field name.
+     * @return string
+     */
     private function field_values_cache_key(string $field): string
     {
-        return self::FIELD_VALUES_CACHE_KEY_PREFIX . md5($field);
+        $scope = $this->scope();
+        $bucket = $scope->is_unrestricted ? '*' : $scope->country;
+
+        return self::FIELD_VALUES_CACHE_KEY_PREFIX . md5($field . '|' . $bucket);
     }
 
     private function public_acf_fields(array $fields): array
