@@ -181,6 +181,159 @@ final class BlueWorx_User_Database
         <?php
     }
 
+    /**
+     * Build a nonced admin-post URL for one of the reporting exports.
+     *
+     * These point at BlueWorx_Reporting's existing endpoints — the buttons add
+     * no new export code, they are a second entry point to the same handlers,
+     * and those handlers re-check the viewer's scope themselves.
+     *
+     * @param string               $action Admin-post action name.
+     * @param array<string,string> $args   Extra query arguments.
+     * @return string
+     */
+    private function report_url(string $action, array $args = []): string
+    {
+        return wp_nonce_url(
+            add_query_arg(
+                array_merge(['action' => $action], $args),
+                admin_url('admin-post.php')
+            ),
+            'wso_export'
+        );
+    }
+
+    /**
+     * Render the report download buttons into the hero.
+     *
+     * A restricted viewer gets fixed, pre-scoped one-click links: no choices to
+     * make, and nothing that depends on the table's current filter state — the
+     * point of these buttons is a standard export without configuring the table.
+     * An unrestricted viewer gets the same reports as dropdown pickers.
+     */
+    private function render_report_buttons(): void
+    {
+        $scope = $this->scope();
+
+        if (!$scope->is_unrestricted) {
+            $this->render_scoped_report_buttons($scope);
+            return;
+        }
+
+        $this->render_report_picker(
+            'country',
+            __('Country Report', 'blueworx-client-wso'),
+            array_merge(
+                [['value' => 'default', 'label' => __('All countries', 'blueworx-client-wso')]],
+                $this->get_field_values('country')['values']
+            ),
+            'blueworx_export_courses',
+            'country'
+        );
+
+        $regions = [];
+        foreach (array_keys(BlueWorx_Report_Scope::REGIONS) as $region_key) {
+            $regions[] = [
+                'value' => $region_key,
+                'label' => BlueWorx_Report_Scope::region_label($region_key),
+            ];
+        }
+
+        $this->render_report_picker(
+            'region',
+            __('Continent Report', 'blueworx-client-wso'),
+            $regions,
+            'blueworx_export_region',
+            'export_region'
+        );
+
+        // Tournament reporting is administrator-only and ships disabled; the
+        // button only appears once the feature is switched on in settings.
+        if (BlueWorx_Feature_Registry::enabled('report_tournament_export')) {
+            $this->render_report_picker(
+                'tournament',
+                __('Tournament Report', 'blueworx-client-wso'),
+                array_merge(
+                    [['value' => '', 'label' => __('All accreditations', 'blueworx-client-wso')]],
+                    $this->get_field_values('tournament_accreditation')['values']
+                ),
+                'blueworx_export_tournament',
+                'tournament_accreditation'
+            );
+        }
+    }
+
+    /**
+     * Fixed, pre-scoped download links for a restricted viewer.
+     *
+     * The country button is omitted when the viewer has no country (there is
+     * nothing to export and the endpoint would 403); the continent button is
+     * omitted when their country maps to no region.
+     */
+    private function render_scoped_report_buttons(BlueWorx_Report_Scope $scope): void
+    {
+        if ($scope->country !== '') {
+            printf(
+                '<a class="button bwudb-report-direct" href="%s" target="_blank" rel="noreferrer noopener">%s</a>',
+                esc_url($this->report_url('blueworx_export_courses', ['country' => $scope->country])),
+                esc_html(
+                    sprintf(
+                        /* translators: %s: the viewer's own country. */
+                        __('Download %s Report', 'blueworx-client-wso'),
+                        $scope->country
+                    )
+                )
+            );
+        }
+
+        if ($scope->region !== '') {
+            printf(
+                '<a class="button bwudb-report-direct" href="%s" target="_blank" rel="noreferrer noopener">%s</a>',
+                esc_url($this->report_url('blueworx_export_region', ['export_region' => $scope->region])),
+                esc_html(
+                    sprintf(
+                        /* translators: %s: the viewer's own region, e.g. Europe. */
+                        __('Download %s Report', 'blueworx-client-wso'),
+                        BlueWorx_Report_Scope::region_label($scope->region)
+                    )
+                )
+            );
+        }
+    }
+
+    /**
+     * One dropdown report button: a toggle plus a panel of nonced download links.
+     *
+     * Markup mirrors the existing Config Report / ACF filter popovers so the
+     * same open-close behaviour and styling apply.
+     *
+     * @param string                              $key       Short identifier used in the data attribute.
+     * @param string                              $label     Button text.
+     * @param array<int, array{value: string, label: string}> $options Download options.
+     * @param string                              $action    Admin-post action name.
+     * @param string                              $param     Query argument carrying the option value.
+     */
+    private function render_report_picker(string $key, string $label, array $options, string $action, string $param): void
+    {
+        ?>
+        <div class="bwudb-report-wrap" data-report="<?php echo esc_attr($key); ?>">
+            <button type="button" class="button bwudb-report-toggle" aria-expanded="false">
+                <?php echo esc_html($label); ?>
+            </button>
+            <div class="bwudb-report-panel" hidden>
+                <?php foreach ($options as $option) : ?>
+                    <a
+                        class="bwudb-report-option"
+                        href="<?php echo esc_url($this->report_url($action, [$param => $option['value']])); ?>"
+                        target="_blank"
+                        rel="noreferrer noopener"
+                    ><?php echo esc_html($option['label']); ?></a>
+                <?php endforeach; ?>
+            </div>
+        </div>
+        <?php
+    }
+
     private function render_app_markup(): void
     {
         $roles = wp_roles()->get_names();
@@ -221,6 +374,7 @@ final class BlueWorx_User_Database
                             <?php endif; ?>
                         </div>
                     </div>
+                    <?php $this->render_report_buttons(); ?>
                     <a class="button button-primary bwudb-export" id="bwudb-export" href="#">
                         Export CSV
                     </a>
