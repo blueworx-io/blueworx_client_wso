@@ -407,11 +407,15 @@ final class BlueWorx_Reporting
 
         $country = $this->acf_user_value(get_current_user_id(), 'country');
 
+        // rawurlencode() the value before add_query_arg() sees it: WP's
+        // add_query_arg() disables its own URL-encoding, so a raw country
+        // containing '&' (e.g. "Trinidad & Tobago") would otherwise be split
+        // at the ampersand and truncate the query value.
         $url = wp_nonce_url(
             add_query_arg(
                 [
                     'action'  => 'blueworx_export_courses',
-                    'country' => ($country !== '' ? $country : 'default'),
+                    'country' => rawurlencode($country !== '' ? $country : 'default'),
                 ],
                 admin_url('admin-post.php')
             ),
@@ -454,11 +458,13 @@ final class BlueWorx_Reporting
             return '';
         }
 
+        // $region is a safe slug (a BlueWorx_Report_Scope::REGIONS key), but
+        // encoded for consistency with render_user_report_button() above.
         $url = wp_nonce_url(
             add_query_arg(
                 [
                     'action'        => 'blueworx_export_region',
-                    'export_region' => $region,
+                    'export_region' => rawurlencode($region),
                 ],
                 admin_url('admin-post.php')
             ),

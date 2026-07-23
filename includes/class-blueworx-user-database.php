@@ -188,15 +188,23 @@ final class BlueWorx_User_Database
      * no new export code, they are a second entry point to the same handlers,
      * and those handlers re-check the viewer's scope themselves.
      *
+     * add_query_arg() builds its query string via _http_build_query() with
+     * URL-encoding disabled, so a raw value containing '&' (e.g. an ACF
+     * country of "Trinidad & Tobago") would be emitted as a bare separator
+     * and truncate the value. Every value is rawurlencode()'d first so
+     * add_query_arg() — which does no encoding of its own — cannot mangle it.
+     *
      * @param string               $action Admin-post action name.
      * @param array<string,string> $args   Extra query arguments.
      * @return string
      */
     private function report_url(string $action, array $args = []): string
     {
+        $query_args = array_map('rawurlencode', array_merge(['action' => $action], $args));
+
         return wp_nonce_url(
             add_query_arg(
-                array_merge(['action' => $action], $args),
+                $query_args,
                 admin_url('admin-post.php')
             ),
             'wso_export'
@@ -220,32 +228,36 @@ final class BlueWorx_User_Database
             return;
         }
 
-        $this->render_report_picker(
-            'country',
-            __('Country Report', 'blueworx-client-wso'),
-            array_merge(
-                [['value' => 'default', 'label' => __('All countries', 'blueworx-client-wso')]],
-                $this->get_field_values('country')['values']
-            ),
-            'blueworx_export_courses',
-            'country'
-        );
-
-        $regions = [];
-        foreach (array_keys(BlueWorx_Report_Scope::REGIONS) as $region_key) {
-            $regions[] = [
-                'value' => $region_key,
-                'label' => BlueWorx_Report_Scope::region_label($region_key),
-            ];
+        if (BlueWorx_Feature_Registry::enabled('report_user_export')) {
+            $this->render_report_picker(
+                'country',
+                __('Country Report', 'blueworx-client-wso'),
+                array_merge(
+                    [['value' => 'default', 'label' => __('All countries', 'blueworx-client-wso')]],
+                    $this->get_field_values('country')['values']
+                ),
+                'blueworx_export_courses',
+                'country'
+            );
         }
 
-        $this->render_report_picker(
-            'region',
-            __('Continent Report', 'blueworx-client-wso'),
-            $regions,
-            'blueworx_export_region',
-            'export_region'
-        );
+        if (BlueWorx_Feature_Registry::enabled('report_continent_export')) {
+            $regions = [];
+            foreach (array_keys(BlueWorx_Report_Scope::REGIONS) as $region_key) {
+                $regions[] = [
+                    'value' => $region_key,
+                    'label' => BlueWorx_Report_Scope::region_label($region_key),
+                ];
+            }
+
+            $this->render_report_picker(
+                'region',
+                __('Continent Report', 'blueworx-client-wso'),
+                $regions,
+                'blueworx_export_region',
+                'export_region'
+            );
+        }
 
         // Tournament reporting is administrator-only and ships disabled; the
         // button only appears once the feature is switched on in settings.
@@ -267,12 +279,14 @@ final class BlueWorx_User_Database
      * Fixed, pre-scoped download links for a restricted viewer.
      *
      * The country button is omitted when the viewer has no country (there is
-     * nothing to export and the endpoint would 403); the continent button is
-     * omitted when their country maps to no region.
+     * nothing to export and the endpoint would 403) or when report_user_export
+     * is disabled (the admin_post hook is never registered, so the link would
+     * be dead); the continent button is likewise omitted when their country
+     * maps to no region or report_continent_export is disabled.
      */
     private function render_scoped_report_buttons(BlueWorx_Report_Scope $scope): void
     {
-        if ($scope->country !== '') {
+        if ($scope->country !== '' && BlueWorx_Feature_Registry::enabled('report_user_export')) {
             printf(
                 '<a class="button bwudb-report-direct" href="%s" target="_blank" rel="noreferrer noopener">%s</a>',
                 esc_url($this->report_url('blueworx_export_courses', ['country' => $scope->country])),
@@ -286,7 +300,7 @@ final class BlueWorx_User_Database
             );
         }
 
-        if ($scope->region !== '') {
+        if ($scope->region !== '' && BlueWorx_Feature_Registry::enabled('report_continent_export')) {
             printf(
                 '<a class="button bwudb-report-direct" href="%s" target="_blank" rel="noreferrer noopener">%s</a>',
                 esc_url($this->report_url('blueworx_export_region', ['export_region' => $scope->region])),
