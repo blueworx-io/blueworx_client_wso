@@ -763,32 +763,48 @@ and insert immediately after it:
 
 ```php
         // Row-level scope. A restricted viewer only ever sees users in their
-        // own country; a restricted viewer with no country set sees nobody,
-        // which is why the impossible-match branch is explicit rather than
-        // being left to an empty string comparison.
+        // own country.
         $scope = $this->scope();
         if (!$scope->is_unrestricted) {
             if (empty($meta_query)) {
                 $meta_query = ['relation' => 'AND'];
             }
 
-            $meta_query[] = $scope->country !== ''
-                ? [
-                    'key'     => 'country',
-                    'value'   => $scope->country,
-                    'compare' => '=',
-                ]
-                : [
-                    // No country on the profile: match nothing at all.
-                    'key'     => 'country',
-                    'compare' => 'NOT EXISTS',
-                    'value'   => '__blueworx_no_scope__',
-                ];
+            $meta_query[] = [
+                'key'     => 'country',
+                'value'   => $scope->country,
+                'compare' => '=',
+            ];
         }
 ```
 
 Both the on-screen table and the CSV export call this method, so both are
 scoped by this single edit.
+
+**The empty-country case must NOT be expressed as a meta clause.** A restricted
+viewer whose profile has no country must match nobody, and there is no meta
+query that says that: `['key' => 'country', 'compare' => 'NOT EXISTS']` means
+"users who have no country meta row", which is the opposite of nothing — and
+WordPress ignores a `value` key entirely for `NOT EXISTS`, so a sentinel string
+cannot rescue it. Short-circuit instead, immediately after `$args` is
+initialised with `fields`, `orderby` and `order` and before any of the `role`,
+`search` or `meta_query` work:
+
+```php
+        // A restricted viewer with no country on their profile must match
+        // nobody. WP_User_Query has no meta clause meaning "nothing", so pin
+        // the ID list to a value no user can have; wp_parse_id_list([0]) is
+        // non-empty, so this compiles to "AND wp_users.ID IN (0)".
+        if (!$scope->is_unrestricted && $scope->country === '') {
+            $args['include'] = [0];
+
+            return $args;
+        }
+```
+
+Both `build_user_query_args()` and `build_export_batch_args()` layer `number`,
+`offset` and `count_total` on top of this without re-widening it, so the
+short-circuit holds for the table and the export alike.
 
 - [ ] **Step 2: Scope the distinct-value scan**
 
