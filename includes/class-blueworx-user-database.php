@@ -151,7 +151,7 @@ final class BlueWorx_User_Database
     <meta charset="<?php bloginfo('charset'); ?>">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
-    <title><?php esc_html_e('User Database', 'blueworx-client-wso'); ?></title>
+    <title><?php esc_html_e('WSO User Database', 'blueworx-client-wso'); ?></title>
     <?php wp_print_styles('blueworx-user-database'); ?>
 </head>
 <body class="bwudb-standalone">
@@ -172,9 +172,9 @@ final class BlueWorx_User_Database
             <section class="bwudb-hero">
                 <div class="bwudb-hero-bg" aria-hidden="true"></div>
                 <div>
-                    <p class="bwudb-eyebrow">BLUEWORX / USER INTELLIGENCE</p>
-                    <h1>User Database</h1>
-                    <p>Search, filter and export WordPress and ACF user data.</p>
+                    <p class="bwudb-eyebrow">WSO USER REPORTING</p>
+                    <h1>WSO User Database</h1>
+                    <p>Search, filter and export WSO user data.</p>
                 </div>
                 <div class="bwudb-hero-actions">
                     <a class="button bwudb-back" href="<?php echo esc_url(admin_url()); ?>">
