@@ -416,7 +416,7 @@ final class BlueWorx_User_Database
                     </a>
                     <div class="bwudb-columns-wrap">
                         <button type="button" class="button bwudb-config-toggle" id="bwudb-columns-toggle" aria-expanded="false">
-                            Config Report
+                            Report Settings
                         </button>
                         <div class="bwudb-columns" id="bwudb-columns" hidden>
                             <strong>Choose ACF fields</strong>
