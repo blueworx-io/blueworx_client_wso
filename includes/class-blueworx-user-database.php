@@ -31,15 +31,24 @@ final class BlueWorx_User_Database
     ];
 
     /**
-     * ACF fields only an administrator may see. Stripped from a restricted
-     * viewer's field list at the get_acf_user_fields() boundary, so a WSO Rep
-     * never gets them as a table column, a filter chip, a Config Report option,
-     * a value dropdown, or a CSV column. The core Role column is hidden from
-     * Reps separately (it is not an ACF field): server-side in the CSV export
-     * and client-side in the table.
+     * The ONLY ACF fields a restricted viewer (WSO Rep) may see. A Rep's field
+     * list is reduced to this allowlist at the get_acf_user_fields() boundary,
+     * so any field not named here — sensitive PII (date of birth, address,
+     * phone, gender), internal identifiers, and any ACF field added in future —
+     * is never exposed to a Rep as a table column, filter chip, Report Settings
+     * option, value dropdown, sort key or CSV column, even via a crafted
+     * request. Fail-closed by design: new fields are administrator-only until
+     * explicitly added here. The core Role column is hidden from Reps separately
+     * (it is not an ACF field): server-side in the CSV export and client-side in
+     * the table.
      */
-    private const ADMIN_ONLY_FIELDS = [
-        'psa_group_communications',
+    private const REP_VISIBLE_FIELDS = [
+        'country',
+        'federation',
+        'level_3_status',
+        'level_4_approved',
+        'tournament_accreditation',
+        'latest_course',
     ];
 
     /**
@@ -1468,13 +1477,19 @@ final class BlueWorx_User_Database
             }
         }
 
-        // A restricted viewer (WSO Rep) never sees the admin-only fields. This
-        // one boundary feeds every field-aware path — columns, filter chips,
-        // the Config Report picker, value dropdowns, selection/sort validation
-        // and the CSV columns — so stripping here removes them everywhere at
-        // once and fails closed for a crafted request.
+        // A restricted viewer (WSO Rep) sees only the rep-visible allowlist.
+        // This one boundary feeds every field-aware path — columns, filter
+        // chips, the Report Settings picker, value dropdowns, selection/sort
+        // validation and the CSV columns — so reducing to the allowlist here
+        // removes everything else everywhere at once and fails closed: any
+        // field not on the list (PII, internal IDs, or a field added later) is
+        // never exposed to a Rep, even via a crafted request.
         if (!$this->scope()->is_unrestricted) {
-            $fields = array_diff_key($fields, array_flip(self::ADMIN_ONLY_FIELDS));
+            $allowlist = array_map(
+                'sanitize_key',
+                (array) apply_filters('blueworx_user_database_rep_visible_fields', self::REP_VISIBLE_FIELDS)
+            );
+            $fields = array_intersect_key($fields, array_flip($allowlist));
         }
 
         return $fields;

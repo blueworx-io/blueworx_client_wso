@@ -4,7 +4,7 @@ Tags: blueworx, users, api
 Requires at least: 5.8
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.8.1
+Stable tag: 1.8.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,6 +24,9 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 4. Open **BlueWorx Labs** in the main admin menu to view WSO role protections and toggle features.
 
 == Changelog ==
+
+= 1.8.2 =
+User Database (/wso-user-database/) — security: WSO Reps are now restricted to an allowlist of report fields (Country, Federation, Level 3 Status, Level 4 Approved, Tournament Accreditation, Latest WSO Course). Previously only PSA Group Communications was withheld, which left other user-profile fields — including personal data such as date of birth, gender, phone, and home address, plus internal identifiers — reachable by a Rep as table columns or via a crafted request. The restriction is enforced server-side at a single boundary, so it covers columns, filter chips, value dropdowns, sorting and the CSV export, and it fails closed: any field added in future is administrator-only until explicitly allowed for Reps. Administrators are unaffected and still see every field.
 
 = 1.8.1 =
 User Database (/wso-user-database/): the **Report Settings** column-configuration control is now administrator-only. WSO Reps get a fixed report view and no longer see the Report Settings button — their columns and filter chips are unchanged (they render from the same defaults), they simply can't reconfigure them.
