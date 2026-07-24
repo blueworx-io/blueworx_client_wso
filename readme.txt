@@ -4,7 +4,7 @@ Tags: blueworx, users, api
 Requires at least: 5.8
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.7.1
+Stable tag: 1.8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -20,10 +20,19 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 
 1. Upload the plugin folder to `/wp-content/plugins/`.
 2. Activate **Blueworx - WSO Enhancements** in WordPress.
-3. Go to **Settings > DataTalks Sync** to manage API sync.
-4. Go to **Settings > WSO Enhancements** to view WSO role protections.
+3. Open **DataTalks Sync** in the main admin menu to manage API sync.
+4. Open **BlueWorx Labs** in the main admin menu to view WSO role protections and toggle features.
 
 == Changelog ==
+
+= 1.8.0 =
+Admin menu: **DataTalks Sync** and **BlueWorx Labs** are now top-level items in the main admin sidebar instead of sitting under Settings, each with its own icon. Their URLs (page slugs) are unchanged, so existing bookmarks still work.
+
+User Database (/wso-user-database/): the per-course LearnDash completion data from the Course Report is now shown in the on-screen table as well as the CSV. Each course adds its Status (Passed / Incomplete / blank), Completion Date, and — for the courses that expire — Expiry Date, giving 19 course columns. They appear after the existing columns and can be toggled individually from a new "Course completion columns" group in Report Settings (all on by default). The columns are display-only (no sorting or filtering) and are country-scoped like the rest of the table, so a WSO Rep sees only their own country's users. The Course Report CSV and the table now share one column definition, so they cannot drift apart.
+
+Report buttons: tidied the page-header button row — it now wraps cleanly instead of overflowing, and the Dashboard and Export CSV buttons no longer break onto two lines. The Pan-American regions read as "Pan-Am North" and "Pan-Am Central & South" in the report buttons and pickers instead of the raw "Panam_North" / "Panam_CS" keys (export filenames are unchanged).
+
+Report downloads: the export rate limit is now per report instead of one shared 60-second lock per user, so downloading one report no longer blocks a different one. Previously a WSO Rep (or admin) who downloaded, say, their Country Report and then clicked Course Report within a minute was sent to a "Please wait a moment before downloading another report" page. Each report type (country, continent, tournament, course) now has its own throttle slot, and the window is shortened to 15 seconds so only repeated hits on the *same* report are held off.
 
 = 1.7.1 =
 Version bump to refresh the User Database page assets. The 1.7.0 JavaScript and CSS were served under an unchanged asset version, so caching layers could keep serving an earlier copy of user-database.js against the updated page markup — which left the table stuck on "Loading…" for WSO Reps (the stale script tried to bind to the Role filter the current page no longer renders for them). No functional code change from 1.7.0; the new version string forces browsers and CDNs to fetch the current script and styles.

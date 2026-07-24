@@ -195,6 +195,26 @@ final class BlueWorx_Report_Scope
     }
 
     /**
+     * A tidied, human-facing label for a region — used in the UI (report
+     * buttons and pickers) only. The stored REGIONS labels are kept verbatim
+     * from the legacy snippet because they also seed the export filenames;
+     * this method presents the two underscored keys nicely without disturbing
+     * those filenames. Unknown keys and the already-clean labels pass through.
+     *
+     * @param string $region_key Region key.
+     * @return string
+     */
+    public static function region_display_label(string $region_key): string
+    {
+        $overrides = [
+            'panam_north' => 'Pan-Am North',
+            'panam_cs'    => 'Pan-Am Central & South',
+        ];
+
+        return $overrides[$region_key] ?? self::region_label($region_key);
+    }
+
+    /**
      * Country list for a region key, or [] when the key is unknown.
      *
      * @param string $region_key Region key.

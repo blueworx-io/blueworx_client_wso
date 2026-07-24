@@ -104,19 +104,31 @@ final class BlueWorx_Reporting
     }
 
     /**
-     * Enforce a per-user 60-second export rate limit via a transient.
-     * Calls wp_die(429) and never returns if the user is within the window;
-     * otherwise sets the transient and returns.
+     * Per-report throttle window in seconds. Short enough to be invisible to a
+     * person downloading their reports one after another, long enough to blunt a
+     * script hammering the same expensive export.
      */
-    private function enforce_export_rate_limit(): void
+    private const EXPORT_RATE_LIMIT_SECONDS = 15;
+
+    /**
+     * Enforce a per-user, per-report export rate limit via a transient.
+     *
+     * The slot is keyed by $bucket (the report type) so downloading one report
+     * never blocks a *different* report — only repeated hits on the same report
+     * within the window are throttled. Calls wp_die(429) and never returns if
+     * the user is within the window; otherwise sets the transient and returns.
+     *
+     * @param string $bucket Report-type key isolating this endpoint's slot.
+     */
+    private function enforce_export_rate_limit(string $bucket = 'default'): void
     {
-        $rate_key = 'wso_export_rl_' . get_current_user_id();
+        $rate_key = 'wso_export_rl_' . get_current_user_id() . '_' . $bucket;
 
         if (get_transient($rate_key)) {
-            wp_die(esc_html__('Please wait a moment before downloading another report.', 'blueworx-client-wso'), 429);
+            wp_die(esc_html__('Please wait a moment before downloading this report again.', 'blueworx-client-wso'), 429);
         }
 
-        set_transient($rate_key, 1, 60);
+        set_transient($rate_key, 1, self::EXPORT_RATE_LIMIT_SECONDS);
     }
 
     /**
@@ -127,21 +139,22 @@ final class BlueWorx_Reporting
      *      (replaces the originals' `current_user_can('administrator')` and,
      *      critically, closes snippet 33's total absence of auth).
      *   2. Nonce — $_GET['_wpnonce'] must verify against $nonce_action.
-     *   3. Rate-limit — one export per user per 60 s via a per-user transient
-     *      (mirrors snippet 56's wso_export_rl_<id> logic).
+     *   3. Rate-limit — one export per user per report per throttle window,
+     *      keyed by $bucket so distinct reports never block each other.
      *
      * Calls wp_die() and never returns on any failure.
      *
      * @param string $nonce_action Nonce action string; defaults to 'wso_export'.
+     * @param string $bucket       Report-type key isolating this endpoint's rate-limit slot.
      */
-    private function guard_export(string $nonce_action = 'wso_export'): void
+    private function guard_export(string $nonce_action = 'wso_export', string $bucket = 'default'): void
     {
         if (!current_user_can(BlueWorx_Config::EXPORT_CAP)) {
             wp_die(esc_html__('You do not have permission to export this data.', 'blueworx-client-wso'), 403);
         }
 
         $this->verify_export_nonce($nonce_action);
-        $this->enforce_export_rate_limit();
+        $this->enforce_export_rate_limit($bucket);
     }
 
     /**
@@ -236,7 +249,7 @@ final class BlueWorx_Reporting
      */
     public function export_courses(): void
     {
-        $this->guard_export();
+        $this->guard_export('wso_export', 'courses');
 
         $scope   = new BlueWorx_Report_Scope();
         $country = isset($_GET['country']) ? sanitize_text_field(wp_unslash($_GET['country'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -292,7 +305,7 @@ final class BlueWorx_Reporting
             wp_die(esc_html__('You do not have permission to export this data.', 'blueworx-client-wso'), 403);
         }
 
-        $this->guard_export();
+        $this->guard_export('wso_export', 'tournament');
 
         $accreditation = isset($_GET['tournament_accreditation']) ? sanitize_text_field(wp_unslash($_GET['tournament_accreditation'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 
@@ -350,7 +363,7 @@ final class BlueWorx_Reporting
         }
 
         $this->verify_export_nonce();
-        $this->enforce_export_rate_limit();
+        $this->enforce_export_rate_limit('region');
 
         $region    = BlueWorx_Report_Scope::REGIONS[$region_key];
         $countries = $region['countries'];
@@ -375,7 +388,7 @@ final class BlueWorx_Reporting
      */
     public function export_course_report(): void
     {
-        $this->guard_export();
+        $this->guard_export('wso_export', 'course_report');
 
         $scope   = new BlueWorx_Report_Scope();
         $country = isset($_GET['country']) ? sanitize_text_field(wp_unslash($_GET['country'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -506,16 +519,10 @@ final class BlueWorx_Reporting
             (string) ($row['country'] ?? ''),
         ];
 
-        foreach (BlueWorx_Course_Catalog::COURSES as $course_id => $course) {
-            $completed = (int) ($row['completed_' . $course_id] ?? 0);
-
-            $line[] = BlueWorx_Course_Catalog::status_label($row['status_' . $course_id] ?? null);
-            $line[] = $completed > 0 ? gmdate('Y-m-d', $completed) : '';
-
-            if ((int) $course['expiry_years'] > 0) {
-                $expiry = BlueWorx_Course_Catalog::expiry_timestamp((int) $course_id, $completed);
-                $line[] = $expiry !== null ? gmdate('Y-m-d', $expiry) : '';
-            }
+        // Per-course status/date/expiry cells, in report_columns() order —
+        // shared with the on-screen table so the two cannot drift.
+        foreach (BlueWorx_Course_Catalog::cell_values($row) as $value) {
+            $line[] = $value;
         }
 
         $line[] = (string) ($row['level_3_status'] ?? '');

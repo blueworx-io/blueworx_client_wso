@@ -29,18 +29,22 @@ final class BlueWorx_DataTalks_Sync
 
     public function add_settings_page(): void
     {
-        add_options_page(
+        add_menu_page(
             'DataTalks Sync',
             'DataTalks Sync',
             'manage_options',
             'blueworx-datatalks-sync',
-            [$this, 'render_settings_page']
+            [$this, 'render_settings_page'],
+            'dashicons-update',
+            59
         );
     }
 
     public function enqueue_settings_assets(string $hook): void
     {
-        $this->enqueue_admin_settings_style($hook, 'settings_page_blueworx-datatalks-sync');
+        // Top-level menu pages use a 'toplevel_page_<slug>' hook suffix
+        // (an options-page would be 'settings_page_<slug>').
+        $this->enqueue_admin_settings_style($hook, 'toplevel_page_blueworx-datatalks-sync');
     }
 
     public function register_settings(): void

@@ -29,7 +29,7 @@ final class BlueWorx_WSO_Enhancements
         add_action('admin_enqueue_scripts', [$this, 'enqueue_settings_assets']);
         add_action('wp_ajax_blueworx_save_staff_order', [$this, 'ajax_save_staff_order']);
         add_action('wp_enqueue_scripts', [$this, 'enqueue_level_4_guard']);
-        add_action('load-settings_page_blueworx-wso-enhancements', [$this, 'ensure_all_users_have_customer_role']);
+        add_action('load-toplevel_page_blueworx-wso-enhancements', [$this, 'ensure_all_users_have_customer_role']);
         add_action(self::ROLE_BACKFILL_ACTION, [$this, 'run_customer_role_backfill']);
         add_action('pre_get_posts', [$this, 'order_staff_queries_by_menu_order'], 20);
         add_action('user_register', [$this, 'ensure_customer_role'], 30, 1);
@@ -194,18 +194,22 @@ final class BlueWorx_WSO_Enhancements
 
     public function add_settings_page(): void
     {
-        add_options_page(
+        add_menu_page(
             'BlueWorx Labs',
             'BlueWorx Labs',
             'manage_options',
             'blueworx-wso-enhancements',
-            [$this, 'render_settings_page']
+            [$this, 'render_settings_page'],
+            'dashicons-superhero',
+            58
         );
     }
 
     public function enqueue_settings_assets(string $hook): void
     {
-        $this->enqueue_admin_settings_style($hook, 'settings_page_blueworx-wso-enhancements');
+        // Top-level menu pages use a 'toplevel_page_<slug>' hook suffix
+        // (an options-page would be 'settings_page_<slug>').
+        $this->enqueue_admin_settings_style($hook, 'toplevel_page_blueworx-wso-enhancements');
     }
 
     public function register_settings(): void

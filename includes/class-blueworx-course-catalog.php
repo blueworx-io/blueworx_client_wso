@@ -90,24 +90,76 @@ final class BlueWorx_Course_Catalog
     }
 
     /**
-     * The ordered per-course report column headers: for each course, its label
-     * and "<label> Completion Date", plus "<label> Expiry Date" when it expires.
+     * The ordered per-course report columns, each with a stable machine key and
+     * a display label: for every course a status column and a completion-date
+     * column, plus an expiry-date column when the course expires. The keys are
+     * the single source of truth shared by the CSV export, the on-screen table
+     * and the column picker, so none of them can drift from the others.
+     *
+     * @return array<int, array{key: string, label: string, course_id: int, kind: string}>
+     */
+    public static function report_columns(): array
+    {
+        $columns = [];
+
+        foreach (self::COURSES as $id => $course) {
+            $label = $course['report_label'];
+
+            $columns[] = ['key' => 'course_status_' . $id,    'label' => $label,                     'course_id' => (int) $id, 'kind' => 'status'];
+            $columns[] = ['key' => 'course_completed_' . $id, 'label' => $label . ' Completion Date', 'course_id' => (int) $id, 'kind' => 'completed'];
+
+            if ((int) $course['expiry_years'] > 0) {
+                $columns[] = ['key' => 'course_expiry_' . $id, 'label' => $label . ' Expiry Date', 'course_id' => (int) $id, 'kind' => 'expiry'];
+            }
+        }
+
+        return $columns;
+    }
+
+    /**
+     * The ordered per-course report column headers (labels only), derived from
+     * report_columns() so the CSV header and the table columns cannot diverge.
      *
      * @return array<int, string>
      */
     public static function course_column_headers(): array
     {
-        $headers = [];
+        return array_map(
+            static function (array $column): string {
+                return $column['label'];
+            },
+            self::report_columns()
+        );
+    }
 
-        foreach (self::COURSES as $course) {
-            $headers[] = $course['report_label'];
-            $headers[] = $course['report_label'] . ' Completion Date';
+    /**
+     * Format one pivoted query row into the per-course cell values, keyed by the
+     * report_columns() keys. Given a row carrying `status_<id>` (2 = passed,
+     * 1 = incomplete, null = none) and `completed_<id>` (Unix timestamp) for each
+     * course, returns Passed/Incomplete/blank, a Y-m-d completion date, and a
+     * Y-m-d expiry date for the courses that expire.
+     *
+     * gmdate() is a pure PHP built-in, so this stays WordPress-free.
+     *
+     * @param array<string, mixed> $raw Pivoted query row.
+     * @return array<string, string> Map of column key => formatted cell value.
+     */
+    public static function cell_values(array $raw): array
+    {
+        $values = [];
+
+        foreach (self::COURSES as $id => $course) {
+            $completed = (int) ($raw['completed_' . $id] ?? 0);
+
+            $values['course_status_' . $id]    = self::status_label($raw['status_' . $id] ?? null);
+            $values['course_completed_' . $id] = $completed > 0 ? gmdate('Y-m-d', $completed) : '';
 
             if ((int) $course['expiry_years'] > 0) {
-                $headers[] = $course['report_label'] . ' Expiry Date';
+                $expiry = self::expiry_timestamp((int) $id, $completed);
+                $values['course_expiry_' . $id] = $expiry !== null ? gmdate('Y-m-d', $expiry) : '';
             }
         }
 
-        return $headers;
+        return $values;
     }
 }
