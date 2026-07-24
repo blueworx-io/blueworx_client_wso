@@ -80,10 +80,28 @@
 }
 
 .bwudb-hero-actions {
+    align-items: flex-end;
     display: flex;
+    flex-direction: column;
     gap: 10px;
     position: relative;
     z-index: 40;
+}
+
+/* Two rows: report downloads on top, Dashboard / Report Settings / Export on
+   the bottom. Each row wraps independently and stays right-aligned. */
+.bwudb-actions-row {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: flex-end;
+}
+
+/* When no report buttons render (all report features off), collapse the top
+   row so it adds no stray gap above the main row. */
+.bwudb-actions-reports:empty {
+    display: none;
 }
 
 .bwudb .bwudb-export {
@@ -97,6 +115,7 @@
     justify-content: center;
     min-height: 40px;
     padding: 0 16px;
+    white-space: nowrap;
 }
 
 .bwudb-stats {
@@ -212,6 +231,13 @@
     position: relative;
 }
 
+/* Report Settings is administrator-only; the wrap is rendered with [hidden]
+   for restricted viewers (WSO Reps). Enforce the hide explicitly so a theme
+   reset that sets display on divs cannot override the [hidden] UA rule. */
+.bwudb-columns-wrap[hidden] {
+    display: none;
+}
+
 .bwudb-columns-wrap > .button {
     align-items: center;
     background: transparent;
@@ -229,6 +255,27 @@
 .bwudb-columns-wrap > .button:hover {
     border-color: var(--bw-blue);
     color: var(--bw-blue);
+}
+
+/* Report Settings is a configuration control, not a report download. Give it a
+   distinct filled/muted "toolbar" look with a gear icon so it reads apart from
+   the outlined download buttons and the yellow primary Export. */
+.bwudb-columns-wrap > .button.bwudb-config-toggle {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.16);
+    color: #cfe0f5;
+    gap: 7px;
+}
+
+.bwudb-columns-wrap > .button.bwudb-config-toggle:hover {
+    background: rgba(255, 255, 255, 0.15);
+    border-color: rgba(255, 255, 255, 0.28);
+    color: #fff;
+}
+
+.bwudb-config-toggle .bwudb-gear {
+    flex: 0 0 auto;
+    opacity: 0.9;
 }
 
 .bwudb-columns {
@@ -249,6 +296,14 @@
 .bwudb-columns strong {
     display: block;
     margin-bottom: 10px;
+}
+
+/* Second group heading ("Course completion columns") sits below the ACF list,
+   separated by a rule so the two column sets read as distinct groups. */
+.bwudb-columns-group {
+    border-top: 1px solid var(--bw-line);
+    margin-top: 12px;
+    padding-top: 12px;
 }
 
 .bwudb-columns label {
@@ -659,6 +714,7 @@ body.bwudb-standalone {
     justify-content: center;
     min-height: 40px;
     padding: 0 16px;
+    white-space: nowrap;
 }
 
 .bwudb .bwudb-back:hover {

@@ -31,15 +31,24 @@ final class BlueWorx_User_Database
     ];
 
     /**
-     * ACF fields only an administrator may see. Stripped from a restricted
-     * viewer's field list at the get_acf_user_fields() boundary, so a WSO Rep
-     * never gets them as a table column, a filter chip, a Config Report option,
-     * a value dropdown, or a CSV column. The core Role column is hidden from
-     * Reps separately (it is not an ACF field): server-side in the CSV export
-     * and client-side in the table.
+     * The ONLY ACF fields a restricted viewer (WSO Rep) may see. A Rep's field
+     * list is reduced to this allowlist at the get_acf_user_fields() boundary,
+     * so any field not named here — sensitive PII (date of birth, address,
+     * phone, gender), internal identifiers, and any ACF field added in future —
+     * is never exposed to a Rep as a table column, filter chip, Report Settings
+     * option, value dropdown, sort key or CSV column, even via a crafted
+     * request. Fail-closed by design: new fields are administrator-only until
+     * explicitly added here. The core Role column is hidden from Reps separately
+     * (it is not an ACF field): server-side in the CSV export and client-side in
+     * the table.
      */
-    private const ADMIN_ONLY_FIELDS = [
-        'psa_group_communications',
+    private const REP_VISIBLE_FIELDS = [
+        'country',
+        'federation',
+        'level_3_status',
+        'level_4_approved',
+        'tournament_accreditation',
+        'latest_course',
     ];
 
     /**
@@ -233,6 +242,21 @@ final class BlueWorx_User_Database
     }
 
     /**
+     * Inline gear glyph for the Report Settings toggle, so it reads as a
+     * settings control rather than another download button. Returns a static,
+     * self-contained SVG string (currentColor, decorative) — no user data, so
+     * it is echoed without escaping at the call site.
+     *
+     * @return string
+     */
+    private function settings_gear_icon(): string
+    {
+        return '<svg class="bwudb-gear" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false">'
+            . '<path fill="currentColor" d="M19.14 12.94a7.5 7.5 0 0 0 0-1.88l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7 7 0 0 0-1.62-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54a7 7 0 0 0-1.62.94l-2.39-.96a.5.5 0 0 0-.6.22L2.31 8.86a.5.5 0 0 0 .12.64l2.03 1.58a7.5 7.5 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32a.5.5 0 0 0 .6.22l2.39-.96a7 7 0 0 0 1.62.94l.36 2.54a.5.5 0 0 0 .5.42h3.84a.5.5 0 0 0 .5-.42l.36-2.54a7 7 0 0 0 1.62-.94l2.39.96a.5.5 0 0 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58ZM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Z"/>'
+            . '</svg>';
+    }
+
+    /**
      * Render the report download buttons into the hero.
      *
      * A restricted viewer gets fixed, pre-scoped one-click links: no choices to
@@ -267,7 +291,7 @@ final class BlueWorx_User_Database
             foreach (array_keys(BlueWorx_Report_Scope::REGIONS) as $region_key) {
                 $regions[] = [
                     'value' => $region_key,
-                    'label' => BlueWorx_Report_Scope::region_label($region_key),
+                    'label' => BlueWorx_Report_Scope::region_display_label($region_key),
                 ];
             }
 
@@ -342,7 +366,7 @@ final class BlueWorx_User_Database
                     sprintf(
                         /* translators: %s: the viewer's own region, e.g. Europe. */
                         __('Download %s Report', 'blueworx-client-wso'),
-                        BlueWorx_Report_Scope::region_label($scope->region)
+                        BlueWorx_Report_Scope::region_display_label($scope->region)
                     )
                 )
             );
@@ -411,12 +435,24 @@ final class BlueWorx_User_Database
                     <p>Search, filter and export WSO user data.</p>
                 </div>
                 <div class="bwudb-hero-actions">
+                    <div class="bwudb-actions-row bwudb-actions-reports">
+                        <?php $this->render_report_buttons(); ?>
+                    </div>
+                    <div class="bwudb-actions-row bwudb-actions-main">
                     <a class="button bwudb-back" href="<?php echo esc_url(admin_url()); ?>">
                         &larr; Dashboard
                     </a>
-                    <div class="bwudb-columns-wrap">
+                    <?php
+                    // Report Settings (column configuration) is an administrator
+                    // control. A restricted viewer (WSO Rep) gets a fixed report
+                    // view, so the toggle is hidden for them. The picker markup
+                    // still renders (hidden) so its default-checked fields keep
+                    // driving the Rep's columns and filter chips client-side.
+                    ?>
+                    <div class="bwudb-columns-wrap"<?php echo $this->scope()->is_unrestricted ? '' : ' hidden'; ?>>
                         <button type="button" class="button bwudb-config-toggle" id="bwudb-columns-toggle" aria-expanded="false">
-                            Report Settings
+                            <?php echo $this->settings_gear_icon(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static inline SVG constant ?>
+                            <span>Report Settings</span>
                         </button>
                         <div class="bwudb-columns" id="bwudb-columns" hidden>
                             <strong>Choose ACF fields</strong>
@@ -434,12 +470,20 @@ final class BlueWorx_User_Database
                                     </label>
                                 <?php endforeach; ?>
                             <?php endif; ?>
+
+                            <strong class="bwudb-columns-group">Course completion columns</strong>
+                            <?php foreach ($this->course_columns_all() as $course_key => $course_column) : ?>
+                                <label class="bwudb-course-col-toggle" data-field="<?php echo esc_attr($course_key); ?>">
+                                    <input type="checkbox" value="<?php echo esc_attr($course_key); ?>" checked>
+                                    <span><?php echo esc_html($course_column['label']); ?></span>
+                                </label>
+                            <?php endforeach; ?>
                         </div>
                     </div>
-                    <?php $this->render_report_buttons(); ?>
                     <a class="button button-primary bwudb-export" id="bwudb-export" href="#">
                         Export CSV
                     </a>
+                    </div>
                 </div>
             </section>
 
@@ -630,12 +674,13 @@ final class BlueWorx_User_Database
             $user_ids = array_map('intval', (array) $query->get_results());
         }
 
-        $rows = $this->build_rows($user_ids, $acf_fields);
+        $course_columns = $params['course_columns'];
+        $rows = $this->build_rows($user_ids, $acf_fields, $course_columns);
 
-        return $this->build_response($rows, $page, $matching, $params, $acf_fields);
+        return $this->build_response($rows, $page, $matching, $params, $acf_fields, $course_columns);
     }
 
-    private function build_response(array $rows, int $page, int $matching, array $params, array $acf_fields): array
+    private function build_response(array $rows, int $page, int $matching, array $params, array $acf_fields, array $course_columns = []): array
     {
         $per_page = $params['per_page'];
 
@@ -647,6 +692,7 @@ final class BlueWorx_User_Database
             'matching' => $matching,
             'total_users' => $this->count_total_users(),
             'acf_fields' => $this->public_acf_fields($acf_fields),
+            'course_columns' => $this->public_course_columns($course_columns),
             'scope' => [
                 'restricted'      => !$this->scope()->is_unrestricted,
                 'country'         => $this->scope()->country,
@@ -683,6 +729,7 @@ final class BlueWorx_User_Database
             'per_page' => $this->sanitize_per_page($request['per_page'] ?? self::PER_PAGE_DEFAULT),
             'acf_fields' => $this->get_selected_acf_fields($request, $fields),
             'acf_filter' => $this->parse_acf_filter($request, $fields),
+            'course_columns' => $this->get_selected_course_columns($request),
         ];
     }
 
@@ -935,7 +982,7 @@ final class BlueWorx_User_Database
         return $args;
     }
 
-    private function build_rows(array $user_ids, array $acf_fields): array
+    private function build_rows(array $user_ids, array $acf_fields, array $course_columns = []): array
     {
         if (empty($user_ids)) {
             return [];
@@ -945,6 +992,12 @@ final class BlueWorx_User_Database
 
         $role_names = wp_roles()->get_names();
 
+        // One pivoted LearnDash query for the whole page, keyed by user ID; each
+        // row then reads its own pre-computed course cells (only the selected
+        // columns). Empty when no course columns are shown, so the query is
+        // skipped entirely.
+        $course_cells = $this->get_course_cells($user_ids, $course_columns);
+
         $rows = [];
         foreach ($user_ids as $user_id) {
             $user = get_userdata($user_id);
@@ -952,13 +1005,13 @@ final class BlueWorx_User_Database
                 continue;
             }
 
-            $rows[] = $this->build_row($user, $acf_fields, $role_names);
+            $rows[] = $this->build_row($user, $acf_fields, $role_names, $course_cells[$user_id] ?? []);
         }
 
         return $rows;
     }
 
-    private function build_row(WP_User $user, array $acf_fields, array $role_names): array
+    private function build_row(WP_User $user, array $acf_fields, array $role_names, array $course_values = []): array
     {
         $name = trim((string) $user->display_name);
         if ($name === '') {
@@ -986,6 +1039,9 @@ final class BlueWorx_User_Database
             'role' => $role_label,
             'registered' => $registered_timestamp ? wp_date('j M Y', $registered_timestamp) : '',
             'acf' => $acf_values,
+            // Pre-formatted per-course cells (only the selected course columns),
+            // keyed by BlueWorx_Course_Catalog::report_columns() keys.
+            'courses' => $course_values,
             // Only unrestricted viewers (admins) get a clickable profile link.
             // A Rep gets '' for every row — including their own profile, which
             // get_edit_user_link() would otherwise return — so the front end
@@ -1219,6 +1275,127 @@ final class BlueWorx_User_Database
         return $public;
     }
 
+    /**
+     * All available per-course columns, keyed by column key. Sourced from
+     * BlueWorx_Course_Catalog so the table, the column picker and the CSV export
+     * share one ordered definition. Available to every viewer (admins and Reps
+     * both receive the country-scoped Course Report), so it carries no
+     * per-viewer restriction of its own — the table's country scope already
+     * limits which users' rows a Rep sees.
+     *
+     * @return array<string, array{label: string}>
+     */
+    private function course_columns_all(): array
+    {
+        $columns = [];
+        foreach (BlueWorx_Course_Catalog::report_columns() as $column) {
+            $columns[$column['key']] = ['label' => $column['label']];
+        }
+
+        return $columns;
+    }
+
+    /**
+     * Validate the requested course columns against the known keys. On the
+     * initial load (no course_columns_set flag) every column is shown; once the
+     * picker has posted a selection an empty list means "none". Order follows
+     * course_columns_all() regardless of request order.
+     *
+     * @param array $request
+     * @return array<int, string>
+     */
+    private function get_selected_course_columns(array $request): array
+    {
+        $all = array_keys($this->course_columns_all());
+
+        if (!empty($request['course_columns_set'])) {
+            $requested = isset($request['course_columns']) ? (array) $request['course_columns'] : [];
+        } else {
+            $requested = $all;
+        }
+
+        $requested = array_map('sanitize_key', $requested);
+
+        return array_values(array_intersect($all, $requested));
+    }
+
+    /**
+     * Public-facing (ordered) course columns for the response — the selected
+     * keys with their labels, in course_columns_all() order.
+     *
+     * @param array<int, string> $selected_keys
+     * @return array<int, array{key: string, label: string}>
+     */
+    private function public_course_columns(array $selected_keys): array
+    {
+        $all = $this->course_columns_all();
+
+        $public = [];
+        foreach ($selected_keys as $key) {
+            if (isset($all[$key])) {
+                $public[] = ['key' => $key, 'label' => $all[$key]['label']];
+            }
+        }
+
+        return $public;
+    }
+
+    /**
+     * Pivot the LearnDash course activity for one page of users into per-user,
+     * pre-formatted course cells (only the selected columns). Mirrors the Course
+     * Report export's pivot, but constrained to the supplied user IDs — which are
+     * already country-scoped for a Rep, so no country clause is needed here.
+     * Returns [] when there are no users or no course columns are shown, skipping
+     * the query entirely.
+     *
+     * @param array<int, int>    $user_ids     User IDs on the current page.
+     * @param array<int, string> $selected_keys Selected course column keys.
+     * @return array<int, array<string, string>> Map of user ID => (column key => value).
+     */
+    private function get_course_cells(array $user_ids, array $selected_keys): array
+    {
+        if (empty($user_ids) || empty($selected_keys)) {
+            return [];
+        }
+
+        global $wpdb;
+
+        // Trusted integer course IDs from the catalog; safe to interpolate.
+        $select_courses = [];
+        foreach (array_keys(BlueWorx_Course_Catalog::COURSES) as $course_id) {
+            $course_id = (int) $course_id;
+            $select_courses[] = "MAX(CASE WHEN a.course_id = {$course_id} THEN IF(a.activity_status = 1, 2, 1) END) AS status_{$course_id}";
+            $select_courses[] = "MAX(CASE WHEN a.course_id = {$course_id} THEN a.activity_completed END) AS completed_{$course_id}";
+        }
+
+        $ids_placeholder = implode(', ', array_fill(0, count($user_ids), '%d'));
+
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        $sql = "SELECT u.ID AS user_id, " . implode(', ', $select_courses)
+            . " FROM {$wpdb->users} u"
+            . " LEFT JOIN {$wpdb->prefix}learndash_user_activity a ON a.user_id = u.ID AND a.activity_type = 'course'"
+            . " WHERE u.ID IN ({$ids_placeholder})"
+            . " GROUP BY u.ID";
+
+        $results = $wpdb->get_results(
+            $wpdb->prepare($sql, ...array_map('intval', $user_ids)),
+            ARRAY_A
+        );
+        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+        $selected = array_flip($selected_keys);
+
+        $cells = [];
+        foreach ((array) $results as $row) {
+            $cells[(int) $row['user_id']] = array_intersect_key(
+                BlueWorx_Course_Catalog::cell_values($row),
+                $selected
+            );
+        }
+
+        return $cells;
+    }
+
     private function get_acf_user_fields(): array
     {
         $fields = [];
@@ -1300,13 +1477,19 @@ final class BlueWorx_User_Database
             }
         }
 
-        // A restricted viewer (WSO Rep) never sees the admin-only fields. This
-        // one boundary feeds every field-aware path — columns, filter chips,
-        // the Config Report picker, value dropdowns, selection/sort validation
-        // and the CSV columns — so stripping here removes them everywhere at
-        // once and fails closed for a crafted request.
+        // A restricted viewer (WSO Rep) sees only the rep-visible allowlist.
+        // This one boundary feeds every field-aware path — columns, filter
+        // chips, the Report Settings picker, value dropdowns, selection/sort
+        // validation and the CSV columns — so reducing to the allowlist here
+        // removes everything else everywhere at once and fails closed: any
+        // field not on the list (PII, internal IDs, or a field added later) is
+        // never exposed to a Rep, even via a crafted request.
         if (!$this->scope()->is_unrestricted) {
-            $fields = array_diff_key($fields, array_flip(self::ADMIN_ONLY_FIELDS));
+            $allowlist = array_map(
+                'sanitize_key',
+                (array) apply_filters('blueworx_user_database_rep_visible_fields', self::REP_VISIBLE_FIELDS)
+            );
+            $fields = array_intersect_key($fields, array_flip($allowlist));
         }
 
         return $fields;

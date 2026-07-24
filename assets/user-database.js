@@ -57,6 +57,14 @@
         });
     }
 
+    // Course-completion columns are display-only (no sort/filter); read the
+    // picker's checked course toggles so the request asks for exactly those.
+    function selectedCourseColumns() {
+        return Array.from(elements.columns.querySelectorAll('.bwudb-course-col-toggle input:checked')).map(function (input) {
+            return input.value;
+        });
+    }
+
     // Shown columns that are also on the filter allowlist (data-filterable="1").
     function filterableShownFields() {
         return Array.from(elements.columns.querySelectorAll('.bwudb-acf-field-toggle[data-filterable="1"] input:checked')).map(function (input) {
@@ -87,11 +95,16 @@
             per_page: String(state.perPage),
             sort: state.sort,
             order: state.order,
-            acf_fields_set: '1'
+            acf_fields_set: '1',
+            course_columns_set: '1'
         });
 
         selectedAcfFields().forEach(function (field) {
             params.append('acf_fields[]', field);
+        });
+
+        selectedCourseColumns().forEach(function (key) {
+            params.append('course_columns[]', key);
         });
 
         appendAcfFilters(params);
@@ -347,8 +360,8 @@
     }
 
     function render(data) {
-        renderHead(data.acf_fields);
-        renderRows(data.rows, data.acf_fields);
+        renderHead(data.acf_fields, data.course_columns);
+        renderRows(data.rows, data.acf_fields, data.course_columns);
 
         // A restricted viewer with no country on their profile matches no
         // users at all. Say so — a silent empty table reads as a bug.
@@ -378,7 +391,7 @@
         return !(state.data && state.data.scope && state.data.scope.restricted);
     }
 
-    function renderHead(acfFields) {
+    function renderHead(acfFields, courseColumns) {
         const columns = [
             ['name', 'User'],
             ['email', 'Email'],
@@ -390,6 +403,12 @@
 
         Object.keys(acfFields).forEach(function (fieldName) {
             columns.push(['acf_' + fieldName, acfFields[fieldName].label]);
+        });
+
+        // Course-completion columns follow the ACF columns. Their keys are not
+        // sortable (isSortable returns false), so they render as static headers.
+        (courseColumns || []).forEach(function (column) {
+            columns.push([column.key, column.label]);
         });
 
         const row = document.createElement('tr');
@@ -419,7 +438,7 @@
         elements.head.replaceChildren(row);
     }
 
-    function renderRows(rows, acfFields) {
+    function renderRows(rows, acfFields, courseColumns) {
         if (!rows.length) {
             elements.body.innerHTML = '<tr><td class="bwudb-empty">No users match these filters.</td></tr>';
             return;
@@ -453,6 +472,11 @@
 
             Object.keys(acfFields).forEach(function (fieldName) {
                 appendTextCell(tableRow, row.acf[fieldName] || '—', 'bwudb-acf-value');
+            });
+
+            (courseColumns || []).forEach(function (column) {
+                const value = row.courses ? row.courses[column.key] : '';
+                appendTextCell(tableRow, value || '—', 'bwudb-course-value');
             });
 
             fragment.appendChild(tableRow);
@@ -550,10 +574,12 @@
     });
 
     elements.columns.addEventListener('change', function (event) {
-        if (!event.target.matches('.bwudb-acf-field-toggle input')) {
+        if (event.target.matches('.bwudb-acf-field-toggle input')) {
+            // ACF columns can be filtered, so keep the filter bar in step.
+            syncAcfFilters();
+        } else if (!event.target.matches('.bwudb-course-col-toggle input')) {
             return;
         }
-        syncAcfFilters();
         state.page = 1;
         loadUsers();
     });
