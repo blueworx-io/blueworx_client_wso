@@ -433,7 +433,14 @@ final class BlueWorx_User_Database
                     <a class="button bwudb-back" href="<?php echo esc_url(admin_url()); ?>">
                         &larr; Dashboard
                     </a>
-                    <div class="bwudb-columns-wrap">
+                    <?php
+                    // Report Settings (column configuration) is an administrator
+                    // control. A restricted viewer (WSO Rep) gets a fixed report
+                    // view, so the toggle is hidden for them. The picker markup
+                    // still renders (hidden) so its default-checked fields keep
+                    // driving the Rep's columns and filter chips client-side.
+                    ?>
+                    <div class="bwudb-columns-wrap"<?php echo $this->scope()->is_unrestricted ? '' : ' hidden'; ?>>
                         <button type="button" class="button bwudb-config-toggle" id="bwudb-columns-toggle" aria-expanded="false">
                             <?php echo $this->settings_gear_icon(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static inline SVG constant ?>
                             <span>Report Settings</span>

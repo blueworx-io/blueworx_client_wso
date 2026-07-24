@@ -231,6 +231,13 @@
     position: relative;
 }
 
+/* Report Settings is administrator-only; the wrap is rendered with [hidden]
+   for restricted viewers (WSO Reps). Enforce the hide explicitly so a theme
+   reset that sets display on divs cannot override the [hidden] UA rule. */
+.bwudb-columns-wrap[hidden] {
+    display: none;
+}
+
 .bwudb-columns-wrap > .button {
     align-items: center;
     background: transparent;

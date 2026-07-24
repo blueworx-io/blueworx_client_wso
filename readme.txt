@@ -4,7 +4,7 @@ Tags: blueworx, users, api
 Requires at least: 5.8
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.8.0
+Stable tag: 1.8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,6 +24,9 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 4. Open **BlueWorx Labs** in the main admin menu to view WSO role protections and toggle features.
 
 == Changelog ==
+
+= 1.8.1 =
+User Database (/wso-user-database/): the **Report Settings** column-configuration control is now administrator-only. WSO Reps get a fixed report view and no longer see the Report Settings button — their columns and filter chips are unchanged (they render from the same defaults), they simply can't reconfigure them.
 
 = 1.8.0 =
 Admin menu: **DataTalks Sync** and **BlueWorx Labs** are now top-level items in the main admin sidebar instead of sitting under Settings, each with its own icon. Their URLs (page slugs) are unchanged, so existing bookmarks still work.
