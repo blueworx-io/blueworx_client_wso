@@ -4,7 +4,7 @@ Tags: blueworx, users, api
 Requires at least: 5.8
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.7.0
+Stable tag: 1.7.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,6 +24,9 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 4. Go to **Settings > WSO Enhancements** to view WSO role protections.
 
 == Changelog ==
+
+= 1.7.1 =
+Version bump to refresh the User Database page assets. The 1.7.0 JavaScript and CSS were served under an unchanged asset version, so caching layers could keep serving an earlier copy of user-database.js against the updated page markup — which left the table stuck on "Loading…" for WSO Reps (the stale script tried to bind to the Role filter the current page no longer renders for them). No functional code change from 1.7.0; the new version string forces browsers and CDNs to fetch the current script and styles.
 
 = 1.7.0 =
 User Database (/wso-user-database/): the page is now open to WSO Reps as well as administrators. Reps see only users in their own country — in the table, in the filter dropdowns, in the Site users total and in the CSV export — while administrators continue to see everyone. Added one-click report download buttons to the page header: Reps get their own country and continent reports, administrators get country, continent and (when the tournament export feature is enabled) tournament reports with a dropdown to pick the country, region or accreditation. The buttons ignore the table's filters, so a standard export never needs the table configured first. The tournament report is administrator-only because its data has no country dimension to scope by. A Rep whose profile has no country set now sees an explanatory notice instead of a silently empty table. Reps do not see the Role or PSA Group Communications columns — in the table, the filter bar, the Report Settings picker or their CSV — while administrators still see everything. The Latest Course column is labelled "Latest WSO Course". Added a Course Report download: a CSV of every user's LearnDash course completions — Passed/Incomplete status, completion date, and expiry date for the courses that expire (Level 1/2/3 after two years, Introductory and Tournament after three) — plus Federation, Country and Level 3 Status. Country-scoped like the other reports; administrators pick a country or all, Reps get their own.
