@@ -12,7 +12,7 @@
  *   - Course-progress Authorization header sourced from the 'blueworx_federation_course_auth'
  *     option; caller's HTTP_AUTHORIZATION is used only as a fallback (security note below).
  *   - Transient is set ONLY when course progress retrieval succeeded; error branch is not cached.
- *   - Course IDs not found in COURSE_MAP are silently dropped (matching the snippet).
+ *   - Course IDs not recognized by BlueWorx_Course_Catalog are silently dropped (matching the snippet).
  *   - External host URL stored as COURSE_PROGRESS_URL constant (overridable for testing).
  *
  * @package BlueWorx_Client_WSO
@@ -31,20 +31,6 @@ final class BlueWorx_Federation_API
      * Accepts one sprintf() integer placeholder for the WP user ID.
      */
     private const COURSE_PROGRESS_URL = 'https://worldsquashofficiating.com/wp-json/ldlms/v2/users/%d/course-progress';
-
-    /**
-     * Verbatim course ID → course name map (from WSO snippet 41).
-     * En-dashes (U+2013, \xe2\x80\x93) preserved exactly.
-     */
-    private const COURSE_MAP = [
-        '2271' => 'Player Certificate – Introductory Level',
-        '4886' => 'Player Certificate – Tournament Level',
-        '3468' => 'WSO Level 4 & Level 5 – Continental / World',
-        '3282' => 'WSO Level 3 – National',
-        '2039' => 'WSO Level 2 – Tournament',
-        '1802' => 'WSO Level 1 – Club',
-        '1085' => 'WSO Level 0 – Rules',
-    ];
 
     /**
      * @param bool $test_mode When true, skip hook registration (for unit tests).
@@ -245,14 +231,16 @@ final class BlueWorx_Federation_API
     /**
      * Map a course ID string to its human-readable name.
      *
-     * Returns '' for any id not present in COURSE_MAP (unknown courses are
-     * dropped by the caller).
+     * Returns '' for any id not recognized by BlueWorx_Course_Catalog
+     * (unknown courses are dropped by the caller).
      *
      * @param string $course_id Numeric course ID as a string.
-     * @return string Course name, or '' if not in the map.
+     * @return string Course name, or '' if unknown.
      */
     private function course_name(string $course_id): string
     {
-        return self::COURSE_MAP[$course_id] ?? '';
+        // Delegates to BlueWorx_Course_Catalog, the single source of truth for
+        // course names, so this endpoint and the Course Report cannot disagree.
+        return BlueWorx_Course_Catalog::full_label((int) $course_id);
     }
 }

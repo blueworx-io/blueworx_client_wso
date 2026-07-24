@@ -554,21 +554,28 @@ this existing block:
         }
 ```
 
-with:
+with a block gated on `$scope->is_unrestricted`, **not** on `EXPORT_CAP`:
 
 ```php
-        // Region-scoped authorisation: privileged users (EXPORT_CAP) may export
-        // any region; all other logged-in users may only export their own.
-        // Resolved through BlueWorx_Report_Scope so this endpoint and the User
-        // Database agree on which region a person belongs to.
-        if (!current_user_can(BlueWorx_Config::EXPORT_CAP)) {
+        // Region-scoped authorisation. Only an unrestricted viewer (an
+        // administrator) may export an arbitrary region; everyone else is held
+        // to their own. Gating on EXPORT_CAP here — as this code did
+        // previously — let every Rep export all six regions, because the cap
+        // sits on the author role and the wso_export nonce is shared, so the
+        // restriction was a URL edit away.
+        if (!$scope->is_unrestricted) {
             if (!is_user_logged_in()) {
                 wp_die(esc_html__('You must be logged in to access this feature.', 'blueworx-client-wso'), 403);
             }
 
-            $own = BlueWorx_Report_Scope::region_for_country(
-                $this->acf_user_value(get_current_user_id(), 'country')
-            );
+            // Cap holders carry a resolved region on the scope; other
+            // logged-in users (who keep own-region access for the legacy
+            // continent shortcode) are resolved from their stored country.
+            $own = $scope->can_view
+                ? $scope->region
+                : BlueWorx_Report_Scope::region_for_country(
+                    $this->acf_user_value(get_current_user_id(), 'country')
+                );
 
             if ($own === '' || $region_key !== $own) {
                 wp_die(esc_html__('You can only export your own region.', 'blueworx-client-wso'), 403);
@@ -576,10 +583,20 @@ with:
         }
 ```
 
-The added `$own === ''` guard closes a hole: previously a logged-in user with
-an unmapped country resolved `$own` to `''`, and `$region_key` is always a
-valid key by this point, so the comparison happened to fail — but only by
+Resolve `$scope` once at the top of the method, and run this authorisation
+block **before** `verify_export_nonce()` and `enforce_export_rate_limit()`.
+Ordering matters: with the rate limit first, a logged-out caller writes the
+shared `wso_export_rl_0` transient, so denied requests burn a 60-second slot
+that belongs to every anonymous visitor at once.
+
+The `$own === ''` guard closes a second hole: a logged-in user with an unmapped
+country resolves `$own` to `''`, and while `$region_key` is always a valid key
+by this point — so the comparison happened to fail — it failed only by
 accident. Making it explicit means an unmapped country can never pass.
+
+Resulting model: admin → any region; Rep → own region only; other logged-in
+user → own region only; logged out → 403. The middle two rows behaving
+identically is intended.
 
 - [ ] **Step 4: Lint**
 
@@ -746,32 +763,48 @@ and insert immediately after it:
 
 ```php
         // Row-level scope. A restricted viewer only ever sees users in their
-        // own country; a restricted viewer with no country set sees nobody,
-        // which is why the impossible-match branch is explicit rather than
-        // being left to an empty string comparison.
+        // own country.
         $scope = $this->scope();
         if (!$scope->is_unrestricted) {
             if (empty($meta_query)) {
                 $meta_query = ['relation' => 'AND'];
             }
 
-            $meta_query[] = $scope->country !== ''
-                ? [
-                    'key'     => 'country',
-                    'value'   => $scope->country,
-                    'compare' => '=',
-                ]
-                : [
-                    // No country on the profile: match nothing at all.
-                    'key'     => 'country',
-                    'compare' => 'NOT EXISTS',
-                    'value'   => '__blueworx_no_scope__',
-                ];
+            $meta_query[] = [
+                'key'     => 'country',
+                'value'   => $scope->country,
+                'compare' => '=',
+            ];
         }
 ```
 
 Both the on-screen table and the CSV export call this method, so both are
 scoped by this single edit.
+
+**The empty-country case must NOT be expressed as a meta clause.** A restricted
+viewer whose profile has no country must match nobody, and there is no meta
+query that says that: `['key' => 'country', 'compare' => 'NOT EXISTS']` means
+"users who have no country meta row", which is the opposite of nothing — and
+WordPress ignores a `value` key entirely for `NOT EXISTS`, so a sentinel string
+cannot rescue it. Short-circuit instead, immediately after `$args` is
+initialised with `fields`, `orderby` and `order` and before any of the `role`,
+`search` or `meta_query` work:
+
+```php
+        // A restricted viewer with no country on their profile must match
+        // nobody. WP_User_Query has no meta clause meaning "nothing", so pin
+        // the ID list to a value no user can have; wp_parse_id_list([0]) is
+        // non-empty, so this compiles to "AND wp_users.ID IN (0)".
+        if (!$scope->is_unrestricted && $scope->country === '') {
+            $args['include'] = [0];
+
+            return $args;
+        }
+```
+
+Both `build_user_query_args()` and `build_export_batch_args()` layer `number`,
+`offset` and `count_total` on top of this without re-widening it, so the
+short-circuit holds for the table and the export alike.
 
 - [ ] **Step 2: Scope the distinct-value scan**
 

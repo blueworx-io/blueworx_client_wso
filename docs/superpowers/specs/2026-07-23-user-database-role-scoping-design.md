@@ -155,8 +155,15 @@ Buttons are UI, not security. Each endpoint independently re-derives the scope:
 - `export_courses` — when `!is_unrestricted`, the requested `country` must equal
   `$scope->country`, else `wp_die(403)`. An omitted or `default` country
   resolves to the scoped country rather than "all".
-- `export_region` — already implements exactly this rule; it changes only to
-  consume the shared resolver.
+- `export_region` — the pre-existing code gated its own-region check behind
+  `!current_user_can(EXPORT_CAP)`, so a Rep skipped it entirely and could
+  export any of the six regions. `EXPORT_CAP` is on the `author` role and the
+  `wso_export` nonce is shared, so this was reachable by editing the URL. The
+  gate becomes `$scope->is_unrestricted`, giving: admin → any region; Rep →
+  own region only; other logged-in user → own region only; logged out → 403.
+  An unmapped or empty region is always denied. Authorisation runs before the
+  nonce check and the rate limit so denied callers cannot burn the shared
+  anonymous rate-limit slot.
 - `export_tournament` — requires `manage_options` rather than `EXPORT_CAP`.
 - `export_users` (the user-table CSV) — scoped through
   `build_base_query_args()` as above.

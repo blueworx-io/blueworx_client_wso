@@ -30,6 +30,7 @@
         columnsToggle: document.getElementById('bwudb-columns-toggle'),
         columns: document.getElementById('bwudb-columns'),
         acfFilters: document.getElementById('bwudb-acf-filters'),
+        reports: document.querySelectorAll('.bwudb-report-wrap'),
         notice: document.getElementById('bwudb-notice'),
         totalUsers: document.getElementById('bwudb-total-users'),
         matchingUsers: document.getElementById('bwudb-matching-users')
@@ -81,7 +82,7 @@
             action: 'blueworx_load_user_database',
             nonce: config.nonce,
             search: elements.search.value.trim(),
-            role: elements.role.value,
+            role: elements.role ? elements.role.value : '',
             page: String(state.page),
             per_page: String(state.perPage),
             sort: state.sort,
@@ -288,9 +289,17 @@
         });
     }
 
+    function closeReportPanels() {
+        elements.reports.forEach(function (wrap) {
+            wrap.querySelector('.bwudb-report-panel').hidden = true;
+            wrap.querySelector('.bwudb-report-toggle').setAttribute('aria-expanded', 'false');
+        });
+    }
+
     function closeAllPopovers() {
         closeColumnsPopover();
         closeAcfFilterPanels();
+        closeReportPanels();
     }
 
     // --- table load + render -----------------------------------------------
@@ -341,6 +350,15 @@
         renderHead(data.acf_fields);
         renderRows(data.rows, data.acf_fields);
 
+        // A restricted viewer with no country on their profile matches no
+        // users at all. Say so — a silent empty table reads as a bug.
+        if (data.scope && data.scope.missing_country) {
+            showNotice(
+                'Your profile has no country set, so no users can be shown. Add your country to your referee profile and reload this page.',
+                'warning'
+            );
+        }
+
         elements.totalUsers.textContent = formatNumber(data.total_users);
         elements.matchingUsers.textContent = formatNumber(data.matching);
         elements.results.textContent = data.matching
@@ -353,13 +371,22 @@
         updateExportLink();
     }
 
+    // Role is hidden from restricted viewers (WSO Reps). renderHead and
+    // renderRows both consult this so the header and body never disagree on
+    // the column count.
+    function showRoleColumn() {
+        return !(state.data && state.data.scope && state.data.scope.restricted);
+    }
+
     function renderHead(acfFields) {
         const columns = [
             ['name', 'User'],
             ['email', 'Email'],
             ['role', 'Role'],
             ['registered', 'Joined']
-        ];
+        ].filter(function (column) {
+            return column[0] !== 'role' || showRoleColumn();
+        });
 
         Object.keys(acfFields).forEach(function (fieldName) {
             columns.push(['acf_' + fieldName, acfFields[fieldName].label]);
@@ -403,18 +430,25 @@
         rows.forEach(function (row) {
             const tableRow = document.createElement('tr');
             const userCell = document.createElement('td');
-            const userLink = document.createElement('a');
             const userMeta = document.createElement('small');
 
-            userLink.href = row.edit_url;
-            userLink.textContent = row.name;
-            userLink.className = 'bwudb-user-name';
+            // Reps cannot edit users, so get_edit_user_link() returns '' for
+            // them; render the name as plain text rather than a dead anchor.
+            const userName = document.createElement(row.edit_url ? 'a' : 'span');
+            if (row.edit_url) {
+                userName.href = row.edit_url;
+            }
+            userName.textContent = row.name;
+            userName.className = 'bwudb-user-name';
+
             userMeta.textContent = '@' + row.username + ' · ID ' + row.id;
-            userCell.append(userLink, userMeta);
+            userCell.append(userName, userMeta);
             tableRow.appendChild(userCell);
 
             appendTextCell(tableRow, row.email, 'bwudb-email');
-            appendTextCell(tableRow, row.role || '—');
+            if (showRoleColumn()) {
+                appendTextCell(tableRow, row.role || '—');
+            }
             appendTextCell(tableRow, row.registered || '—');
 
             Object.keys(acfFields).forEach(function (fieldName) {
@@ -441,7 +475,7 @@
             action: 'blueworx_export_user_database',
             nonce: config.exportNonce,
             search: elements.search.value.trim(),
-            role: elements.role.value,
+            role: elements.role ? elements.role.value : '',
             sort: state.sort,
             order: state.order,
             acf_fields_set: '1',
@@ -482,7 +516,9 @@
         }, 300);
     });
 
-    [elements.role, elements.perPage].forEach(function (element) {
+    // elements.role is absent for restricted viewers (the Role filter is not
+    // rendered for WSO Reps), so filter it out before binding.
+    [elements.role, elements.perPage].filter(Boolean).forEach(function (element) {
         element.addEventListener('change', function () {
             state.page = 1;
             state.perPage = Number(elements.perPage.value);
@@ -498,6 +534,19 @@
             elements.columns.hidden = false;
             elements.columnsToggle.setAttribute('aria-expanded', 'true');
         }
+    });
+
+    elements.reports.forEach(function (wrap) {
+        wrap.querySelector('.bwudb-report-toggle').addEventListener('click', function (event) {
+            event.stopPropagation();
+            const panel = wrap.querySelector('.bwudb-report-panel');
+            const willOpen = panel.hidden;
+            closeAllPopovers();
+            if (willOpen) {
+                panel.hidden = false;
+                wrap.querySelector('.bwudb-report-toggle').setAttribute('aria-expanded', 'true');
+            }
+        });
     });
 
     elements.columns.addEventListener('change', function (event) {
@@ -547,6 +596,9 @@
         }
         if (!event.target.closest('.bwudb-acf-filter')) {
             closeAcfFilterPanels();
+        }
+        if (!event.target.closest('.bwudb-report-wrap')) {
+            closeReportPanels();
         }
     });
 

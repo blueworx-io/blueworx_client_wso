@@ -30,6 +30,30 @@ final class BlueWorx_User_Database
         'latest_course',
     ];
 
+    /**
+     * ACF fields only an administrator may see. Stripped from a restricted
+     * viewer's field list at the get_acf_user_fields() boundary, so a WSO Rep
+     * never gets them as a table column, a filter chip, a Config Report option,
+     * a value dropdown, or a CSV column. The core Role column is hidden from
+     * Reps separately (it is not an ACF field): server-side in the CSV export
+     * and client-side in the table.
+     */
+    private const ADMIN_ONLY_FIELDS = [
+        'psa_group_communications',
+    ];
+
+    /**
+     * Display-label overrides for the report UI, keyed by ACF field name. Lets
+     * the report relabel a field without editing its ACF definition, which the
+     * profile form and other consumers share. Applied for every viewer.
+     */
+    private const FIELD_LABEL_OVERRIDES = [
+        'latest_course' => 'Latest WSO Course',
+    ];
+
+    /** @var BlueWorx_Report_Scope|null Memoised per-request viewer scope. */
+    private $scope = null;
+
     public function __construct()
     {
         add_action('admin_menu', [$this, 'add_admin_link']);
@@ -42,6 +66,22 @@ final class BlueWorx_User_Database
     }
 
     /**
+     * Viewer scope for this request, resolved once and reused.
+     *
+     * Every data path in this class routes through here so the page gate, the
+     * table query, the distinct-value scan, the user count and the CSV export
+     * cannot disagree about which rows the viewer is entitled to.
+     */
+    private function scope(): BlueWorx_Report_Scope
+    {
+        if ($this->scope === null) {
+            $this->scope = new BlueWorx_Report_Scope();
+        }
+
+        return $this->scope;
+    }
+
+    /**
      * Adds a Users submenu item that links straight to the standalone front-end
      * page instead of rendering inside wp-admin.
      */
@@ -51,7 +91,7 @@ final class BlueWorx_User_Database
             'users.php',
             'User Database',
             'User Database',
-            'manage_options',
+            BlueWorx_Config::EXPORT_CAP,
             $this->get_page_url()
         );
     }
@@ -98,7 +138,7 @@ final class BlueWorx_User_Database
             auth_redirect();
         }
 
-        if (!current_user_can('manage_options')) {
+        if (!$this->scope()->can_view) {
             wp_die(
                 esc_html__('You do not have permission to view this page.', 'blueworx-client-wso'),
                 esc_html__('Access denied', 'blueworx-client-wso'),
@@ -151,7 +191,7 @@ final class BlueWorx_User_Database
     <meta charset="<?php bloginfo('charset'); ?>">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
-    <title><?php esc_html_e('User Database', 'blueworx-client-wso'); ?></title>
+    <title><?php esc_html_e('WSO User Database', 'blueworx-client-wso'); ?></title>
     <?php wp_print_styles('blueworx-user-database'); ?>
 </head>
 <body class="bwudb-standalone">
@@ -159,6 +199,200 @@ final class BlueWorx_User_Database
     <?php wp_print_scripts('blueworx-user-database'); ?>
 </body>
 </html>
+        <?php
+    }
+
+    /**
+     * Build a nonced admin-post URL for one of the reporting exports.
+     *
+     * These point at BlueWorx_Reporting's existing endpoints — the buttons add
+     * no new export code, they are a second entry point to the same handlers,
+     * and those handlers re-check the viewer's scope themselves.
+     *
+     * add_query_arg() builds its query string via _http_build_query() with
+     * URL-encoding disabled, so a raw value containing '&' (e.g. an ACF
+     * country of "Trinidad & Tobago") would be emitted as a bare separator
+     * and truncate the value. Every value is rawurlencode()'d first so
+     * add_query_arg() — which does no encoding of its own — cannot mangle it.
+     *
+     * @param string               $action Admin-post action name.
+     * @param array<string,string> $args   Extra query arguments.
+     * @return string
+     */
+    private function report_url(string $action, array $args = []): string
+    {
+        $query_args = array_map('rawurlencode', array_merge(['action' => $action], $args));
+
+        return wp_nonce_url(
+            add_query_arg(
+                $query_args,
+                admin_url('admin-post.php')
+            ),
+            'wso_export'
+        );
+    }
+
+    /**
+     * Render the report download buttons into the hero.
+     *
+     * A restricted viewer gets fixed, pre-scoped one-click links: no choices to
+     * make, and nothing that depends on the table's current filter state — the
+     * point of these buttons is a standard export without configuring the table.
+     * An unrestricted viewer gets the same reports as dropdown pickers.
+     */
+    private function render_report_buttons(): void
+    {
+        $scope = $this->scope();
+
+        if (!$scope->is_unrestricted) {
+            $this->render_scoped_report_buttons($scope);
+            return;
+        }
+
+        if (BlueWorx_Feature_Registry::enabled('report_user_export')) {
+            $this->render_report_picker(
+                'country',
+                __('Country Report', 'blueworx-client-wso'),
+                array_merge(
+                    [['value' => 'default', 'label' => __('All countries', 'blueworx-client-wso')]],
+                    $this->get_field_values('country')['values']
+                ),
+                'blueworx_export_courses',
+                'country'
+            );
+        }
+
+        if (BlueWorx_Feature_Registry::enabled('report_continent_export')) {
+            $regions = [];
+            foreach (array_keys(BlueWorx_Report_Scope::REGIONS) as $region_key) {
+                $regions[] = [
+                    'value' => $region_key,
+                    'label' => BlueWorx_Report_Scope::region_label($region_key),
+                ];
+            }
+
+            $this->render_report_picker(
+                'region',
+                __('Continent Report', 'blueworx-client-wso'),
+                $regions,
+                'blueworx_export_region',
+                'export_region'
+            );
+        }
+
+        // Tournament reporting is administrator-only and ships disabled; the
+        // button only appears once the feature is switched on in settings.
+        if (BlueWorx_Feature_Registry::enabled('report_tournament_export')) {
+            $this->render_report_picker(
+                'tournament',
+                __('Tournament Report', 'blueworx-client-wso'),
+                array_merge(
+                    [['value' => '', 'label' => __('All accreditations', 'blueworx-client-wso')]],
+                    $this->get_field_values('tournament_accreditation')['values']
+                ),
+                'blueworx_export_tournament',
+                'tournament_accreditation'
+            );
+        }
+
+        if (BlueWorx_Feature_Registry::enabled('report_course_completion')) {
+            $this->render_report_picker(
+                'course',
+                __('Course Report', 'blueworx-client-wso'),
+                array_merge(
+                    [['value' => 'default', 'label' => __('All countries', 'blueworx-client-wso')]],
+                    $this->get_field_values('country')['values']
+                ),
+                'blueworx_export_course_report',
+                'country'
+            );
+        }
+    }
+
+    /**
+     * Fixed, pre-scoped download links for a restricted viewer.
+     *
+     * The country button is omitted when the viewer has no country (there is
+     * nothing to export and the endpoint would 403) or when report_user_export
+     * is disabled (the admin_post hook is never registered, so the link would
+     * be dead); the continent button is likewise omitted when their country
+     * maps to no region or report_continent_export is disabled.
+     */
+    private function render_scoped_report_buttons(BlueWorx_Report_Scope $scope): void
+    {
+        if ($scope->country !== '' && BlueWorx_Feature_Registry::enabled('report_user_export')) {
+            printf(
+                '<a class="button bwudb-report-direct" href="%s" target="_blank" rel="noreferrer noopener">%s</a>',
+                esc_url($this->report_url('blueworx_export_courses', ['country' => $scope->country])),
+                esc_html(
+                    sprintf(
+                        /* translators: %s: the viewer's own country. */
+                        __('Download %s Report', 'blueworx-client-wso'),
+                        $scope->country
+                    )
+                )
+            );
+        }
+
+        if ($scope->region !== '' && BlueWorx_Feature_Registry::enabled('report_continent_export')) {
+            printf(
+                '<a class="button bwudb-report-direct" href="%s" target="_blank" rel="noreferrer noopener">%s</a>',
+                esc_url($this->report_url('blueworx_export_region', ['export_region' => $scope->region])),
+                esc_html(
+                    sprintf(
+                        /* translators: %s: the viewer's own region, e.g. Europe. */
+                        __('Download %s Report', 'blueworx-client-wso'),
+                        BlueWorx_Report_Scope::region_label($scope->region)
+                    )
+                )
+            );
+        }
+
+        if ($scope->country !== '' && BlueWorx_Feature_Registry::enabled('report_course_completion')) {
+            printf(
+                '<a class="button bwudb-report-direct" href="%s" target="_blank" rel="noreferrer noopener">%s</a>',
+                esc_url($this->report_url('blueworx_export_course_report', ['country' => $scope->country])),
+                esc_html(
+                    sprintf(
+                        /* translators: %s: the viewer's own country. */
+                        __('Download %s Course Report', 'blueworx-client-wso'),
+                        $scope->country
+                    )
+                )
+            );
+        }
+    }
+
+    /**
+     * One dropdown report button: a toggle plus a panel of nonced download links.
+     *
+     * Markup mirrors the existing Config Report / ACF filter popovers so the
+     * same open-close behaviour and styling apply.
+     *
+     * @param string                              $key       Short identifier used in the data attribute.
+     * @param string                              $label     Button text.
+     * @param array<int, array{value: string, label: string}> $options Download options.
+     * @param string                              $action    Admin-post action name.
+     * @param string                              $param     Query argument carrying the option value.
+     */
+    private function render_report_picker(string $key, string $label, array $options, string $action, string $param): void
+    {
+        ?>
+        <div class="bwudb-report-wrap" data-report="<?php echo esc_attr($key); ?>">
+            <button type="button" class="button bwudb-report-toggle" aria-expanded="false">
+                <?php echo esc_html($label); ?>
+            </button>
+            <div class="bwudb-report-panel" hidden>
+                <?php foreach ($options as $option) : ?>
+                    <a
+                        class="bwudb-report-option"
+                        href="<?php echo esc_url($this->report_url($action, [$param => $option['value']])); ?>"
+                        target="_blank"
+                        rel="noreferrer noopener"
+                    ><?php echo esc_html($option['label']); ?></a>
+                <?php endforeach; ?>
+            </div>
+        </div>
         <?php
     }
 
@@ -172,9 +406,9 @@ final class BlueWorx_User_Database
             <section class="bwudb-hero">
                 <div class="bwudb-hero-bg" aria-hidden="true"></div>
                 <div>
-                    <p class="bwudb-eyebrow">BLUEWORX / USER INTELLIGENCE</p>
-                    <h1>User Database</h1>
-                    <p>Search, filter and export WordPress and ACF user data.</p>
+                    <p class="bwudb-eyebrow">WSO USER REPORTING</p>
+                    <h1>WSO User Database</h1>
+                    <p>Search, filter and export WSO user data.</p>
                 </div>
                 <div class="bwudb-hero-actions">
                     <a class="button bwudb-back" href="<?php echo esc_url(admin_url()); ?>">
@@ -182,7 +416,7 @@ final class BlueWorx_User_Database
                     </a>
                     <div class="bwudb-columns-wrap">
                         <button type="button" class="button bwudb-config-toggle" id="bwudb-columns-toggle" aria-expanded="false">
-                            Config Report
+                            Report Settings
                         </button>
                         <div class="bwudb-columns" id="bwudb-columns" hidden>
                             <strong>Choose ACF fields</strong>
@@ -202,6 +436,7 @@ final class BlueWorx_User_Database
                             <?php endif; ?>
                         </div>
                     </div>
+                    <?php $this->render_report_buttons(); ?>
                     <a class="button button-primary bwudb-export" id="bwudb-export" href="#">
                         Export CSV
                     </a>
@@ -226,6 +461,7 @@ final class BlueWorx_User_Database
                         <input type="search" id="bwudb-search" placeholder="Search name, email or user ID">
                     </label>
 
+                    <?php if ($this->scope()->is_unrestricted) : ?>
                     <label class="bwudb-filter-role">
                         <span>Role</span>
                         <select id="bwudb-role">
@@ -235,6 +471,7 @@ final class BlueWorx_User_Database
                             <?php endforeach; ?>
                         </select>
                     </label>
+                    <?php endif; ?>
 
                     <div class="bwudb-acf-filters" id="bwudb-acf-filters"></div>
 
@@ -276,7 +513,7 @@ final class BlueWorx_User_Database
 
     public function ajax_load_users(): void
     {
-        if (!current_user_can('manage_options')) {
+        if (!$this->scope()->can_view) {
             wp_send_json_error(['message' => 'You do not have permission to view this data.'], 403);
         }
 
@@ -289,7 +526,7 @@ final class BlueWorx_User_Database
 
     public function export_users(): void
     {
-        if (!current_user_can('manage_options')) {
+        if (!$this->scope()->can_view) {
             wp_die('You do not have permission to export this data.');
         }
 
@@ -320,14 +557,17 @@ final class BlueWorx_User_Database
         // phpcs:disable WordPress.WP.AlternativeFunctions
         $output = fopen('php://output', 'w');
 
-        fputcsv($output, array_merge([
-            'User ID',
-            'Name',
-            'Username',
-            'Email',
-            'Role',
-            'Registered',
-        ], array_map(static function (array $field): string {
+        // Role is hidden from restricted viewers (WSO Reps), matching the
+        // on-screen table; the header and every row must agree on its presence.
+        $show_role = $this->scope()->is_unrestricted;
+
+        $header = array_merge(
+            ['User ID', 'Name', 'Username', 'Email'],
+            $show_role ? ['Role'] : [],
+            ['Registered']
+        );
+
+        fputcsv($output, array_merge($header, array_map(static function (array $field): string {
             return $field['label'];
         }, $acf_fields)));
 
@@ -407,6 +647,11 @@ final class BlueWorx_User_Database
             'matching' => $matching,
             'total_users' => $this->count_total_users(),
             'acf_fields' => $this->public_acf_fields($acf_fields),
+            'scope' => [
+                'restricted'      => !$this->scope()->is_unrestricted,
+                'country'         => $this->scope()->country,
+                'missing_country' => !$this->scope()->is_unrestricted && $this->scope()->country === '',
+            ],
         ];
     }
 
@@ -418,9 +663,17 @@ final class BlueWorx_User_Database
         $fields = $this->get_acf_user_fields();
         [$orderby, $order, $sort_meta] = $this->resolve_orderby($sort, $order, $fields);
 
+        // The Role filter is administrator-only. Drop it for a restricted
+        // viewer so a crafted role= request cannot narrow their table (and, by
+        // inference, disclose the role membership the hidden Role column and
+        // Role-less CSV withhold).
+        $role = $this->scope()->is_unrestricted
+            ? sanitize_key((string) ($request['role'] ?? ''))
+            : '';
+
         return [
             'search' => sanitize_text_field((string) ($request['search'] ?? '')),
-            'role' => sanitize_key((string) ($request['role'] ?? '')),
+            'role' => $role,
             'sort' => $sort,
             'order' => $order,
             'orderby' => $orderby,
@@ -585,6 +838,21 @@ final class BlueWorx_User_Database
             'order' => $params['order'],
         ];
 
+        // Row-level scope. A restricted viewer with no country on their
+        // profile must match zero rows. "Match nobody" cannot be expressed as
+        // a meta_query clause here: WP_Meta_Query ignores 'value' for
+        // NOT EXISTS, so a `['key' => 'country', 'compare' => 'NOT EXISTS']`
+        // clause actually matches every user who has no 'country' meta row at
+        // all — the opposite of what's intended, and a real data leak.
+        // include => [0] is the WP_User_Query idiom for "no results": it
+        // becomes `AND wp_users.ID IN (0)`, which no row can satisfy.
+        $scope = $this->scope();
+        if (!$scope->is_unrestricted && $scope->country === '') {
+            $args['include'] = [0];
+
+            return $args;
+        }
+
         if ($params['role'] !== '') {
             $args['role'] = $params['role'];
         }
@@ -595,6 +863,20 @@ final class BlueWorx_User_Database
         }
 
         $meta_query = $this->build_meta_query($params['acf_filter'] ?? []);
+
+        // Row-level scope for a restricted viewer with a country: pin every
+        // result to it, ANDed onto any existing ACF filters.
+        if (!$scope->is_unrestricted) {
+            if (empty($meta_query)) {
+                $meta_query = ['relation' => 'AND'];
+            }
+
+            $meta_query[] = [
+                'key'     => 'country',
+                'value'   => $scope->country,
+                'compare' => '=',
+            ];
+        }
 
         // Sort by an ACF column's stored value while still including users who
         // have no value for it (the OR NOT EXISTS branch). The named 'bwudb_sort'
@@ -704,20 +986,22 @@ final class BlueWorx_User_Database
             'role' => $role_label,
             'registered' => $registered_timestamp ? wp_date('j M Y', $registered_timestamp) : '',
             'acf' => $acf_values,
-            'edit_url' => get_edit_user_link((int) $user->ID),
+            // Only unrestricted viewers (admins) get a clickable profile link.
+            // A Rep gets '' for every row — including their own profile, which
+            // get_edit_user_link() would otherwise return — so the front end
+            // renders every name as plain text.
+            'edit_url' => $this->scope()->is_unrestricted ? get_edit_user_link((int) $user->ID) : '',
         ];
     }
 
     private function write_export_row($output, array $row, array $acf_fields): void
     {
-        $line = [
-            $row['id'],
-            $row['name'],
-            $row['username'],
-            $row['email'],
-            $row['role'],
-            $row['registered'],
-        ];
+        // Mirror the header: Role is present only for unrestricted viewers.
+        $line = array_merge(
+            [$row['id'], $row['name'], $row['username'], $row['email']],
+            $this->scope()->is_unrestricted ? [$row['role']] : [],
+            [$row['registered']]
+        );
 
         foreach (array_keys($acf_fields) as $field_name) {
             $line[] = $row['acf'][$field_name] ?? '';
@@ -727,28 +1011,65 @@ final class BlueWorx_User_Database
         fputcsv($output, array_map([$this, 'protect_csv_value'], $line));
     }
 
+    /**
+     * Total users shown in the "Site users" tile.
+     *
+     * Unrestricted viewers get the site-wide figure from count_users(), which
+     * matches the Users screen. A restricted viewer gets the count of users in
+     * their own country instead — showing them the global total would disclose
+     * the size of a population they cannot otherwise see. Both figures are
+     * cached briefly under scope-specific keys so pagination, filtering and
+     * sorting do not recompute them.
+     */
     private function count_total_users(): int
     {
-        $cached = get_transient(self::TOTAL_USERS_CACHE_KEY);
+        $scope = $this->scope();
+
+        if (!$scope->is_unrestricted && $scope->country === '') {
+            return 0;
+        }
+
+        $cache_key = self::TOTAL_USERS_CACHE_KEY
+            . ($scope->is_unrestricted ? '' : '_' . md5($scope->country));
+
+        $cached = get_transient($cache_key);
         if ($cached !== false) {
             return (int) $cached;
         }
 
-        // count_users() is scoped to the current site (correct on multisite,
-        // unlike a raw COUNT(*) on the network-wide users table) and matches the
-        // figure on the Users screen. Cache it briefly so it is not recomputed
-        // on every pagination/filter/sort request.
-        $counts = count_users();
-        $total = (int) ($counts['total_users'] ?? 0);
+        if ($scope->is_unrestricted) {
+            // count_users() is scoped to the current site (correct on multisite,
+            // unlike a raw COUNT(*) on the network-wide users table) and matches
+            // the figure on the Users screen.
+            $counts = count_users();
+            $total  = (int) ($counts['total_users'] ?? 0);
+        } else {
+            $query = new WP_User_Query([
+                'fields'      => 'ID',
+                'number'      => 1,
+                'count_total' => true,
+                // Admin-only, cached count over user meta; meta_query is the
+                // intended mechanism here.
+                'meta_query'  => [ // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+                    [
+                        'key'     => 'country',
+                        'value'   => $scope->country,
+                        'compare' => '=',
+                    ],
+                ],
+            ]);
 
-        set_transient(self::TOTAL_USERS_CACHE_KEY, $total, self::TOTAL_USERS_CACHE_TTL);
+            $total = (int) $query->get_total();
+        }
+
+        set_transient($cache_key, $total, self::TOTAL_USERS_CACHE_TTL);
 
         return $total;
     }
 
     public function ajax_field_values(): void
     {
-        if (!current_user_can('manage_options')) {
+        if (!$this->scope()->can_view) {
             wp_send_json_error(['message' => 'You do not have permission to view this data.'], 403);
         }
 
@@ -804,15 +1125,42 @@ final class BlueWorx_User_Database
         // Bounded, cached distinct lookup of a single ACF field's stored values
         // for the filter UI. The LIMIT is one past the cap so truncation can be
         // detected; the result is cached so this never runs on a plain load.
-        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-        $rows = $wpdb->get_col(
-            $wpdb->prepare(
-                "SELECT DISTINCT meta_value FROM {$wpdb->usermeta} WHERE meta_key = %s AND meta_value <> '' ORDER BY meta_value ASC LIMIT %d",
-                $field,
-                self::FIELD_VALUES_LIMIT + 1
-            )
-        );
-        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        $scope = $this->scope();
+
+        if ($scope->is_unrestricted) {
+            // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+            $rows = $wpdb->get_col(
+                $wpdb->prepare(
+                    "SELECT DISTINCT meta_value FROM {$wpdb->usermeta} WHERE meta_key = %s AND meta_value <> '' ORDER BY meta_value ASC LIMIT %d",
+                    $field,
+                    self::FIELD_VALUES_LIMIT + 1
+                )
+            );
+            // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        } elseif ($scope->country === '') {
+            // Restricted viewer with no country: no users are in scope, so no
+            // values are either.
+            $rows = [];
+        } else {
+            // Restricted viewer: only values belonging to users in their own
+            // country. Without this join a Rep's filter dropdowns would
+            // enumerate every country's stored values even though their table
+            // shows one country.
+            // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+            $rows = $wpdb->get_col(
+                $wpdb->prepare(
+                    "SELECT DISTINCT um.meta_value FROM {$wpdb->usermeta} um"
+                    . " INNER JOIN {$wpdb->usermeta} sc"
+                    . " ON sc.user_id = um.user_id AND sc.meta_key = 'country' AND sc.meta_value = %s"
+                    . " WHERE um.meta_key = %s AND um.meta_value <> ''"
+                    . " ORDER BY um.meta_value ASC LIMIT %d",
+                    $scope->country,
+                    $field,
+                    self::FIELD_VALUES_LIMIT + 1
+                )
+            );
+            // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        }
 
         $rows = array_map('strval', (array) $rows);
         $truncated = count($rows) > self::FIELD_VALUES_LIMIT;
@@ -835,9 +1183,27 @@ final class BlueWorx_User_Database
         return $result;
     }
 
+    /**
+     * Transient key for one field's distinct values.
+     *
+     * The scope country is part of the key: without it, the first Rep to open
+     * a filter dropdown would populate a cache entry that every other Rep —
+     * and the administrators — then read, serving one country's values to
+     * another country's user.
+     *
+     * The bucket carries a tier prefix ('u|' unrestricted, 'c|' restricted) so
+     * the unrestricted bucket can never collide with a restricted viewer whose
+     * stored country happened to be the sentinel value.
+     *
+     * @param string $field ACF field name.
+     * @return string
+     */
     private function field_values_cache_key(string $field): string
     {
-        return self::FIELD_VALUES_CACHE_KEY_PREFIX . md5($field);
+        $scope = $this->scope();
+        $bucket = $scope->is_unrestricted ? 'u|' : 'c|' . $scope->country;
+
+        return self::FIELD_VALUES_CACHE_KEY_PREFIX . md5($field . '|' . $bucket);
     }
 
     private function public_acf_fields(array $fields): array
@@ -923,7 +1289,27 @@ final class BlueWorx_User_Database
             return strcasecmp($first['label'], $second['label']);
         });
 
-        return apply_filters('blueworx_user_database_acf_fields', $fields);
+        $fields = apply_filters('blueworx_user_database_acf_fields', $fields);
+
+        // Display-label overrides (e.g. latest_course -> "Latest WSO Course").
+        // Applied after the filter so a relabel is not lost to a re-sort; the
+        // list is already sorted by the ACF label, which is close enough.
+        foreach (self::FIELD_LABEL_OVERRIDES as $override_name => $override_label) {
+            if (isset($fields[$override_name])) {
+                $fields[$override_name]['label'] = $override_label;
+            }
+        }
+
+        // A restricted viewer (WSO Rep) never sees the admin-only fields. This
+        // one boundary feeds every field-aware path — columns, filter chips,
+        // the Config Report picker, value dropdowns, selection/sort validation
+        // and the CSV columns — so stripping here removes them everywhere at
+        // once and fails closed for a crafted request.
+        if (!$this->scope()->is_unrestricted) {
+            $fields = array_diff_key($fields, array_flip(self::ADMIN_ONLY_FIELDS));
+        }
+
+        return $fields;
     }
 
     private function is_user_field_group(array $group): bool

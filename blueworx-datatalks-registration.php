@@ -2,7 +2,7 @@
 /**
  * Plugin Name: BlueWorx Labs | World Squash Officiating
  * Description: Custom BlueWorx WordPress functions, including DataTalks user registration sync.
- * Version: 1.6.3
+ * Version: 1.7.0
  * Author: BlueWorx
  * License: GPLv2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -13,7 +13,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('BLUEWORX_CLIENT_WSO_VERSION', '1.6.3');
+define('BLUEWORX_CLIENT_WSO_VERSION', '1.7.0');
 define('BLUEWORX_CLIENT_WSO_FILE', __FILE__);
 define('BLUEWORX_CLIENT_WSO_DIR', plugin_dir_path(__FILE__));
 define('BLUEWORX_CLIENT_WSO_URL', plugin_dir_url(__FILE__));
@@ -38,12 +38,14 @@ if (
 
 require_once __DIR__ . '/includes/trait-blueworx-admin-settings-style.php';
 require_once __DIR__ . '/includes/class-blueworx-config.php';
+require_once __DIR__ . '/includes/class-blueworx-course-catalog.php';
 require_once __DIR__ . '/includes/class-blueworx-feature-registry.php';
 require_once __DIR__ . '/includes/class-blueworx-datatalks-sync.php';
 require_once __DIR__ . '/includes/class-blueworx-wso-enhancements.php';
 require_once __DIR__ . '/includes/trait-blueworx-acf-reader.php';
 require_once __DIR__ . '/includes/trait-blueworx-csv-export.php';
 require_once __DIR__ . '/includes/trait-blueworx-user-counts.php';
+require_once __DIR__ . '/includes/class-blueworx-report-scope.php';
 require_once __DIR__ . '/includes/class-blueworx-user-database.php';
 require_once __DIR__ . '/includes/class-blueworx-learndash.php';
 require_once __DIR__ . '/includes/class-blueworx-federation-api.php';

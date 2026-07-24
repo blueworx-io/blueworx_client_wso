@@ -216,6 +216,13 @@ final class BlueWorx_Feature_Registry
                         'default'     => '0',
                         'lock'        => false,
                     ],
+                    [
+                        'slug'        => 'report_course_completion',
+                        'name'        => 'Course completion report',
+                        'description' => 'CSV report of every user\'s LearnDash course completions, statuses and expiry.',
+                        'default'     => '1',
+                        'lock'        => false,
+                    ],
                 ],
             ],
             [
