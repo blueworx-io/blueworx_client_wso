@@ -1,2 +1,5 @@
 # Claude Code local project settings (per-developer tooling config, no secrets)
 .claude/
+
+# Playwright MCP scratch output (page snapshots, console logs, upload staging)
+.playwright-mcp/

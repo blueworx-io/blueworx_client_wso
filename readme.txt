@@ -4,7 +4,7 @@ Tags: blueworx, users, api
 Requires at least: 5.8
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.8.2
+Stable tag: 1.8.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,6 +24,9 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 4. Open **BlueWorx Labs** in the main admin menu to view WSO role protections and toggle features.
 
 == Changelog ==
+
+= 1.8.3 =
+Referee Profile (/portal/referee-profile/) — fix: the Date Of Birth field rendered as a plain text box with no date picker, and the whole profile form appeared unstyled. `acf_form_head()` was only called when the [my_acf_user_form] shortcode could be found in the queried post's `post_content`, but the Referee Profile page is a SureDash "portal" Space whose `post_content` is empty — its layout lives in the page builder. The check therefore never matched, ACF enqueued none of its input assets, and the date picker had no JavaScript to initialise it. Builder-driven post types now qualify on post type, so ACF's assets load on those pages while ordinary pages still only load them when the shortcode is actually present. Saving was never affected (ACF processes submissions independently of `acf_form_head()`).
 
 = 1.8.2 =
 User Database (/wso-user-database/) — security: WSO Reps are now restricted to an allowlist of report fields (Country, Federation, Level 3 Status, Level 4 Approved, Tournament Accreditation, Latest WSO Course). Previously only PSA Group Communications was withheld, which left other user-profile fields — including personal data such as date of birth, gender, phone, and home address, plus internal identifiers — reachable by a Rep as table columns or via a crafted request. The restriction is enforced server-side at a single boundary, so it covers columns, filter chips, value dropdowns, sorting and the CSV export, and it fails closed: any field added in future is administrator-only until explicitly allowed for Reps. Administrators are unaffected and still see every field.
