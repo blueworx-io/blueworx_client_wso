@@ -75,20 +75,77 @@ final class BlueWorx_User_Screen
     // -------------------------------------------------------------------------
 
     /**
-     * Call acf_form_head() only on front-end pages that contain the
-     * [my_acf_user_form] shortcode and only for logged-in users.
+     * Post types whose layout is stored by a page builder rather than in
+     * post_content, so the [my_acf_user_form] shortcode cannot be detected
+     * there.
+     *
+     * 'portal' is the SureDash "Space" CPT that hosts the Referee Profile page
+     * (/portal/referee-profile/). Its post_content is an empty string — the
+     * layout lives in the builder — so a has_shortcode() check against
+     * post_content is always false for it.
+     *
+     * @var string[]
+     */
+    private const FORM_BUILDER_POST_TYPES = ['portal'];
+
+    /**
+     * Decide whether acf_form_head() should run for the current request.
+     *
+     * Kept pure and static so it can be unit-tested without WordPress.
+     *
+     * Two ways to qualify:
+     *   1. The queried post's content contains [my_acf_user_form] — the exact,
+     *      cheap case for classic pages and posts.
+     *   2. The queried post is a builder-driven type (see
+     *      FORM_BUILDER_POST_TYPES) whose post_content is not the source of
+     *      truth, so detection by content is impossible.
+     *
+     * Case 2 exists because relying on case 1 alone silently broke the live
+     * Referee Profile form: with acf_form_head() skipped, ACF enqueues none of
+     * its input assets, so the date_picker field rendered as a bare text input
+     * and the whole form was unstyled. (The form still saved — ACF handles
+     * submission on wp_loaded, independently of acf_form_head().)
+     *
+     * @param string $post_content Raw post_content of the queried object.
+     * @param string $post_type    Post type of the queried object ('' if none).
+     * @return bool
+     */
+    public static function should_load_form_head(string $post_content, string $post_type): bool
+    {
+        if ($post_content !== '' && has_shortcode($post_content, 'my_acf_user_form')) {
+            return true;
+        }
+
+        $builder_types = (array) apply_filters(
+            'blueworx_acf_profile_form_builder_post_types',
+            self::FORM_BUILDER_POST_TYPES
+        );
+
+        return in_array($post_type, $builder_types, true);
+    }
+
+    /**
+     * Call acf_form_head() on front-end pages that can render the
+     * [my_acf_user_form] shortcode, for logged-in users only.
      *
      * Runs on template_redirect (not init) so get_queried_object_id() is
      * already populated.
      */
     public function maybe_load_acf_form_head(): void
     {
-        if (!is_user_logged_in()) {
+        if (!is_user_logged_in() || is_admin()) {
             return;
         }
 
-        $post_content = (string) get_post_field('post_content', get_queried_object_id());
-        if (!has_shortcode($post_content, 'my_acf_user_form')) {
+        $post_id = (int) get_queried_object_id();
+        if ($post_id <= 0) {
+            return;
+        }
+
+        $post_content = (string) get_post_field('post_content', $post_id);
+        $post_type    = (string) get_post_type($post_id);
+
+        if (!self::should_load_form_head($post_content, $post_type)) {
             return;
         }
 
