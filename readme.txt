@@ -4,7 +4,7 @@ Tags: blueworx, users, api
 Requires at least: 5.8
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.8.3
+Stable tag: 1.8.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,6 +24,12 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 4. Open **BlueWorx Labs** in the main admin menu to view WSO role protections and toggle features.
 
 == Changelog ==
+
+= 1.8.5 =
+User Database (/wso-user-database/) — fix: the Export CSV download left out the course completion columns, so the file never matched what Report Settings had been changed to show. The download now contains exactly the columns on screen.
+
+= 1.8.4 =
+User Database (/wso-user-database/): the "← Dashboard" link in the page header is now administrator-only. It points at wp-admin, which is not a destination WSO Reps should be sent to, so it is no longer rendered for them. Administrators are unaffected.
 
 = 1.8.3 =
 Referee Profile (/portal/referee-profile/) — fix: the Date Of Birth field rendered as a plain text box with no date picker, and the whole profile form appeared unstyled. `acf_form_head()` was only called when the [my_acf_user_form] shortcode could be found in the queried post's `post_content`, but the Referee Profile page is a SureDash "portal" Space whose `post_content` is empty — its layout lives in the page builder. The check therefore never matched, ACF enqueued none of its input assets, and the date picker had no JavaScript to initialise it. Builder-driven post types now qualify on post type, so ACF's assets load on those pages while ordinary pages still only load them when the shortcode is actually present. Saving was never affected (ACF processes submissions independently of `acf_form_head()`).
