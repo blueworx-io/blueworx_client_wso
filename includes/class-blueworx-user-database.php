@@ -439,9 +439,17 @@ final class BlueWorx_User_Database
                         <?php $this->render_report_buttons(); ?>
                     </div>
                     <div class="bwudb-actions-row bwudb-actions-main">
+                    <?php
+                    // The Dashboard link points at wp-admin, which is an
+                    // administrator destination. A restricted viewer (WSO Rep)
+                    // has no business there, so the link is not rendered for
+                    // them at all rather than merely hidden.
+                    ?>
+                    <?php if ($this->scope()->is_unrestricted) : ?>
                     <a class="button bwudb-back" href="<?php echo esc_url(admin_url()); ?>">
                         &larr; Dashboard
                     </a>
+                    <?php endif; ?>
                     <?php
                     // Report Settings (column configuration) is an administrator
                     // control. A restricted viewer (WSO Rep) gets a fixed report
@@ -579,6 +587,13 @@ final class BlueWorx_User_Database
         $request = wp_unslash($_GET);
         $params = $this->parse_request($request);
         $acf_fields = $params['acf_fields'];
+        // Course-completion columns are part of the table configuration, so the
+        // CSV carries exactly the ones currently selected — same keys, same
+        // order as the on-screen table. The header labels and the per-row cells
+        // are both taken from this one resolved list so they cannot disagree on
+        // how many columns there are.
+        $course_columns = $this->public_course_columns($params['course_columns']);
+        $course_keys = array_column($course_columns, 'key');
 
         $filename = 'blueworx-users-' . gmdate('Y-m-d') . '.csv';
 
@@ -611,9 +626,15 @@ final class BlueWorx_User_Database
             ['Registered']
         );
 
-        fputcsv($output, array_merge($header, array_map(static function (array $field): string {
-            return $field['label'];
-        }, $acf_fields)));
+        fputcsv($output, array_merge(
+            $header,
+            array_map(static function (array $field): string {
+                return $field['label'];
+            }, $acf_fields),
+            array_map(static function (array $column): string {
+                return $column['label'];
+            }, $course_columns)
+        ));
 
         $role_names = wp_roles()->get_names();
         $page = 1;
@@ -625,14 +646,17 @@ final class BlueWorx_User_Database
             if (!empty($user_ids)) {
                 cache_users($user_ids);
 
+                // One pivoted LearnDash query per batch, mirroring the table.
+                $course_cells = $this->get_course_cells($user_ids, $course_keys);
+
                 foreach ($user_ids as $user_id) {
                     $user = get_userdata($user_id);
                     if (!$user) {
                         continue;
                     }
 
-                    $row = $this->build_row($user, $acf_fields, $role_names);
-                    $this->write_export_row($output, $row, $acf_fields);
+                    $row = $this->build_row($user, $acf_fields, $role_names, $course_cells[$user_id] ?? []);
+                    $this->write_export_row($output, $row, $acf_fields, $course_keys);
                 }
 
                 // Free each batch so peak memory stays bounded on large sites.
@@ -1050,7 +1074,11 @@ final class BlueWorx_User_Database
         ];
     }
 
-    private function write_export_row($output, array $row, array $acf_fields): void
+    /**
+     * @param resource            $output
+     * @param array<int, string>  $course_columns Selected course column keys, in table order.
+     */
+    private function write_export_row($output, array $row, array $acf_fields, array $course_columns = []): void
     {
         // Mirror the header: Role is present only for unrestricted viewers.
         $line = array_merge(
@@ -1061,6 +1089,10 @@ final class BlueWorx_User_Database
 
         foreach (array_keys($acf_fields) as $field_name) {
             $line[] = $row['acf'][$field_name] ?? '';
+        }
+
+        foreach ($course_columns as $course_key) {
+            $line[] = $row['courses'][$course_key] ?? '';
         }
 
         // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fputcsv

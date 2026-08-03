@@ -85,19 +85,17 @@
         });
     }
 
-    function requestParams() {
-        const params = new URLSearchParams({
-            action: 'blueworx_load_user_database',
-            nonce: config.nonce,
-            search: elements.search.value.trim(),
-            role: elements.role ? elements.role.value : '',
-            page: String(state.page),
-            per_page: String(state.perPage),
-            sort: state.sort,
-            order: state.order,
-            acf_fields_set: '1',
-            course_columns_set: '1'
-        });
+    // The search, sort and column configuration currently driving the table.
+    // Both the table request and the CSV export link are built from this one
+    // function so the download can never carry a different set of columns or
+    // filters than the rows on screen.
+    function appendConfigParams(params) {
+        params.set('search', elements.search.value.trim());
+        params.set('role', elements.role ? elements.role.value : '');
+        params.set('sort', state.sort);
+        params.set('order', state.order);
+        params.set('acf_fields_set', '1');
+        params.set('course_columns_set', '1');
 
         selectedAcfFields().forEach(function (field) {
             params.append('acf_fields[]', field);
@@ -110,6 +108,15 @@
         appendAcfFilters(params);
 
         return params;
+    }
+
+    function requestParams() {
+        return appendConfigParams(new URLSearchParams({
+            action: 'blueworx_load_user_database',
+            nonce: config.nonce,
+            page: String(state.page),
+            per_page: String(state.perPage)
+        }));
     }
 
     async function fetchFieldValues(field) {
@@ -495,22 +502,11 @@
     }
 
     function updateExportLink() {
-        const params = new URLSearchParams({
+        const params = appendConfigParams(new URLSearchParams({
             action: 'blueworx_export_user_database',
             nonce: config.exportNonce,
-            search: elements.search.value.trim(),
-            role: elements.role ? elements.role.value : '',
-            sort: state.sort,
-            order: state.order,
-            acf_fields_set: '1',
             per_page: String(state.perPage)
-        });
-
-        selectedAcfFields().forEach(function (field) {
-            params.append('acf_fields[]', field);
-        });
-
-        appendAcfFilters(params);
+        }));
 
         elements.exportLink.href = config.exportUrl + '?' + params.toString();
     }
