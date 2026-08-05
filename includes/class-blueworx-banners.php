@@ -35,6 +35,8 @@ final class BlueWorx_Banners
         // The post type is registered even when the feature is switched off, so
         // existing banner posts are never orphaned or hidden from the admin.
         add_action('init', [$this, 'register_post_type']);
+        add_action('add_meta_boxes', [$this, 'add_metabox']);
+        add_action('save_post_' . self::POST_TYPE, [$this, 'save_metabox']);
     }
 
     /**
@@ -163,5 +165,305 @@ final class BlueWorx_Banners
             'shortcode' => 'Shortcode only',
             'floating'  => 'Floating (sitewide)',
         ];
+    }
+
+    /**
+     * Splits a newline-separated path-fragment textarea into a clean list.
+     *
+     * Pure — no WordPress calls, unit-testable outside WP.
+     *
+     * @param string $raw Raw textarea value.
+     * @return list<string> Trimmed, non-empty fragments in input order.
+     */
+    public static function sanitize_paths(string $raw): array
+    {
+        $lines = preg_split('/\r\n|\r|\n/', $raw);
+        $clean = [];
+        foreach ((array) $lines as $line) {
+            $line = trim((string) $line);
+            if ($line !== '') {
+                $clean[] = $line;
+            }
+        }
+
+        return $clean;
+    }
+
+    /**
+     * Returns $raw when it is a real calendar date in Y-m-d form, else ''.
+     *
+     * Pure — no WordPress calls. Rejects impossible dates ('2026-02-30') as
+     * well as wrong formats, so the resolver never compares against nonsense.
+     *
+     * @param string $raw Raw date input.
+     * @return string A valid 'Y-m-d' string, or ''.
+     */
+    public static function sanitize_date(string $raw): string
+    {
+        $raw = trim($raw);
+        if ($raw === '') {
+            return '';
+        }
+        $parsed = DateTime::createFromFormat('Y-m-d', $raw);
+        if (!$parsed instanceof DateTime) {
+            return '';
+        }
+        // createFromFormat rolls impossible dates forward, so round-trip to catch them.
+        return $parsed->format('Y-m-d') === $raw ? $raw : '';
+    }
+
+    /**
+     * Registers the single settings metabox on the banner edit screen.
+     */
+    public function add_metabox(): void
+    {
+        add_meta_box(
+            'bw-banner-settings',
+            __('Banner settings', 'blueworx-client-wso'),
+            [$this, 'render_metabox'],
+            self::POST_TYPE,
+            'normal',
+            'high'
+        );
+    }
+
+    /**
+     * Reads one meta value as a string, falling back to $default when unset.
+     *
+     * @param int    $post_id Post id.
+     * @param string $key     Meta key including the leading underscore.
+     * @param string $default Fallback when the meta row does not exist.
+     * @return string
+     */
+    private function meta(int $post_id, string $key, string $default = ''): string
+    {
+        $value = get_post_meta($post_id, $key, true);
+
+        return $value === '' || $value === null ? $default : (string) $value;
+    }
+
+    /**
+     * Renders the four-block settings metabox.
+     *
+     * Every value is escaped on output. The whole form is a plain set of
+     * inputs — no rich text, no HTML is ever accepted from the admin.
+     *
+     * @param WP_Post $post The banner being edited.
+     */
+    public function render_metabox(WP_Post $post): void
+    {
+        wp_nonce_field('bw_banner_save', 'bw_banner_nonce');
+
+        $id          = (int) $post->ID;
+        $roles       = get_post_meta($id, '_bw_roles', true);
+        $roles       = is_array($roles) ? $roles : [];
+        $paths       = get_post_meta($id, '_bw_paths', true);
+        $paths       = is_array($paths) ? $paths : [];
+        $type        = $this->meta($id, '_bw_type', 'stacked');
+        $placement   = $this->meta($id, '_bw_placement', 'portal');
+        $dismissible = $this->meta($id, '_bw_dismissible', '1');
+        ?>
+        <style>
+            .bw-bn-admin h3 { margin: 1.4em 0 .6em; }
+            .bw-bn-admin label.bw-bn-field { display: block; margin-bottom: .8em; }
+            .bw-bn-admin label.bw-bn-field span { display: block; font-weight: 600; margin-bottom: .2em; }
+            .bw-bn-admin input[type="text"], .bw-bn-admin input[type="url"], .bw-bn-admin textarea { width: 100%; max-width: 640px; }
+            .bw-bn-admin .bw-bn-roles label { display: inline-block; width: 15em; margin-bottom: .3em; }
+        </style>
+        <div class="bw-bn-admin">
+
+            <h3><?php esc_html_e('Content', 'blueworx-client-wso'); ?></h3>
+
+            <label class="bw-bn-field">
+                <span><?php esc_html_e('Eyebrow', 'blueworx-client-wso'); ?></span>
+                <input type="text" name="bw_eyebrow" value="<?php echo esc_attr($this->meta($id, '_bw_eyebrow')); ?>">
+            </label>
+            <label class="bw-bn-field">
+                <span><?php esc_html_e('Headline (required)', 'blueworx-client-wso'); ?></span>
+                <input type="text" name="bw_headline" value="<?php echo esc_attr($this->meta($id, '_bw_headline')); ?>">
+            </label>
+            <label class="bw-bn-field">
+                <span><?php esc_html_e('Hero text', 'blueworx-client-wso'); ?></span>
+                <textarea name="bw_hero_text" rows="3"><?php echo esc_textarea($this->meta($id, '_bw_hero_text')); ?></textarea>
+            </label>
+            <label class="bw-bn-field">
+                <span><?php esc_html_e('Sub text (short — used on narrow screens and on strips)', 'blueworx-client-wso'); ?></span>
+                <input type="text" name="bw_sub_text" value="<?php echo esc_attr($this->meta($id, '_bw_sub_text')); ?>">
+            </label>
+            <label class="bw-bn-field">
+                <span><?php esc_html_e('Button 1 label', 'blueworx-client-wso'); ?></span>
+                <input type="text" name="bw_btn1_label" value="<?php echo esc_attr($this->meta($id, '_bw_btn1_label')); ?>">
+            </label>
+            <label class="bw-bn-field">
+                <span><?php esc_html_e('Button 1 URL', 'blueworx-client-wso'); ?></span>
+                <input type="url" name="bw_btn1_url" value="<?php echo esc_attr($this->meta($id, '_bw_btn1_url')); ?>">
+            </label>
+            <label class="bw-bn-field">
+                <span><?php esc_html_e('Button 2 label', 'blueworx-client-wso'); ?></span>
+                <input type="text" name="bw_btn2_label" value="<?php echo esc_attr($this->meta($id, '_bw_btn2_label')); ?>">
+            </label>
+            <label class="bw-bn-field">
+                <span><?php esc_html_e('Button 2 URL', 'blueworx-client-wso'); ?></span>
+                <input type="url" name="bw_btn2_url" value="<?php echo esc_attr($this->meta($id, '_bw_btn2_url')); ?>">
+            </label>
+
+            <h3><?php esc_html_e('Appearance', 'blueworx-client-wso'); ?></h3>
+
+            <label class="bw-bn-field">
+                <span><?php esc_html_e('Banner type', 'blueworx-client-wso'); ?></span>
+                <select name="bw_type">
+                    <?php foreach (self::types() as $slug => $label) : ?>
+                        <option value="<?php echo esc_attr($slug); ?>" <?php selected($type, $slug); ?>><?php echo esc_html($label); ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </label>
+            <label class="bw-bn-field">
+                <span><?php esc_html_e('Theme', 'blueworx-client-wso'); ?></span>
+                <select name="bw_theme">
+                    <option value="dark" <?php selected($this->meta($id, '_bw_theme', 'dark'), 'dark'); ?>><?php esc_html_e('Dark', 'blueworx-client-wso'); ?></option>
+                    <option value="light" <?php selected($this->meta($id, '_bw_theme', 'dark'), 'light'); ?>><?php esc_html_e('Light', 'blueworx-client-wso'); ?></option>
+                </select>
+            </label>
+            <label class="bw-bn-field">
+                <span><?php esc_html_e('Alignment (hero types only)', 'blueworx-client-wso'); ?></span>
+                <select name="bw_align">
+                    <option value="left" <?php selected($this->meta($id, '_bw_align', 'left'), 'left'); ?>><?php esc_html_e('Left', 'blueworx-client-wso'); ?></option>
+                    <option value="center" <?php selected($this->meta($id, '_bw_align', 'left'), 'center'); ?>><?php esc_html_e('Centre', 'blueworx-client-wso'); ?></option>
+                </select>
+            </label>
+            <label class="bw-bn-field">
+                <span><?php esc_html_e('Tone (announcement strip only)', 'blueworx-client-wso'); ?></span>
+                <select name="bw_tone">
+                    <?php foreach (self::tones() as $slug => $label) : ?>
+                        <option value="<?php echo esc_attr($slug); ?>" <?php selected($this->meta($id, '_bw_tone', 'notice'), $slug); ?>><?php echo esc_html($label); ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </label>
+
+            <h3><?php esc_html_e('Placement', 'blueworx-client-wso'); ?></h3>
+
+            <label class="bw-bn-field">
+                <span><?php esc_html_e('Where does this banner appear?', 'blueworx-client-wso'); ?></span>
+                <select name="bw_placement">
+                    <?php foreach (self::placements() as $slug => $label) : ?>
+                        <option value="<?php echo esc_attr($slug); ?>" <?php selected($placement, $slug); ?>><?php echo esc_html($label); ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </label>
+            <label class="bw-bn-field">
+                <span><?php esc_html_e('Floating position', 'blueworx-client-wso'); ?></span>
+                <select name="bw_position">
+                    <?php foreach (self::positions() as $slug => $label) : ?>
+                        <option value="<?php echo esc_attr($slug); ?>" <?php selected($this->meta($id, '_bw_position', 'bottom-right'), $slug); ?>><?php echo esc_html($label); ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </label>
+            <label class="bw-bn-field">
+                <span><?php esc_html_e('Restrict to URL paths (one per line, blank = no restriction)', 'blueworx-client-wso'); ?></span>
+                <textarea name="bw_paths" rows="3" placeholder="/portal/my-courses/"><?php echo esc_textarea(implode("\n", array_map('strval', $paths))); ?></textarea>
+            </label>
+
+            <h3><?php esc_html_e('Visibility', 'blueworx-client-wso'); ?></h3>
+
+            <div class="bw-bn-roles">
+                <p><strong><?php esc_html_e('Who can see this banner?', 'blueworx-client-wso'); ?></strong></p>
+                <?php foreach (self::roles() as $slug => $label) : ?>
+                    <label>
+                        <input type="checkbox" name="bw_roles[]" value="<?php echo esc_attr($slug); ?>" <?php checked(in_array($slug, $roles, true)); ?>>
+                        <?php echo esc_html($label); ?>
+                    </label>
+                <?php endforeach; ?>
+                <p class="description"><?php esc_html_e('Tick nothing and the banner shows to nobody.', 'blueworx-client-wso'); ?></p>
+            </div>
+
+            <p>
+                <label>
+                    <input type="checkbox" name="bw_dismissible" value="1" <?php checked($dismissible, '1'); ?>>
+                    <?php esc_html_e('Visitors can dismiss this banner', 'blueworx-client-wso'); ?>
+                </label>
+            </p>
+            <label class="bw-bn-field">
+                <span><?php esc_html_e('Start date (blank = no start limit)', 'blueworx-client-wso'); ?></span>
+                <input type="date" name="bw_start" value="<?php echo esc_attr($this->meta($id, '_bw_start')); ?>">
+            </label>
+            <label class="bw-bn-field">
+                <span><?php esc_html_e('End date (blank = no end limit)', 'blueworx-client-wso'); ?></span>
+                <input type="date" name="bw_end" value="<?php echo esc_attr($this->meta($id, '_bw_end')); ?>">
+            </label>
+        </div>
+        <?php
+    }
+
+    /**
+     * Persists the metabox fields.
+     *
+     * Every enum field is validated against its whitelist and falls back to the
+     * default, so a tampered POST can never store an unknown value. The
+     * `_bw_condition` meta is deliberately NOT saved here — it is set only by
+     * the migration and is not editable in the UI.
+     *
+     * @param int $post_id The banner being saved.
+     */
+    public function save_metabox(int $post_id): void
+    {
+        if (defined('DOING_AUTOSAVE') && DOING_AUTOSAVE) {
+            return;
+        }
+        if (!isset($_POST['bw_banner_nonce'])) {
+            return;
+        }
+        $nonce = sanitize_text_field(wp_unslash($_POST['bw_banner_nonce']));
+        if (!wp_verify_nonce($nonce, 'bw_banner_save')) {
+            return;
+        }
+        if (!current_user_can('edit_post', $post_id)) {
+            return;
+        }
+
+        $text = static function (string $key): string {
+            return isset($_POST[$key]) ? sanitize_text_field(wp_unslash($_POST[$key])) : '';
+        };
+        $url = static function (string $key): string {
+            return isset($_POST[$key]) ? esc_url_raw(wp_unslash($_POST[$key])) : '';
+        };
+        $enum = static function (string $key, array $allowed, string $default) use ($text): string {
+            $value = $text($key);
+
+            return isset($allowed[$value]) ? $value : $default;
+        };
+
+        update_post_meta($post_id, '_bw_eyebrow', $text('bw_eyebrow'));
+        update_post_meta($post_id, '_bw_headline', $text('bw_headline'));
+        update_post_meta($post_id, '_bw_hero_text', $text('bw_hero_text'));
+        update_post_meta($post_id, '_bw_sub_text', $text('bw_sub_text'));
+        update_post_meta($post_id, '_bw_btn1_label', $text('bw_btn1_label'));
+        update_post_meta($post_id, '_bw_btn1_url', $url('bw_btn1_url'));
+        update_post_meta($post_id, '_bw_btn2_label', $text('bw_btn2_label'));
+        update_post_meta($post_id, '_bw_btn2_url', $url('bw_btn2_url'));
+
+        update_post_meta($post_id, '_bw_type', $enum('bw_type', self::types(), 'stacked'));
+        update_post_meta($post_id, '_bw_theme', $enum('bw_theme', ['dark' => 1, 'light' => 1], 'dark'));
+        update_post_meta($post_id, '_bw_align', $enum('bw_align', ['left' => 1, 'center' => 1], 'left'));
+        update_post_meta($post_id, '_bw_tone', $enum('bw_tone', self::tones(), 'notice'));
+
+        update_post_meta($post_id, '_bw_placement', $enum('bw_placement', self::placements(), 'portal'));
+        update_post_meta($post_id, '_bw_position', $enum('bw_position', self::positions(), 'bottom-right'));
+        update_post_meta($post_id, '_bw_paths', self::sanitize_paths($text('bw_paths')));
+
+        $allowed_roles = self::roles();
+        $posted_roles  = isset($_POST['bw_roles']) && is_array($_POST['bw_roles'])
+            ? array_map('sanitize_text_field', wp_unslash($_POST['bw_roles']))
+            : [];
+        $clean_roles = [];
+        foreach ($posted_roles as $role) {
+            if (isset($allowed_roles[$role])) {
+                $clean_roles[] = $role;
+            }
+        }
+        update_post_meta($post_id, '_bw_roles', $clean_roles);
+
+        update_post_meta($post_id, '_bw_dismissible', empty($_POST['bw_dismissible']) ? '0' : '1');
+        update_post_meta($post_id, '_bw_start', self::sanitize_date($text('bw_start')));
+        update_post_meta($post_id, '_bw_end', self::sanitize_date($text('bw_end')));
     }
 }
