@@ -4,7 +4,7 @@ Tags: blueworx, users, api
 Requires at least: 5.8
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.8.5
+Stable tag: 1.9.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,6 +24,9 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 4. Open **BlueWorx Labs** in the main admin menu to view WSO role protections and toggle features.
 
 == Changelog ==
+
+= 1.9.0 =
+User Database (/wso-user-database/) — new "WSO User Export" button for administrators. It downloads a fixed report with no options to set: name, email and country, then a pass/incomplete status and completion date for each of the seven courses, and the Level 3 status. WSO Reps do not see the button and cannot download the report. Can be switched off under BlueWorx Labs → Reporting.
 
 = 1.8.5 =
 User Database (/wso-user-database/) — fix: the Export CSV download left out the course completion columns, so the file never matched what Report Settings had been changed to show. The download now contains exactly the columns on screen.

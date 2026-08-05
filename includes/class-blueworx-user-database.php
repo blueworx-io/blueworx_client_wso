@@ -273,6 +273,16 @@ final class BlueWorx_User_Database
             return;
         }
 
+        // Fixed-column administrator export: one click, no options, so it is a
+        // direct link rather than a picker.
+        if (BlueWorx_Feature_Registry::enabled('report_admin_user_export')) {
+            printf(
+                '<a class="button bwudb-report-direct" href="%s" target="_blank" rel="noreferrer noopener">%s</a>',
+                esc_url($this->report_url('blueworx_export_admin_users')),
+                esc_html__('WSO User Export', 'blueworx-client-wso')
+            );
+        }
+
         if (BlueWorx_Feature_Registry::enabled('report_user_export')) {
             $this->render_report_picker(
                 'country',

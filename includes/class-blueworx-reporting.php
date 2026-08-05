@@ -43,6 +43,10 @@ final class BlueWorx_Reporting
             add_action('admin_post_blueworx_export_course_report', [$this, 'export_course_report']);
         }
 
+        if (BlueWorx_Feature_Registry::enabled('report_admin_user_export')) {
+            add_action('admin_post_blueworx_export_admin_users', [$this, 'export_admin_user_report']);
+        }
+
         if (BlueWorx_Feature_Registry::enabled('report_buttons')) {
             add_shortcode('user_reporting_shortcode', [$this, 'render_user_report_button']);
             add_shortcode('continent_reporting_shortcode', [$this, 'render_continent_report_button']);
@@ -422,18 +426,17 @@ final class BlueWorx_Reporting
     }
 
     /**
-     * Build the pivoted LearnDash completion query, format each row against the
-     * course catalog, and stream it as a CSV download, then exit.
+     * Run the pivoted LearnDash completion query and return its raw rows.
      *
      * One row per user in scope. Course data is pivoted with MAX(CASE ...):
      * a status rank of 2 (completed) / 1 (row exists, incomplete) / NULL (no
-     * row), and the latest activity_completed timestamp. Expiry is computed in
-     * PHP so the rule lives in the unit-tested catalog, not in SQL.
+     * row), and the latest activity_completed timestamp. Shared by every
+     * completion-based export so they cannot disagree about a user's status.
      *
      * @param string|null $country_filter Country to scope to, or null for all.
-     * @param string      $filename       CSV download filename.
+     * @return array<int, array<string, mixed>>
      */
-    private function stream_course_report(?string $country_filter, string $filename): void
+    private function fetch_course_pivot_rows(?string $country_filter): array
     {
         global $wpdb;
 
@@ -470,6 +473,120 @@ final class BlueWorx_Reporting
 
         $rows = $wpdb->get_results($sql, ARRAY_A);
         // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+        return (array) $rows;
+    }
+
+    /**
+     * admin_post_blueworx_export_admin_users — fixed-column user export.
+     *
+     * Administrators only: the report has no country dimension to narrow it
+     * with, so a scoped viewer (WSO Rep) could not be given a safe version of
+     * it and is refused outright — same model as the tournament export.
+     *
+     * The column set is deliberately fixed (no picker, no filters): name,
+     * email, country, then a status and completion date per course, then the
+     * Level 3 status. Expiry dates are not included.
+     */
+    public function export_admin_user_report(): void
+    {
+        $scope = new BlueWorx_Report_Scope();
+
+        if (!$scope->is_unrestricted) {
+            wp_die(esc_html__('You do not have permission to export this data.', 'blueworx-client-wso'), 403);
+        }
+
+        $this->guard_export('wso_export', 'admin_users');
+
+        $this->stream_admin_user_report('user_export_all_' . gmdate('F_Y') . '.csv');
+    }
+
+    /**
+     * Stream the fixed-column administrator user export, then exit.
+     *
+     * Reuses the shared completion pivot, then emits only the status and
+     * completion-date cells for each course — the expiry columns the Course
+     * Report carries are dropped here.
+     *
+     * @param string $filename CSV download filename.
+     */
+    private function stream_admin_user_report(string $filename): void
+    {
+        $rows = $this->fetch_course_pivot_rows(null);
+
+        if (empty($rows)) {
+            wp_die(esc_html__('No data found.', 'blueworx-client-wso'), 404);
+        }
+
+        if (ob_get_length()) {
+            ob_end_clean();
+        }
+
+        $this->send_csv_download_headers($filename);
+
+        // Streaming a CSV download to the PHP output buffer; the WP_Filesystem
+        // API does not apply to an output stream, so direct stream calls are used.
+        // phpcs:disable WordPress.WP.AlternativeFunctions
+        $output = fopen('php://output', 'w');
+
+        $this->write_csv_bom($output);
+
+        // The header labels and the per-row cells are both derived from this
+        // one ordered key list, so they cannot disagree on column count.
+        $course_keys = [];
+        $course_headers = [];
+        foreach (BlueWorx_Course_Catalog::COURSES as $course_id => $course) {
+            $course_keys[] = 'course_status_' . $course_id;
+            $course_keys[] = 'course_completed_' . $course_id;
+            $course_headers[] = $course['report_label'];
+            $course_headers[] = $course['report_label'] . ' Completion Date';
+        }
+
+        $header = array_merge(
+            ['User Name', 'User Email', 'Country'],
+            $course_headers,
+            ['Level 3 Status']
+        );
+        fputcsv($output, array_map([$this, 'protect_csv_value'], $header));
+
+        foreach ($rows as $row) {
+            $cells = BlueWorx_Course_Catalog::cell_values($row);
+
+            $line = [
+                (string) ($row['display_name'] ?? ''),
+                (string) ($row['user_email'] ?? ''),
+                (string) ($row['country'] ?? ''),
+            ];
+
+            foreach ($course_keys as $key) {
+                $line[] = (string) ($cells[$key] ?? '');
+            }
+
+            $line[] = (string) ($row['level_3_status'] ?? '');
+
+            fputcsv($output, array_map([$this, 'protect_csv_value'], $line));
+        }
+
+        fclose($output);
+        // phpcs:enable WordPress.WP.AlternativeFunctions
+        exit;
+    }
+
+    /**
+     * Build the pivoted LearnDash completion query, format each row against the
+     * course catalog, and stream it as a CSV download, then exit.
+     *
+     * One row per user in scope. Course data is pivoted with MAX(CASE ...):
+     * a status rank of 2 (completed) / 1 (row exists, incomplete) / NULL (no
+     * row), and the latest activity_completed timestamp. Expiry is computed in
+     * PHP so the rule lives in the unit-tested catalog, not in SQL.
+     *
+     * @param string|null $country_filter Country to scope to, or null for all.
+     * @param string      $filename       CSV download filename.
+     */
+    private function stream_course_report(?string $country_filter, string $filename): void
+    {
+        $rows = $this->fetch_course_pivot_rows($country_filter);
 
         if (empty($rows)) {
             wp_die(esc_html__('No data found.', 'blueworx-client-wso'), 404);

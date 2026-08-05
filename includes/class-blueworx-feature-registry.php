@@ -217,6 +217,13 @@ final class BlueWorx_Feature_Registry
                         'lock'        => false,
                     ],
                     [
+                        'slug'        => 'report_admin_user_export',
+                        'name'        => 'Admin user export',
+                        'description' => 'Fixed-column CSV of every user\'s course completions. Administrators only.',
+                        'default'     => '1',
+                        'lock'        => false,
+                    ],
+                    [
                         'slug'        => 'report_course_completion',
                         'name'        => 'Course completion report',
                         'description' => 'CSV report of every user\'s LearnDash course completions, statuses and expiry.',
