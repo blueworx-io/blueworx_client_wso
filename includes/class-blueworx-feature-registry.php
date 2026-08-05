@@ -113,6 +113,13 @@ final class BlueWorx_Feature_Registry
                 'page'  => 'Frontend',
                 'items' => [
                     [
+                        'slug'        => 'banners',
+                        'name'        => 'Banners',
+                        'description' => 'Role-targeted promotional banners managed from the Banners screen.',
+                        'default'     => '1',
+                        'lock'        => false,
+                    ],
+                    [
                         'slug'        => 'author_redirect',
                         'name'        => 'Redirect author pages',
                         'description' => '301-redirects author archive pages to the home page.',

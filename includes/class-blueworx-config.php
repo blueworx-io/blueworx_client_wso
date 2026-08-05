@@ -33,6 +33,9 @@ final class BlueWorx_Config
     /** Public URL of the Level 4 course (for the portal banner CTA). */
     public const LEVEL_4_COURSE_URL = 'https://worldsquashofficiating.com/courses/wso-level-4-continental/';
 
+    /** Public URL of the Level 1 course (for the Level 0 upgrade banner CTA). */
+    public const LEVEL_1_COURSE_URL = 'https://worldsquashofficiating.com/courses/wso-level-1-national/';
+
     /** Request path of the SureDash portal home. */
     public const PORTAL_PATH = '/portal/';
 }
