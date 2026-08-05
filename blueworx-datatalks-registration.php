@@ -42,6 +42,7 @@ require_once __DIR__ . '/includes/class-blueworx-course-catalog.php';
 require_once __DIR__ . '/includes/class-blueworx-feature-registry.php';
 require_once __DIR__ . '/includes/class-blueworx-banners.php';
 require_once __DIR__ . '/includes/class-blueworx-banner-visibility.php';
+require_once __DIR__ . '/includes/class-blueworx-banner-renderer.php';
 require_once __DIR__ . '/includes/class-blueworx-datatalks-sync.php';
 require_once __DIR__ . '/includes/class-blueworx-wso-enhancements.php';
 require_once __DIR__ . '/includes/trait-blueworx-acf-reader.php';
