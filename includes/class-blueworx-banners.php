@@ -23,6 +23,59 @@ final class BlueWorx_Banners
     public const LOGGED_OUT = '__logged_out__';
 
     /**
+     * @param bool $test_mode When true, no hooks are registered. Lets the unit
+     *                        tests construct the class outside WordPress.
+     */
+    public function __construct(bool $test_mode = false)
+    {
+        if ($test_mode) {
+            return;
+        }
+
+        // The post type is registered even when the feature is switched off, so
+        // existing banner posts are never orphaned or hidden from the admin.
+        add_action('init', [$this, 'register_post_type']);
+    }
+
+    /**
+     * Registers the bw_banner post type as a submenu of the BlueWorx Labs menu.
+     *
+     * Not publicly queryable: banners have no front-end permalink of their own,
+     * they are only ever rendered inside another page.
+     */
+    public function register_post_type(): void
+    {
+        register_post_type(self::POST_TYPE, [
+            'labels' => [
+                'name'               => __('Banners', 'blueworx-client-wso'),
+                'singular_name'      => __('Banner', 'blueworx-client-wso'),
+                'add_new_item'       => __('Add New Banner', 'blueworx-client-wso'),
+                'edit_item'          => __('Edit Banner', 'blueworx-client-wso'),
+                'new_item'           => __('New Banner', 'blueworx-client-wso'),
+                'view_item'          => __('View Banner', 'blueworx-client-wso'),
+                'search_items'       => __('Search Banners', 'blueworx-client-wso'),
+                'not_found'          => __('No banners found.', 'blueworx-client-wso'),
+                'not_found_in_trash' => __('No banners found in Trash.', 'blueworx-client-wso'),
+                'all_items'          => __('Banners', 'blueworx-client-wso'),
+            ],
+            'public'              => false,
+            'publicly_queryable'  => false,
+            'exclude_from_search' => true,
+            'show_ui'             => true,
+            'show_in_menu'        => 'blueworx-wso-enhancements',
+            'show_in_rest'        => false,
+            'capability_type'     => 'post',
+            'capabilities'        => ['create_posts' => 'manage_options'],
+            'map_meta_cap'        => true,
+            'hierarchical'        => false,
+            'supports'            => ['title', 'page-attributes'],
+            'has_archive'         => false,
+            'rewrite'             => false,
+            'query_var'           => false,
+        ]);
+    }
+
+    /**
      * Role slug => label for the visibility checkbox list.
      *
      * Labels match the ones already used on the Users list screen so the two
