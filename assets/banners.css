@@ -1,0 +1,418 @@
+/*
+ * BlueWorx Banners.
+ *
+ * Tokens and treatments taken from the WSO design system file
+ * templates/banners/Banners.dc.html. Yellow (#f4e725) is reserved for the
+ * eyebrow and the primary CTA — nothing else uses it.
+ *
+ * Every class is prefixed bw-bn- to stay clear of SureDash's .portal-* and
+ * .sd-* namespaces and of the older bw-l4-* banner.
+ */
+
+.bw-bn {
+  --bw-bn-surface: #080c23;
+  --bw-bn-title: #ffffff;
+  --bw-bn-sub: #a7b8d4;
+  --bw-bn-accent: #f4e725;
+  --bw-bn-rule: rgba(255, 255, 255, .18);
+  --bw-bn-tint: radial-gradient(1100px 620px at 18% 12%, rgba(35, 170, 255, .22), transparent 62%),
+                linear-gradient(115deg, rgba(1, 29, 62, .9), rgba(8, 12, 35, 0) 58%);
+
+  position: relative;
+  overflow: hidden;
+  box-sizing: border-box;
+  border-radius: 14px;
+  background: var(--bw-bn-surface);
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+.bw-bn *,
+.bw-bn *::before,
+.bw-bn *::after {
+  box-sizing: border-box;
+}
+
+.bw-bn--light {
+  --bw-bn-surface: #ffffff;
+  --bw-bn-title: #011d3e;
+  --bw-bn-sub: #26304a;
+  --bw-bn-accent: #011d3e;
+  --bw-bn-rule: #d8dfe9;
+  --bw-bn-tint: radial-gradient(900px 520px at 12% 0%, rgba(35, 170, 255, .09), transparent 64%);
+  border: 1px solid #d8dfe9;
+}
+
+/* Per-direction tint, matching --tA / --tC / --tD in the design file. */
+.bw-bn--split {
+  --bw-bn-tint: radial-gradient(1000px 560px at 75% 110%, rgba(35, 170, 255, .2), transparent 62%),
+                linear-gradient(90deg, rgba(1, 29, 62, .92), rgba(8, 12, 35, 0) 70%);
+}
+
+.bw-bn--centered {
+  --bw-bn-tint: radial-gradient(900px 640px at 50% 8%, rgba(35, 170, 255, .22), transparent 60%),
+                linear-gradient(180deg, rgba(1, 29, 62, .85), rgba(8, 12, 35, 0) 70%);
+}
+
+.bw-bn--light.bw-bn--split {
+  --bw-bn-tint: radial-gradient(800px 460px at 78% 110%, rgba(35, 170, 255, .1), transparent 64%);
+}
+
+.bw-bn--light.bw-bn--centered {
+  --bw-bn-tint: radial-gradient(760px 520px at 50% 0%, rgba(35, 170, 255, .1), transparent 62%);
+}
+
+.bw-bn__tint {
+  position: absolute;
+  inset: 0;
+  background: var(--bw-bn-tint);
+  pointer-events: none;
+}
+
+/* --- Shared elements --------------------------------------------------- */
+
+.bw-bn__inner {
+  position: relative;
+  padding: clamp(28px, 4vw, 64px);
+}
+
+.bw-bn__eyebrow {
+  margin: 0 0 18px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  color: var(--bw-bn-accent);
+}
+
+.bw-bn__headline {
+  margin: 0;
+  font-size: clamp(27px, 4.4vw, 76px);
+  font-weight: 700;
+  line-height: 1.02;
+  letter-spacing: -.027em;
+  text-transform: uppercase;
+  color: var(--bw-bn-title);
+  max-width: 1180px;
+  text-wrap: balance;
+}
+
+.bw-bn__hero-text {
+  margin: 26px 0 0;
+  font-size: clamp(15px, 1.2vw, 21px);
+  font-weight: 400;
+  line-height: 1.55;
+  color: var(--bw-bn-sub);
+  max-width: 720px;
+  text-wrap: pretty;
+}
+
+/* The short line is the narrow-screen stand-in for the long one. */
+.bw-bn__sub-text {
+  display: none;
+  margin: 16px 0 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--bw-bn-sub);
+}
+
+.bw-bn__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 40px;
+}
+
+.bw-bn--center .bw-bn__actions {
+  justify-content: center;
+}
+
+.bw-bn__btn {
+  display: inline-block;
+  padding: 17px 30px;
+  border-radius: 6px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: .01em;
+  text-decoration: none;
+}
+
+.bw-bn__btn--primary {
+  background: #f4e725;
+  color: #080c23;
+}
+
+.bw-bn__btn--primary:hover,
+.bw-bn__btn--primary:focus {
+  background: #ffef4d;
+  color: #080c23;
+}
+
+.bw-bn__btn--secondary {
+  background: transparent;
+  border: 1px solid var(--bw-bn-rule);
+  color: var(--bw-bn-title);
+}
+
+.bw-bn__btn--secondary:hover,
+.bw-bn__btn--secondary:focus {
+  border-color: var(--bw-bn-title);
+  color: var(--bw-bn-title);
+}
+
+.bw-bn__dismiss {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  z-index: 2;
+  padding: 4px 8px;
+  border: 0;
+  background: transparent;
+  color: var(--bw-bn-sub);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.bw-bn__dismiss:hover,
+.bw-bn__dismiss:focus {
+  color: var(--bw-bn-title);
+}
+
+/* --- Alignment --------------------------------------------------------- */
+
+.bw-bn--center .bw-bn__inner {
+  text-align: center;
+}
+
+.bw-bn--center .bw-bn__headline,
+.bw-bn--center .bw-bn__hero-text {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* --- Direction B: split rule ------------------------------------------- */
+
+.bw-bn--split .bw-bn__inner {
+  display: grid;
+  grid-template-columns: 1fr 1px minmax(0, 620px);
+  gap: clamp(24px, 4vw, 72px);
+  align-items: center;
+}
+
+.bw-bn__keyline {
+  display: block;
+  width: 64px;
+  height: 4px;
+  margin-bottom: 22px;
+  background: #f4e725;
+}
+
+.bw-bn__rule {
+  align-self: stretch;
+  background: var(--bw-bn-rule);
+}
+
+.bw-bn--split .bw-bn__hero-text {
+  margin-top: 0;
+}
+
+.bw-bn--split .bw-bn__actions {
+  margin-top: 26px;
+}
+
+/* --- Direction C: centered marque -------------------------------------- */
+
+.bw-bn__eyebrow-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  margin-bottom: 22px;
+}
+
+.bw-bn__eyebrow-row .bw-bn__eyebrow {
+  margin: 0;
+  letter-spacing: .28em;
+}
+
+.bw-bn__flank {
+  display: block;
+  width: 80px;
+  height: 1px;
+  background: var(--bw-bn-rule);
+}
+
+/* --- Announcement strip ------------------------------------------------ */
+
+.bw-bn--strip {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 20px;
+  border-radius: 8px;
+  border: 1px solid #d8dfe9;
+  background: #ffffff;
+  overflow: visible;
+}
+
+.bw-bn--strip .bw-bn__headline {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #011d3e;
+  max-width: none;
+}
+
+.bw-bn--strip .bw-bn__sub-text {
+  display: block;
+  flex: 1;
+  margin: 0;
+  font-size: 14px;
+  color: #26304a;
+}
+
+.bw-bn__pill {
+  flex: none;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: #eef4fb;
+  color: #2271b1;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.bw-bn__btn--link {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: #23aaff;
+  white-space: nowrap;
+}
+
+.bw-bn--strip .bw-bn__dismiss {
+  position: static;
+  flex: none;
+  font-size: 18px;
+  color: #5c6880;
+}
+
+.bw-bn--tone-scheduled {
+  background: #fff6e6;
+  border-color: #f2dcae;
+}
+
+.bw-bn--tone-scheduled .bw-bn__pill {
+  background: #fdf3dd;
+  color: #6f4e12;
+}
+
+.bw-bn--tone-scheduled .bw-bn__headline {
+  color: #5e400d;
+}
+
+.bw-bn--tone-scheduled .bw-bn__sub-text,
+.bw-bn--tone-scheduled .bw-bn__dismiss {
+  color: #6f4e12;
+}
+
+.bw-bn--tone-scheduled .bw-bn__btn--link {
+  color: #8a6412;
+}
+
+.bw-bn--tone-event {
+  background: #080c23;
+  border-color: rgba(255, 255, 255, .14);
+}
+
+.bw-bn--tone-event .bw-bn__pill {
+  background: rgba(244, 231, 37, .16);
+  color: #f4e725;
+}
+
+.bw-bn--tone-event .bw-bn__headline {
+  color: #ffffff;
+}
+
+.bw-bn--tone-event .bw-bn__sub-text,
+.bw-bn--tone-event .bw-bn__dismiss {
+  color: #a7b8d4;
+}
+
+.bw-bn--tone-event .bw-bn__btn--link {
+  color: #23aaff;
+}
+
+/* --- Floating slots ---------------------------------------------------- */
+
+.bw-bn-float {
+  position: fixed;
+  z-index: 9990;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(420px, calc(100vw - 32px));
+  pointer-events: none;
+}
+
+.bw-bn-float > * {
+  pointer-events: auto;
+}
+
+.bw-bn-float--top-left     { top: 16px;    left: 16px; }
+.bw-bn-float--top-center   { top: 16px;    left: 50%; transform: translateX(-50%); }
+.bw-bn-float--top-right    { top: 16px;    right: 16px; }
+.bw-bn-float--bottom-left  { bottom: 16px; left: 16px; }
+.bw-bn-float--bottom-center{ bottom: 16px; left: 50%; transform: translateX(-50%); }
+.bw-bn-float--bottom-right { bottom: 16px; right: 16px; }
+.bw-bn-float--center       { top: 50%;     left: 50%; transform: translate(-50%, -50%); }
+
+/* Floating banners are small by definition — scale the hero type down. */
+.bw-bn-float .bw-bn__headline { font-size: 24px; }
+.bw-bn-float .bw-bn__inner    { padding: 24px; }
+.bw-bn-float .bw-bn__actions  { margin-top: 20px; }
+.bw-bn-float .bw-bn__btn      { padding: 12px 18px; font-size: 13px; }
+
+/* --- Narrow screens ---------------------------------------------------- */
+
+@media (max-width: 900px) {
+  /* The long hero paragraph gives way to the short line. */
+  .bw-bn:not(.bw-bn--strip) .bw-bn__hero-text { display: none; }
+  .bw-bn:not(.bw-bn--strip) .bw-bn__sub-text  { display: block; }
+
+  .bw-bn--split .bw-bn__inner {
+    grid-template-columns: 1fr;
+  }
+
+  .bw-bn--split .bw-bn__rule {
+    height: 1px;
+    align-self: auto;
+  }
+
+  .bw-bn__actions {
+    margin-top: 24px;
+  }
+
+  .bw-bn__btn {
+    padding: 12px 18px;
+    font-size: 13px;
+  }
+
+  .bw-bn--strip {
+    flex-wrap: wrap;
+  }
+
+  .bw-bn__flank {
+    width: 40px;
+  }
+}
