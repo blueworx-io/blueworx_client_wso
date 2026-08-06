@@ -43,6 +43,7 @@ final class BlueWorx_Banners
         }
 
         add_shortcode('wso_banner', [$this, 'render_shortcode']);
+        add_action('wp_footer', [$this, 'render_floating']);
     }
 
     /**
@@ -547,5 +548,53 @@ final class BlueWorx_Banners
         $this->mark_rendered();
 
         return $html;
+    }
+
+    /**
+     * Prints floating banners into one fixed container per position slot.
+     *
+     * Slot containers are only emitted when they have content, so a page with
+     * no floating banners adds nothing to the DOM.
+     */
+    public function render_floating(): void
+    {
+        if (is_admin()) {
+            return;
+        }
+
+        $banners = BlueWorx_Banner_Visibility::for_placement('floating');
+        if ($banners === []) {
+            return;
+        }
+
+        $slots     = self::positions();
+        $by_slot   = [];
+        foreach ($banners as $banner) {
+            $position = (string) ($banner['position'] ?? 'bottom-right');
+            if (!isset($slots[$position])) {
+                $position = 'bottom-right';
+            }
+            $html = BlueWorx_Banner_Renderer::render($banner);
+            if ($html === '') {
+                continue;
+            }
+            $by_slot[$position][] = $html;
+        }
+
+        if ($by_slot === []) {
+            return;
+        }
+
+        $this->mark_rendered();
+
+        foreach ($by_slot as $position => $items) {
+            printf('<div class="bw-bn-float bw-bn-float--%s">', esc_attr($position));
+            foreach ($items as $html) {
+                // Already fully escaped by the renderer — every text value went
+                // through esc_html(), every URL through esc_url().
+                echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+            }
+            echo '</div>';
+        }
     }
 }
