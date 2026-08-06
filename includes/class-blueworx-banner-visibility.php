@@ -16,7 +16,7 @@ if (!defined('ABSPATH')) {
 final class BlueWorx_Banner_Visibility
 {
     /** The only extra conditions a migrated banner may carry. */
-    private const CONDITIONS = ['level4_incomplete', 'level3_unpassed'];
+    private const CONDITIONS = ['level4_incomplete'];
 
     /**
      * Decides whether one banner is visible to one viewer at one placement.
@@ -216,8 +216,8 @@ final class BlueWorx_Banner_Visibility
     /**
      * Builds the viewer record for the current request.
      *
-     * The two migrated conditions are evaluated here, once per request, and
-     * only when they could matter — both are cheap enough to compute eagerly.
+     * The migrated condition is evaluated here, once per request — it is cheap
+     * enough to compute eagerly.
      *
      * @return array Viewer record.
      */
@@ -240,7 +240,6 @@ final class BlueWorx_Banner_Visibility
             'dismissed'  => self::dismissed_ids(),
             'conditions' => [
                 'level4_incomplete' => self::level4_incomplete($user_id),
-                'level3_unpassed'   => self::level3_unpassed($user_id),
             ],
         ];
     }
@@ -262,25 +261,6 @@ final class BlueWorx_Banner_Visibility
         }
 
         return '' === (string) get_user_meta($user_id, 'course_completed_' . $course_id, true);
-    }
-
-    /**
-     * True when the user's Level 3 ACF status is anything other than 'Passed' —
-     * the condition the old [acf_show_user] banner used. Case-sensitive, as the
-     * original snippet was.
-     *
-     * @param int $user_id 0 when logged out.
-     */
-    private static function level3_unpassed(int $user_id): bool
-    {
-        if ($user_id <= 0) {
-            return false;
-        }
-        $value = function_exists('get_field')
-            ? get_field('level_3_status', 'user_' . $user_id)
-            : get_user_meta($user_id, 'level_3_status', true);
-
-        return 'Passed' !== (string) $value;
     }
 
     /**

@@ -4,7 +4,7 @@
  *
  * Ports WSO snippets 27 (author_redirect), 48 (hide_category),
  * 30 (hide_weglot_admin), 31 (country_tiers), 52 (login_redirects),
- * 59 (register_link), 61 (dashboard_button),
+ * 53 (level3_banner), 59 (register_link), 61 (dashboard_button),
  * 62 (incomplete_redirect), and 63 (sso_button_text). Each feature is
  * independently gated by BlueWorx_Feature_Registry::enabled().
  *
@@ -31,6 +31,21 @@ final class BlueWorx_Frontend
         'date_of_birth',
         'gender',
     ];
+
+    /**
+     * Role slug required to see the Level-3 status banner (verbatim from WSO snippet 53).
+     *
+     * @var string
+     */
+    private const LEVEL3_ROLE = 'wso_level_3';
+
+    /**
+     * ACF sentinel value indicating the user has passed Level 3 (verbatim from WSO snippet 53).
+     * Comparison is case-sensitive — 'Passed' will NOT match 'passed'.
+     *
+     * @var string
+     */
+    private const LEVEL3_PASSED_SENTINEL = 'Passed';
 
     /**
      * Tier-1 country slugs (verbatim from WSO snippet 31).
@@ -81,6 +96,10 @@ final class BlueWorx_Frontend
 
         if (BlueWorx_Feature_Registry::enabled('login_redirects')) {
             add_action('template_redirect', [$this, 'handle_login_redirects']);
+        }
+
+        if (BlueWorx_Feature_Registry::enabled('level3_banner')) {
+            add_shortcode('acf_show_user', [$this, 'render_level3_banner']);
         }
 
         if (BlueWorx_Feature_Registry::enabled('register_link')) {
@@ -202,6 +221,66 @@ final class BlueWorx_Frontend
                 exit;
             }
         }
+    }
+
+    /**
+     * Shortcode handler: [acf_show_user field="..."]…[/acf_show_user]
+     *
+     * Ported from WSO snippet 53. Shows the wrapped $content only when all three
+     * conditions hold:
+     *   1. The visitor is logged in.
+     *   2. The user has the role defined by self::LEVEL3_ROLE ('wso_level_3').
+     *   3. The ACF field value does NOT equal the sentinel self::LEVEL3_PASSED_SENTINEL
+     *      ('Passed', case-sensitive).
+     *
+     * Fix over original: ACF is read via $this->acf_user_value() (the
+     * BlueWorx_Acf_Reader trait), which guards the get_field() call with
+     * function_exists() and falls back to get_user_meta() — eliminating the
+     * fatal-when-ACF-inactive defect in the original snippet.
+     *
+     * The 'field' shortcode attribute is sanitised with sanitize_key() before use.
+     *
+     * @param array       $atts    Shortcode attributes.
+     * @param string|null $content Enclosed content.
+     * @return string
+     */
+    public function render_level3_banner(array $atts, ?string $content = null): string
+    {
+        $atts = shortcode_atts(
+            ['field' => ''],
+            $atts,
+            'acf_show_user'
+        );
+
+        $field = sanitize_key($atts['field']);
+        if (empty($field)) {
+            return '';
+        }
+
+        $user_id = get_current_user_id();
+        if (!$user_id) {
+            return ''; // not logged in
+        }
+
+        $user = get_userdata($user_id);
+        if (!$user) {
+            return '';
+        }
+
+        // Require role self::LEVEL3_ROLE ('wso_level_3') — verbatim from snippet 53.
+        if (!in_array(self::LEVEL3_ROLE, (array) $user->roles, true)) {
+            return '';
+        }
+
+        // Read ACF field via guarded trait method (fix: no fatal when ACF is inactive).
+        $value = $this->acf_user_value($user_id, $field);
+
+        // Show content only if NOT self::LEVEL3_PASSED_SENTINEL ('Passed') — case-sensitive, verbatim from snippet 53.
+        if ($value !== self::LEVEL3_PASSED_SENTINEL) {
+            return do_shortcode((string) $content);
+        }
+
+        return '';
     }
 
     /**

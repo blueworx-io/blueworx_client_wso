@@ -210,10 +210,13 @@ dismissed banner never flashes on reload.
 ## Migration of the existing banners
 
 On upgrade the plugin runs a one-time migration, guarded by the option
-`blueworx_banners_migrated`. It creates two published Banner posts and then sets
-the `level3_banner` and `level4_banner` feature toggles to `0`. If either post
-already exists (tracked by a `_bw_migrated_from` meta value) it is skipped, so
-re-activation cannot duplicate.
+`blueworx_banners_migrated`. It creates the published Banner posts and then
+removes the `level4_banner` feature toggle. If a post already exists (tracked by
+a `_bw_migrated_from` meta value) it is skipped, so re-activation cannot
+duplicate. The guard option is set only when every seed either already existed
+or inserted cleanly — a partial failure leaves it unset so the next request
+retries the missing seeds, and the old toggle survives until there is a
+replacement for it.
 
 **Level 4 → Banner post.** Type `stacked`, placement `portal`, dark theme.
 Headline, body copy and CTA copied verbatim from `build_banner_html()`, CTA
@@ -222,23 +225,29 @@ pointing at `BlueWorx_Config::LEVEL_4_COURSE_URL`. Not dismissible.
 Its current condition is *enrolled in course 3468 and not completed* — not a
 role. Role targeting alone cannot express that, so the migrated post keeps a
 built-in extra condition, stored as `_bw_condition = 'level4_incomplete'`,
-evaluated by the resolver alongside the role check.
+evaluated by the resolver alongside the role check. Because enrolment is the
+real filter, every role except the logged-out pseudo-role is ticked — the old
+banner showed to any enrolled logged-in user, and a narrower list would have
+silently dropped WSO Reps, WSO Admins and Tournament referees.
 
-**Level 3 → Banner post.** Type `strip`, placement `shortcode`, retaining the
-`[acf_show_user]` shortcode as an alias so existing page content keeps working.
-Targeted at `wso_level_3`.
+**Level 3 — not migrated (built differently to this spec).** This spec assumed
+`[acf_show_user]` was a Level 3 banner. It is not. It is a generic conditional
+wrapper: `[acf_show_user field="X"]…page content…[/acf_show_user]` shows the
+page-authored content when the named ACF field is not `Passed` for a logged-in
+`wso_level_3` user. Turning it into a banner post would have thrown away every
+page's own copy, because a banner has no way to render enclosed content.
 
-Its current condition is an ACF field not equal to `Passed`, so the migrated
-post likewise carries `_bw_condition = 'level3_unpassed'`. Without it, Level 3
-users who *have* passed would start seeing the banner.
+So it stays exactly as it was, in `BlueWorx_Frontend`, behind its `level3_banner`
+feature toggle, and no Level 3 banner is seeded. The `level3_unpassed` condition
+was removed from the resolver with it.
 
-`_bw_condition` is a closed enum with exactly these two values plus blank. It is
-not editable in the UI and is not a general ACF-condition system — that is
-deliberate scope control, and if more conditions are needed later they get
-designed then.
+`_bw_condition` is therefore a closed enum with one value, `level4_incomplete`,
+plus blank. It is not editable in the UI and is not a general ACF-condition
+system — that is deliberate scope control, and if more conditions are needed
+later they get designed then.
 
-The old `level3_banner` and `level4_banner` code paths, their assets and their
-registry entries are removed in the same change.
+The old `level4_banner` code path, its assets and its registry entry are removed
+in the same change.
 
 ## Seeded example
 

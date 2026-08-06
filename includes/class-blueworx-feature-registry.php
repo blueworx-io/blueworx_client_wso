@@ -148,6 +148,13 @@ final class BlueWorx_Feature_Registry
                         'lock'        => false,
                     ],
                     [
+                        'slug'        => 'level3_banner',
+                        'name'        => 'Level 3 status banner',
+                        'description' => '[acf_show_user] banner shown to users who have not passed Level 3.',
+                        'default'     => '1',
+                        'lock'        => false,
+                    ],
+                    [
                         'slug'        => 'register_link',
                         'name'        => 'Dynamic register link',
                         'description' => '[wso_register_link] PSA SSO registration link shown to logged-out users.',
