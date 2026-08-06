@@ -50,6 +50,9 @@ final class BlueWorx_Banner_Renderer
      * Opening tag for a hero banner, carrying the type, theme and alignment
      * modifiers plus the id the dismissal script reads.
      *
+     * The landmark is named from the headline so screen-reader users get
+     * something better than an unlabelled "region" in their landmark list.
+     *
      * @param array  $banner Banner record.
      * @param string $type   Type modifier suffix.
      * @return string
@@ -66,7 +69,8 @@ final class BlueWorx_Banner_Renderer
 
         return '<div class="' . esc_attr($classes) . '"'
             . ' data-bw-banner="' . esc_attr((string) (int) ($banner['id'] ?? 0)) . '"'
-            . ' role="region">';
+            . ' role="region"'
+            . ' aria-label="' . esc_attr(trim((string) ($banner['headline'] ?? ''))) . '">';
     }
 
     /**
@@ -252,7 +256,8 @@ final class BlueWorx_Banner_Renderer
 
         return '<div class="' . esc_attr($classes) . '"'
             . ' data-bw-banner="' . esc_attr((string) (int) ($banner['id'] ?? 0)) . '"'
-            . ' role="region">'
+            . ' role="region"'
+            . ' aria-label="' . esc_attr(trim((string) $banner['headline'])) . '">'
             . '<span class="bw-bn__pill">' . esc_html($tones[$tone]) . '</span>'
             . '<span class="bw-bn__headline">' . esc_html((string) $banner['headline']) . '</span>'
             . ($sub !== '' ? '<span class="bw-bn__sub-text">' . esc_html($sub) . '</span>' : '')
