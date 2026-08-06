@@ -4,7 +4,7 @@ Tags: blueworx, users, api
 Requires at least: 5.8
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.9.0
+Stable tag: 1.10.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,6 +24,11 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 4. Open **BlueWorx Labs** in the main admin menu to view WSO role protections and toggle features.
 
 == Changelog ==
+
+= 1.10.0 =
+Banners: a new Banners screen lets you create promotional banners and choose who sees them. Pick the roles that can see each one, write the headline, hero text and sub text, add up to two buttons, and choose one of four looks. Banners can appear automatically on the portal, be dropped anywhere with a shortcode, or float over the page in one of seven positions. You can also set start and end dates, restrict a banner to certain pages, and let visitors dismiss it.
+
+The two built-in banners (Level 3 and Level 4) have moved into this screen, so you can now edit their wording yourself. A ready-made banner offering Level 0 referees the Level 1 course is included and switched on.
 
 = 1.9.0 =
 User Database (/wso-user-database/) — new "WSO User Export" button for administrators. It downloads a fixed report with no options to set: name, email and country, then a pass/incomplete status and completion date for each of the seven courses, and the Level 3 status. WSO Reps do not see the button and cannot download the report. Can be switched off under BlueWorx Labs → Reporting.
