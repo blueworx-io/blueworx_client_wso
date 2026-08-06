@@ -44,6 +44,7 @@ final class BlueWorx_Banners
 
         add_shortcode('wso_banner', [$this, 'render_shortcode']);
         add_action('wp_footer', [$this, 'render_floating']);
+        add_action('wp_enqueue_scripts', [$this, 'maybe_enqueue_portal']);
     }
 
     /**
@@ -596,5 +597,98 @@ final class BlueWorx_Banners
             }
             echo '</div>';
         }
+    }
+
+    /**
+     * True anywhere under the SureDash portal. Same technique as the banner it
+     * replaces: appending a slash lets the bare "/portal" home match.
+     */
+    private function is_portal_page(): bool
+    {
+        $path = BlueWorx_Banner_Visibility::current_path();
+
+        return strpos($path . '/', BlueWorx_Config::PORTAL_PATH) !== false;
+    }
+
+    /**
+     * On portal pages, resolve the portal-placement banners and hand their
+     * markup to assets/banners.js, which inserts them into SureDash's
+     * client-rendered portal.
+     *
+     * Admin-only extras, never exposed to referees:
+     *   - ?wso_banner_preview=<id> force-renders that one banner regardless of
+     *     its visibility rules, so placement and styling can be checked live.
+     *   - A `debug` payload makes the browser console report what rendered, or
+     *     why nothing did.
+     */
+    public function maybe_enqueue_portal(): void
+    {
+        if (is_admin() || !$this->is_portal_page()) {
+            return;
+        }
+
+        $is_admin_user = current_user_can('manage_options');
+
+        $banners = BlueWorx_Banner_Visibility::for_placement('portal');
+        $html    = [];
+        foreach ($banners as $banner) {
+            $markup = BlueWorx_Banner_Renderer::render($banner);
+            if ($markup !== '') {
+                $html[] = $markup;
+            }
+        }
+
+        // Admin-only preview override. Read-only display toggle gated by
+        // manage_options — no nonce needed.
+        $preview_id = 0;
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        if ($is_admin_user && isset($_GET['wso_banner_preview'])) {
+            // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+            $preview_id = (int) sanitize_text_field(wp_unslash($_GET['wso_banner_preview']));
+        }
+        if ($preview_id > 0) {
+            $record = BlueWorx_Banner_Visibility::record_by_id($preview_id);
+            if ($record !== []) {
+                $markup = BlueWorx_Banner_Renderer::render($record);
+                if ($markup !== '') {
+                    $html[] = $markup;
+                }
+            }
+        }
+
+        // Regular users with nothing to show get nothing enqueued. Admins
+        // continue so the console diagnostics can explain the state.
+        if ($html === [] && !$is_admin_user) {
+            return;
+        }
+
+        $payload = [
+            'portal'  => $html,
+            'restUrl' => esc_url_raw(rest_url('blueworx/v1/banner-dismiss')),
+            'nonce'   => wp_create_nonce('wp_rest'),
+            'debug'   => null,
+        ];
+
+        if ($is_admin_user) {
+            $viewer            = BlueWorx_Banner_Visibility::viewer();
+            $payload['debug'] = [
+                'path'      => $viewer['path'],
+                'logged_in' => $viewer['logged_in'],
+                'roles'     => $viewer['roles'],
+                'today'     => $viewer['today'],
+                'dismissed' => $viewer['dismissed'],
+                'matched'   => count($banners),
+                'preview'   => $preview_id,
+                'rendered'  => count($html),
+            ];
+        }
+
+        $this->enqueue_assets();
+
+        wp_add_inline_script(
+            'blueworx-banners',
+            'window.blueworxBanners = ' . wp_json_encode($payload) . ';',
+            'before'
+        );
     }
 }
