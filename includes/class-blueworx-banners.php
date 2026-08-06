@@ -45,6 +45,7 @@ final class BlueWorx_Banners
         add_shortcode('wso_banner', [$this, 'render_shortcode']);
         add_action('wp_footer', [$this, 'render_floating']);
         add_action('wp_enqueue_scripts', [$this, 'maybe_enqueue_portal']);
+        add_action('rest_api_init', [$this, 'register_rest']);
     }
 
     /**
@@ -690,5 +691,89 @@ final class BlueWorx_Banners
             'window.blueworxBanners = ' . wp_json_encode($payload) . ';',
             'before'
         );
+    }
+
+    /** Cookie name holding dismissed banner ids for logged-out visitors. */
+    private const DISMISS_COOKIE = 'bw_banner_dismissed';
+
+    /**
+     * Registers the dismissal endpoint.
+     *
+     * Public by design — a logged-out visitor must be able to dismiss a
+     * guest-targeted banner. The nonce still gates cross-origin abuse, and the
+     * worst a forged call can do is hide a banner from the caller's own
+     * browser.
+     */
+    public function register_rest(): void
+    {
+        register_rest_route('blueworx/v1', '/banner-dismiss', [
+            'methods'             => 'POST',
+            'callback'            => [$this, 'handle_dismiss'],
+            'permission_callback' => '__return_true',
+            'args'                => [
+                'id' => [
+                    'required'          => true,
+                    'type'              => 'integer',
+                    'sanitize_callback' => 'absint',
+                ],
+            ],
+        ]);
+    }
+
+    /**
+     * Records one dismissal: user meta when logged in, cookie when not.
+     *
+     * @param WP_REST_Request $request Request carrying the banner id.
+     * @return WP_REST_Response
+     */
+    public function handle_dismiss(WP_REST_Request $request)
+    {
+        $id = (int) $request->get_param('id');
+        if ($id <= 0) {
+            return new WP_REST_Response(['dismissed' => false], 400);
+        }
+
+        // Only real banner ids are stored, so the meta/cookie cannot be used as
+        // arbitrary storage.
+        $post = get_post($id);
+        if (!$post instanceof WP_Post || $post->post_type !== self::POST_TYPE) {
+            return new WP_REST_Response(['dismissed' => false], 404);
+        }
+
+        $user_id = get_current_user_id();
+        if ($user_id > 0) {
+            $stored = get_user_meta($user_id, '_bw_dismissed', true);
+            $stored = is_array($stored) ? array_map('intval', $stored) : [];
+            if (!in_array($id, $stored, true)) {
+                $stored[] = $id;
+            }
+            update_user_meta($user_id, '_bw_dismissed', array_values($stored));
+
+            return new WP_REST_Response(['dismissed' => true], 200);
+        }
+
+        $existing = [];
+        if (!empty($_COOKIE[self::DISMISS_COOKIE])) {
+            $raw      = sanitize_text_field(wp_unslash($_COOKIE[self::DISMISS_COOKIE]));
+            $existing = array_map('intval', array_filter(explode(',', $raw), 'is_numeric'));
+        }
+        if (!in_array($id, $existing, true)) {
+            $existing[] = $id;
+        }
+
+        setcookie(
+            self::DISMISS_COOKIE,
+            implode(',', $existing),
+            [
+                'expires'  => time() + YEAR_IN_SECONDS,
+                'path'     => COOKIEPATH ? COOKIEPATH : '/',
+                'domain'   => COOKIE_DOMAIN,
+                'secure'   => is_ssl(),
+                'httponly' => false,
+                'samesite' => 'Lax',
+            ]
+        );
+
+        return new WP_REST_Response(['dismissed' => true], 200);
     }
 }
