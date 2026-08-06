@@ -50,7 +50,8 @@ final class BlueWorx_Banners
     }
 
     /**
-     * Registers the bw_banner post type as a submenu of the BlueWorx Labs menu.
+     * Registers the bw_banner post type with its own top-level admin menu,
+     * sitting directly below BlueWorx Labs (which occupies position 58).
      *
      * Not publicly queryable: banners have no front-end permalink of their own,
      * they are only ever rendered inside another page.
@@ -74,7 +75,9 @@ final class BlueWorx_Banners
             'publicly_queryable'  => false,
             'exclude_from_search' => true,
             'show_ui'             => true,
-            'show_in_menu'        => 'blueworx-wso-enhancements',
+            'show_in_menu'        => true,
+            'menu_icon'           => 'dashicons-megaphone',
+            'menu_position'       => 59,
             'show_in_rest'        => false,
             'capability_type'     => 'post',
             'capabilities'        => ['create_posts' => 'manage_options'],
