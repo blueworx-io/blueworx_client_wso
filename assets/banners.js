@@ -120,15 +120,21 @@
       return;
     }
 
+    // Logged-out viewers get no nonce: a guest nonce is the same for everyone
+    // and goes stale in a cached page, which WordPress answers with a 403.
+    // Sending no header at all makes the call plainly unauthenticated, which is
+    // what the guest cookie path expects.
+    var headers = { 'Content-Type': 'application/json' };
+    if (cfg.nonce) {
+      headers['X-WP-Nonce'] = cfg.nonce;
+    }
+
     // Fire and forget — a failed record just means the banner reappears next
     // load, which is better than blocking the UI on a network round trip.
     fetch(cfg.restUrl, {
       method: 'POST',
       credentials: 'same-origin',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-WP-Nonce': cfg.nonce || ''
-      },
+      headers: headers,
       body: JSON.stringify({ id: id })
     }).catch(function () {});
   });

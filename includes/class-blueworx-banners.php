@@ -44,8 +44,6 @@ final class BlueWorx_Banners
         }
 
         add_shortcode('wso_banner', [$this, 'render_shortcode']);
-        // Back-compat: pages authored before 1.10.0 still contain this tag.
-        add_shortcode('acf_show_user', [$this, 'render_legacy_level3']);
         add_action('wp_footer', [$this, 'render_floating']);
         add_action('wp_enqueue_scripts', [$this, 'maybe_enqueue_portal']);
         add_action('rest_api_init', [$this, 'register_rest']);
@@ -482,6 +480,9 @@ final class BlueWorx_Banners
     /** @var bool True once at least one banner has rendered this request. */
     private $rendered = false;
 
+    /** @var bool True once the shared dismissal payload has been emitted. */
+    private $payload_emitted = false;
+
     /**
      * Records that a banner rendered, so the stylesheet is enqueued exactly
      * once and only on pages that actually needed it.
@@ -496,9 +497,22 @@ final class BlueWorx_Banners
     }
 
     /**
-     * Enqueues the banner stylesheet and the shared script.
+     * Enqueues the banner stylesheet and the shared script, and emits the
+     * dismissal payload every delivery path needs.
      *
-     * Safe to call more than once — wp_enqueue_* are idempotent.
+     * The payload lives here rather than in maybe_enqueue_portal() so that
+     * shortcode and floating banners can record their dismissals too — without
+     * it assets/banners.js has no endpoint to call and the banner returns on
+     * every reload.
+     *
+     * The nonce is sent only to logged-in viewers. A guest nonce is identical
+     * for every guest and expires after about a day, so a full-page-cached page
+     * would serve a stale one and rest_cookie_check_errors() would answer 403.
+     * With no nonce the request is simply treated as unauthenticated, which is
+     * exactly what the guest cookie path wants.
+     *
+     * Safe to call more than once — wp_enqueue_* are idempotent and the inline
+     * payload is guarded so it is printed at most once per request.
      */
     public function enqueue_assets(): void
     {
@@ -515,6 +529,23 @@ final class BlueWorx_Banners
             [],
             BLUEWORX_CLIENT_WSO_VERSION,
             true
+        );
+
+        if ($this->payload_emitted) {
+            return;
+        }
+        $this->payload_emitted = true;
+
+        $rest_url = esc_url_raw(rest_url('blueworx/v1/banner-dismiss'));
+        $nonce    = is_user_logged_in() ? wp_create_nonce('wp_rest') : '';
+
+        // Merged into, never over, whatever else has already been emitted.
+        wp_add_inline_script(
+            'blueworx-banners',
+            'window.blueworxBanners = window.blueworxBanners || {};'
+            . ' window.blueworxBanners.restUrl = ' . wp_json_encode($rest_url) . ';'
+            . ' window.blueworxBanners.nonce = ' . wp_json_encode($nonce) . ';',
+            'before'
         );
     }
 
@@ -553,34 +584,6 @@ final class BlueWorx_Banners
         $this->mark_rendered();
 
         return $html;
-    }
-
-    /**
-     * Back-compat alias for the retired [acf_show_user] shortcode.
-     *
-     * Resolves to whichever banner post the migration created from
-     * 'level3_banner' and renders it through the normal visibility checks.
-     * Ignores its old attributes and inner content — the banner post owns the
-     * copy now.
-     *
-     * @return string
-     */
-    public function render_legacy_level3(): string
-    {
-        $ids = get_posts([
-            'post_type'      => self::POST_TYPE,
-            'post_status'    => 'publish',
-            'posts_per_page' => 1,
-            'no_found_rows'  => true,
-            'fields'         => 'ids',
-            'meta_key'       => '_bw_migrated_from',
-            'meta_value'     => 'level3_banner',
-        ]);
-        if (empty($ids)) {
-            return '';
-        }
-
-        return $this->render_shortcode(['id' => (int) $ids[0]]);
     }
 
     /**
@@ -694,15 +697,15 @@ final class BlueWorx_Banners
             return;
         }
 
+        // restUrl and nonce come from enqueue_assets(), which every delivery
+        // path calls. Only the portal-specific keys are set here.
         $payload = [
-            'portal'  => $html,
-            'restUrl' => esc_url_raw(rest_url('blueworx/v1/banner-dismiss')),
-            'nonce'   => wp_create_nonce('wp_rest'),
-            'debug'   => null,
+            'portal' => $html,
+            'debug'  => null,
         ];
 
         if ($is_admin_user) {
-            $viewer            = BlueWorx_Banner_Visibility::viewer();
+            $viewer           = BlueWorx_Banner_Visibility::viewer();
             $payload['debug'] = [
                 'path'      => $viewer['path'],
                 'logged_in' => $viewer['logged_in'],
@@ -717,9 +720,12 @@ final class BlueWorx_Banners
 
         $this->enqueue_assets();
 
+        // Merge, so the restUrl and nonce enqueue_assets() emitted survive.
         wp_add_inline_script(
             'blueworx-banners',
-            'window.blueworxBanners = ' . wp_json_encode($payload) . ';',
+            'window.blueworxBanners = window.blueworxBanners || {};'
+            . ' window.blueworxBanners.portal = ' . wp_json_encode($payload['portal']) . ';'
+            . ' window.blueworxBanners.debug = ' . wp_json_encode($payload['debug']) . ';',
             'before'
         );
     }
@@ -800,7 +806,9 @@ final class BlueWorx_Banners
                 'path'     => COOKIEPATH ? COOKIEPATH : '/',
                 'domain'   => COOKIE_DOMAIN,
                 'secure'   => is_ssl(),
-                'httponly' => false,
+                // Nothing in assets/banners.js reads this cookie, so keep it
+                // out of reach of any script running on the page.
+                'httponly' => true,
                 'samesite' => 'Lax',
             ]
         );
@@ -848,17 +856,11 @@ final class BlueWorx_Banners
             '_bw_condition'   => '',
         ];
 
-        // Every role that could be enrolled in the Level 4 course. The extra
-        // condition does the real filtering; the role list only stops the
-        // banner reaching people who could never qualify.
-        $level4_roles = [
-            'administrator',
-            'wso_level_1',
-            'wso_level_2',
-            'wso_level_3',
-            'wso_appraiser',
-            'wso_level_45',
-        ];
+        // Every real role. The banner this replaces showed to any logged-in
+        // user enrolled in the course and not yet complete, so enrolment stays
+        // the only real filter and the role list excludes nothing but
+        // logged-out visitors. Built from roles() so the two cannot drift.
+        $level4_roles = array_values(array_diff(array_keys(self::roles()), [self::LOGGED_OUT]));
 
         return [
             'level4_banner' => [
@@ -866,7 +868,9 @@ final class BlueWorx_Banners
                 'meta'  => array_merge($blank, [
                     '_bw_headline'    => "You're not a Level 4 referee yet",
                     '_bw_hero_text'   => 'Complete the WSO Level 4 – Continental course to earn your certificate and unlock Level 4 referee status.',
-                    '_bw_sub_text'    => 'This notice disappears automatically once your certificate is issued.',
+                    // Narrow screens show sub_text in place of hero_text, so
+                    // this has to be the message itself, not the small print.
+                    '_bw_sub_text'    => 'Finish the WSO Level 4 – Continental course to earn your certificate.',
                     '_bw_btn1_label'  => 'Continue the Level 4 course',
                     '_bw_btn1_url'    => BlueWorx_Config::LEVEL_4_COURSE_URL,
                     '_bw_type'        => 'stacked',
@@ -874,19 +878,6 @@ final class BlueWorx_Banners
                     '_bw_roles'       => $level4_roles,
                     '_bw_dismissible' => '0',
                     '_bw_condition'   => 'level4_incomplete',
-                ]),
-            ],
-            'level3_banner' => [
-                'title' => 'Level 3 status (migrated)',
-                'meta'  => array_merge($blank, [
-                    '_bw_headline'    => 'Your Level 3 assessment is not yet passed',
-                    '_bw_sub_text'    => 'Complete your Level 3 assessment to confirm your referee status.',
-                    '_bw_type'        => 'strip',
-                    '_bw_tone'        => 'notice',
-                    '_bw_placement'   => 'shortcode',
-                    '_bw_roles'       => ['wso_level_3'],
-                    '_bw_dismissible' => '1',
-                    '_bw_condition'   => 'level3_unpassed',
                 ]),
             ],
             'level0_upsell' => [
@@ -916,12 +907,19 @@ final class BlueWorx_Banners
      * Idempotent three ways: an option flag short-circuits the whole run, each
      * seed is skipped if a post already carries its _bw_migrated_from marker,
      * and the flag is set even when every seed was skipped.
+     *
+     * The flag is set only when every seed either already existed or inserted
+     * cleanly. A partial failure leaves the flag unset so the next request
+     * retries just the seeds that are still missing, and leaves the old feature
+     * toggles alone until there is a replacement banner for them.
      */
     public function maybe_migrate(): void
     {
         if (get_option(self::MIGRATED_OPTION) === '1') {
             return;
         }
+
+        $complete = true;
 
         foreach (self::seed_definitions() as $marker => $seed) {
             $existing = get_posts([
@@ -944,6 +942,7 @@ final class BlueWorx_Banners
             ], true);
 
             if (is_wp_error($post_id) || !$post_id) {
+                $complete = false;
                 continue;
             }
 
@@ -953,11 +952,16 @@ final class BlueWorx_Banners
             update_post_meta((int) $post_id, '_bw_migrated_from', $marker);
         }
 
-        // Retire the two old toggles so the removed code cannot be re-enabled
-        // from a stale stored option.
+        if (!$complete) {
+            return;
+        }
+
+        // Retire the old Level 4 toggle so the removed code cannot be
+        // re-enabled from a stale stored option. level3_banner is deliberately
+        // left in place — that shortcode still exists in BlueWorx_Frontend.
         $features = get_option(BlueWorx_Feature_Registry::OPTION, []);
         $features = is_array($features) ? $features : [];
-        unset($features['level3_banner'], $features['level4_banner']);
+        unset($features['level4_banner']);
         update_option(BlueWorx_Feature_Registry::OPTION, $features);
 
         update_option(self::MIGRATED_OPTION, '1', false);
