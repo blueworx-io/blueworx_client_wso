@@ -28,7 +28,7 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 = 1.10.0 =
 Banners: a new Banners screen lets you create promotional banners and choose who sees them. Pick the roles that can see each one, write the headline, hero text and sub text, add up to two buttons, and choose one of four looks. Banners can appear automatically on the portal, be dropped anywhere with a shortcode, or float over the page in one of seven positions. You can also set start and end dates, restrict a banner to certain pages, and let visitors dismiss it.
 
-The two built-in banners (Level 3 and Level 4) have moved into this screen, so you can now edit their wording yourself. A ready-made banner offering Level 0 referees the Level 1 course is included and switched on.
+The built-in Level 4 banner has moved into this screen, so you can now edit its wording yourself. A ready-made banner offering Level 0 referees the Level 1 course is included and switched on.
 
 = 1.9.0 =
 User Database (/wso-user-database/) — new "WSO User Export" button for administrators. It downloads a fixed report with no options to set: name, email and country, then a pass/incomplete status and completion date for each of the seven courses, and the Level 3 status. WSO Reps do not see the button and cannot download the report. Can be switched off under BlueWorx Labs → Reporting.
