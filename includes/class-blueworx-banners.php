@@ -37,6 +37,12 @@ final class BlueWorx_Banners
         add_action('init', [$this, 'register_post_type']);
         add_action('add_meta_boxes', [$this, 'add_metabox']);
         add_action('save_post_' . self::POST_TYPE, [$this, 'save_metabox']);
+
+        if (!BlueWorx_Feature_Registry::enabled('banners')) {
+            return;
+        }
+
+        add_shortcode('wso_banner', [$this, 'render_shortcode']);
     }
 
     /**
@@ -465,5 +471,81 @@ final class BlueWorx_Banners
         update_post_meta($post_id, '_bw_dismissible', empty($_POST['bw_dismissible']) ? '0' : '1');
         update_post_meta($post_id, '_bw_start', self::sanitize_date($text('bw_start')));
         update_post_meta($post_id, '_bw_end', self::sanitize_date($text('bw_end')));
+    }
+
+    /** @var bool True once at least one banner has rendered this request. */
+    private $rendered = false;
+
+    /**
+     * Records that a banner rendered, so the stylesheet is enqueued exactly
+     * once and only on pages that actually needed it.
+     */
+    public function mark_rendered(): void
+    {
+        if ($this->rendered) {
+            return;
+        }
+        $this->rendered = true;
+        $this->enqueue_assets();
+    }
+
+    /**
+     * Enqueues the banner stylesheet and the shared script.
+     *
+     * Safe to call more than once — wp_enqueue_* are idempotent.
+     */
+    public function enqueue_assets(): void
+    {
+        wp_enqueue_style(
+            'blueworx-banners',
+            BLUEWORX_CLIENT_WSO_URL . 'assets/banners.css',
+            [],
+            BLUEWORX_CLIENT_WSO_VERSION
+        );
+
+        wp_enqueue_script(
+            'blueworx-banners',
+            BLUEWORX_CLIENT_WSO_URL . 'assets/banners.js',
+            [],
+            BLUEWORX_CLIENT_WSO_VERSION,
+            true
+        );
+    }
+
+    /**
+     * [wso_banner id="123"] — renders one banner inline when the current
+     * viewer passes its visibility rules.
+     *
+     * Returns '' for a missing id, an id that is not a banner, a banner whose
+     * placement is not 'shortcode', or a viewer who does not qualify.
+     *
+     * @param array|string $atts Shortcode attributes.
+     * @return string
+     */
+    public function render_shortcode($atts): string
+    {
+        $atts = shortcode_atts(['id' => ''], is_array($atts) ? $atts : []);
+        $id   = (int) $atts['id'];
+        if ($id <= 0) {
+            return '';
+        }
+
+        $record = BlueWorx_Banner_Visibility::record_by_id($id);
+        if ($record === []) {
+            return '';
+        }
+
+        if (!BlueWorx_Banner_Visibility::matches($record, BlueWorx_Banner_Visibility::viewer(), 'shortcode')) {
+            return '';
+        }
+
+        $html = BlueWorx_Banner_Renderer::render($record);
+        if ($html === '') {
+            return '';
+        }
+
+        $this->mark_rendered();
+
+        return $html;
     }
 }
