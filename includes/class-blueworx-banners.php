@@ -35,6 +35,7 @@ final class BlueWorx_Banners
         // The post type is registered even when the feature is switched off, so
         // existing banner posts are never orphaned or hidden from the admin.
         add_action('init', [$this, 'register_post_type']);
+        add_action('init', [$this, 'maybe_migrate'], 20);
         add_action('add_meta_boxes', [$this, 'add_metabox']);
         add_action('save_post_' . self::POST_TYPE, [$this, 'save_metabox']);
 
@@ -43,6 +44,8 @@ final class BlueWorx_Banners
         }
 
         add_shortcode('wso_banner', [$this, 'render_shortcode']);
+        // Back-compat: pages authored before 1.10.0 still contain this tag.
+        add_shortcode('acf_show_user', [$this, 'render_legacy_level3']);
         add_action('wp_footer', [$this, 'render_floating']);
         add_action('wp_enqueue_scripts', [$this, 'maybe_enqueue_portal']);
         add_action('rest_api_init', [$this, 'register_rest']);
@@ -553,6 +556,34 @@ final class BlueWorx_Banners
     }
 
     /**
+     * Back-compat alias for the retired [acf_show_user] shortcode.
+     *
+     * Resolves to whichever banner post the migration created from
+     * 'level3_banner' and renders it through the normal visibility checks.
+     * Ignores its old attributes and inner content — the banner post owns the
+     * copy now.
+     *
+     * @return string
+     */
+    public function render_legacy_level3(): string
+    {
+        $ids = get_posts([
+            'post_type'      => self::POST_TYPE,
+            'post_status'    => 'publish',
+            'posts_per_page' => 1,
+            'no_found_rows'  => true,
+            'fields'         => 'ids',
+            'meta_key'       => '_bw_migrated_from',
+            'meta_value'     => 'level3_banner',
+        ]);
+        if (empty($ids)) {
+            return '';
+        }
+
+        return $this->render_shortcode(['id' => (int) $ids[0]]);
+    }
+
+    /**
      * Prints floating banners into one fixed container per position slot.
      *
      * Slot containers are only emitted when they have content, so a page with
@@ -775,5 +806,160 @@ final class BlueWorx_Banners
         );
 
         return new WP_REST_Response(['dismissed' => true], 200);
+    }
+
+    /** Option flag marking the one-time migration as done. */
+    private const MIGRATED_OPTION = 'blueworx_banners_migrated';
+
+    /**
+     * The banner posts created on first run: the two migrated hardcoded
+     * banners plus the Level 0 upgrade upsell.
+     *
+     * Pure — returns data only, so the shapes can be asserted outside
+     * WordPress. Keyed by the marker stored in _bw_migrated_from, which is what
+     * makes the migration idempotent.
+     *
+     * Copy for the two migrated banners is verbatim from the code they replace.
+     *
+     * @return array<string, array{title: string, meta: array<string, mixed>}>
+     */
+    public static function seed_definitions(): array
+    {
+        $blank = [
+            '_bw_eyebrow'     => '',
+            '_bw_headline'    => '',
+            '_bw_hero_text'   => '',
+            '_bw_sub_text'    => '',
+            '_bw_btn1_label'  => '',
+            '_bw_btn1_url'    => '',
+            '_bw_btn2_label'  => '',
+            '_bw_btn2_url'    => '',
+            '_bw_type'        => 'stacked',
+            '_bw_theme'       => 'dark',
+            '_bw_align'       => 'left',
+            '_bw_tone'        => 'notice',
+            '_bw_placement'   => 'portal',
+            '_bw_position'    => 'bottom-right',
+            '_bw_paths'       => [],
+            '_bw_roles'       => [],
+            '_bw_dismissible' => '1',
+            '_bw_start'       => '',
+            '_bw_end'         => '',
+            '_bw_condition'   => '',
+        ];
+
+        // Every role that could be enrolled in the Level 4 course. The extra
+        // condition does the real filtering; the role list only stops the
+        // banner reaching people who could never qualify.
+        $level4_roles = [
+            'administrator',
+            'wso_level_1',
+            'wso_level_2',
+            'wso_level_3',
+            'wso_appraiser',
+            'wso_level_45',
+        ];
+
+        return [
+            'level4_banner' => [
+                'title' => 'Level 4 status (migrated)',
+                'meta'  => array_merge($blank, [
+                    '_bw_headline'    => "You're not a Level 4 referee yet",
+                    '_bw_hero_text'   => 'Complete the WSO Level 4 – Continental course to earn your certificate and unlock Level 4 referee status.',
+                    '_bw_sub_text'    => 'This notice disappears automatically once your certificate is issued.',
+                    '_bw_btn1_label'  => 'Continue the Level 4 course',
+                    '_bw_btn1_url'    => BlueWorx_Config::LEVEL_4_COURSE_URL,
+                    '_bw_type'        => 'stacked',
+                    '_bw_placement'   => 'portal',
+                    '_bw_roles'       => $level4_roles,
+                    '_bw_dismissible' => '0',
+                    '_bw_condition'   => 'level4_incomplete',
+                ]),
+            ],
+            'level3_banner' => [
+                'title' => 'Level 3 status (migrated)',
+                'meta'  => array_merge($blank, [
+                    '_bw_headline'    => 'Your Level 3 assessment is not yet passed',
+                    '_bw_sub_text'    => 'Complete your Level 3 assessment to confirm your referee status.',
+                    '_bw_type'        => 'strip',
+                    '_bw_tone'        => 'notice',
+                    '_bw_placement'   => 'shortcode',
+                    '_bw_roles'       => ['wso_level_3'],
+                    '_bw_dismissible' => '1',
+                    '_bw_condition'   => 'level3_unpassed',
+                ]),
+            ],
+            'level0_upsell' => [
+                'title' => 'Level 0 upgrade offer',
+                'meta'  => array_merge($blank, [
+                    '_bw_eyebrow'     => 'WSO Level 1 Accreditation',
+                    '_bw_headline'    => 'Ready to referee at national level?',
+                    '_bw_hero_text'   => "You've completed Level 0. The Level 1 course is the next step — it qualifies you to referee national tournaments and is open to book now.",
+                    '_bw_sub_text'    => 'Level 1 is open to book now.',
+                    '_bw_btn1_label'  => 'Start Level 1',
+                    '_bw_btn1_url'    => BlueWorx_Config::LEVEL_1_COURSE_URL,
+                    '_bw_btn2_label'  => 'See what Level 1 covers',
+                    '_bw_btn2_url'    => BlueWorx_Config::LEVEL_1_COURSE_URL,
+                    '_bw_type'        => 'stacked',
+                    '_bw_placement'   => 'portal',
+                    '_bw_roles'       => ['wso_level_0'],
+                    '_bw_dismissible' => '1',
+                ]),
+            ],
+        ];
+    }
+
+    /**
+     * Creates the seeded banner posts once, then retires the two old feature
+     * toggles.
+     *
+     * Idempotent three ways: an option flag short-circuits the whole run, each
+     * seed is skipped if a post already carries its _bw_migrated_from marker,
+     * and the flag is set even when every seed was skipped.
+     */
+    public function maybe_migrate(): void
+    {
+        if (get_option(self::MIGRATED_OPTION) === '1') {
+            return;
+        }
+
+        foreach (self::seed_definitions() as $marker => $seed) {
+            $existing = get_posts([
+                'post_type'      => self::POST_TYPE,
+                'post_status'    => 'any',
+                'posts_per_page' => 1,
+                'no_found_rows'  => true,
+                'fields'         => 'ids',
+                'meta_key'       => '_bw_migrated_from',
+                'meta_value'     => $marker,
+            ]);
+            if (!empty($existing)) {
+                continue;
+            }
+
+            $post_id = wp_insert_post([
+                'post_type'   => self::POST_TYPE,
+                'post_status' => 'publish',
+                'post_title'  => $seed['title'],
+            ], true);
+
+            if (is_wp_error($post_id) || !$post_id) {
+                continue;
+            }
+
+            foreach ($seed['meta'] as $key => $value) {
+                update_post_meta((int) $post_id, $key, $value);
+            }
+            update_post_meta((int) $post_id, '_bw_migrated_from', $marker);
+        }
+
+        // Retire the two old toggles so the removed code cannot be re-enabled
+        // from a stale stored option.
+        $features = get_option(BlueWorx_Feature_Registry::OPTION, []);
+        $features = is_array($features) ? $features : [];
+        unset($features['level3_banner'], $features['level4_banner']);
+        update_option(BlueWorx_Feature_Registry::OPTION, $features);
+
+        update_option(self::MIGRATED_OPTION, '1', false);
     }
 }

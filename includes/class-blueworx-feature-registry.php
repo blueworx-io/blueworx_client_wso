@@ -51,13 +51,6 @@ final class BlueWorx_Feature_Registry
                         'default'     => '1',
                         'lock'        => false,
                     ],
-                    [
-                        'slug'        => 'level4_banner',
-                        'name'        => 'Level 4 status banner',
-                        'description' => "Portal banner for users enrolled in the Level 4 course who haven't completed it.",
-                        'default'     => '1',
-                        'lock'        => false,
-                    ],
                 ],
             ],
             [
@@ -151,13 +144,6 @@ final class BlueWorx_Feature_Registry
                         'slug'        => 'login_redirects',
                         'name'        => 'Portal login redirects',
                         'description' => 'Redirects users between the SureCart and SureDash portal pages.',
-                        'default'     => '1',
-                        'lock'        => false,
-                    ],
-                    [
-                        'slug'        => 'level3_banner',
-                        'name'        => 'Level 3 status banner',
-                        'description' => '[acf_show_user] banner shown to users who have not passed Level 3.',
                         'default'     => '1',
                         'lock'        => false,
                     ],
