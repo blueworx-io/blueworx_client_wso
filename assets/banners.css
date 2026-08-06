@@ -377,11 +377,48 @@
 .bw-bn-float--bottom-right { bottom: 16px; right: 16px; }
 .bw-bn-float--center       { top: 50%;     left: 50%; transform: translate(-50%, -50%); }
 
+/*
+ * The three centred slots are not competing with page content on either side,
+ * so they get the room to read as a real banner rather than a corner toast.
+ * The four corner slots stay narrow so they never dominate the viewport.
+ */
+.bw-bn-float--top-center,
+.bw-bn-float--bottom-center,
+.bw-bn-float--center {
+  width: min(880px, calc(100vw - 48px));
+}
+
 /* Floating banners are small by definition — scale the hero type down. */
 .bw-bn-float .bw-bn__headline { font-size: 24px; }
 .bw-bn-float .bw-bn__inner    { padding: 24px; }
 .bw-bn-float .bw-bn__actions  { margin-top: 20px; }
 .bw-bn-float .bw-bn__btn      { padding: 12px 18px; font-size: 13px; }
+
+/* With the extra width, the centred slots carry closer to full hero sizing. */
+.bw-bn-float--top-center .bw-bn__headline,
+.bw-bn-float--bottom-center .bw-bn__headline,
+.bw-bn-float--center .bw-bn__headline {
+  font-size: clamp(24px, 3.4vw, 40px);
+}
+
+.bw-bn-float--top-center .bw-bn__inner,
+.bw-bn-float--bottom-center .bw-bn__inner,
+.bw-bn-float--center .bw-bn__inner {
+  padding: clamp(28px, 3.4vw, 48px);
+}
+
+.bw-bn-float--top-center .bw-bn__hero-text,
+.bw-bn-float--bottom-center .bw-bn__hero-text,
+.bw-bn-float--center .bw-bn__hero-text {
+  max-width: 620px;
+}
+
+.bw-bn-float--top-center .bw-bn__btn,
+.bw-bn-float--bottom-center .bw-bn__btn,
+.bw-bn-float--center .bw-bn__btn {
+  padding: 15px 26px;
+  font-size: 14px;
+}
 
 /* --- Narrow screens ---------------------------------------------------- */
 

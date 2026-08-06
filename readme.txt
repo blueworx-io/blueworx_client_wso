@@ -4,7 +4,7 @@ Tags: blueworx, users, api
 Requires at least: 5.8
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.10.1
+Stable tag: 1.10.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,6 +24,9 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 4. Open **BlueWorx Labs** in the main admin menu to view WSO role protections and toggle features.
 
 == Changelog ==
+
+= 1.10.2 =
+Banners floating in the top centre, bottom centre or middle of the screen are now much wider, with larger text and buttons, so they read as a proper banner rather than a small pop-up. Banners in the four corners are unchanged.
 
 = 1.10.1 =
 Banners now has its own item in the main admin menu instead of sitting inside BlueWorx Labs.
