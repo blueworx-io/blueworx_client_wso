@@ -129,10 +129,20 @@ final class BlueWorx_Strategy_Page {
 	}
 
 	private function enqueue_assets(): void {
+		// Inter is the brand's sole typeface, and the design system loads it from
+		// Google Fonts (tokens/fonts.css) — there are no local font files. The
+		// stylesheet below falls back to the system sans if this never arrives.
+		wp_enqueue_style(
+			'blueworx-inter',
+			'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap',
+			array(),
+			null // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion -- Deliberately unversioned: Google serves its own cache headers and a ?ver= would only bust them.
+		);
+
 		wp_enqueue_style(
 			'blueworx-strategy-page',
 			BLUEWORX_CLIENT_WSO_URL . 'assets/strategy-page.css',
-			array(),
+			array( 'blueworx-inter' ),
 			BLUEWORX_CLIENT_WSO_VERSION
 		);
 	}

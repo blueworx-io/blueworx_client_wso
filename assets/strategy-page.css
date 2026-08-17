@@ -1,29 +1,74 @@
 /**
  * WSO Strategy 2025-2028 page.
  *
- * The page renders inside the active theme, so everything here is namespaced
- * under .bwstrat and sets its own type and colour rather than inheriting the
- * theme's. Sections break out of whatever container the theme's header opened,
- * using the negative-margin full-bleed trick, so the bands run edge to edge.
+ * Built on the WSO design system (claude.ai/design "Client | World Squash
+ * Officiating"): the token block below is lifted from its tokens/colors.css,
+ * tokens/spacing.css and tokens/typography.css rather than eyeballed, so the
+ * brand values here and in the design system cannot drift apart.
+ *
+ * Where the design system and this page's Figma design disagree, the Figma
+ * design wins for this page and the reason is noted at the rule:
+ *   - the primary button here is brand blue, not the system's yellow accent
+ *     (the system reserves yellow for the single primary action on an admin
+ *     screen — on a marketing page every filled button would be yellow)
+ *   - headings run larger than the admin type scale, per the design
+ *
+ * The page renders standalone, so everything is namespaced under .bwstrat and
+ * sets its own type and colour rather than inheriting the theme's.
  */
 
 .bwstrat {
-	--bwstrat-navy: #011d3e;
-	--bwstrat-navy-deep: #061229;
-	--bwstrat-blue: #23aaff;
-	--bwstrat-yellow: #f4e725;
-	--bwstrat-ink: #4a4a4a;
-	--bwstrat-mist: #cfd3e2;
-	--bwstrat-light: #e6e6e6;
-	--bwstrat-muted: #b9bfda;
+	/* --- Brand palette (design system tokens/colors.css) ------------------ */
+	--color-primary: #080c23;
+	--color-secondary: #23aaff;
+	--color-accent: #f4e725;
+	--color-headline: #011d3e;
+	--color-body: #e6e6e6;
+	--color-dark-neutral: #011d3e;
+	--color-light-neutral: #f2f6fb;
+	--color-white: #fff;
+	--color-ink-muted: #5c6880;
+	--color-line: #d8dfe9;
+	--color-hero-subtext: #a7b8d4;
+	--color-text-body-light: #26304a;
+
+	/* Page-specific greys, taken from the Figma design. */
+	--bwstrat-crumb: #cfd3e2;
+	--bwstrat-timeline-body: #b9bfda;
 	--bwstrat-note: #9aa3c4;
-	--bwstrat-stat: #1a2140;
+
+	/* --- Spacing and radii (design system tokens/spacing.css) ------------- */
+	--space-1: 4px;
+	--space-2: 6px;
+	--space-3: 8px;
+	--space-4: 10px;
+	--space-5: 12px;
+	--space-7: 16px;
+	--space-8: 18px;
+	--space-9: 20px;
+	--space-10: 22px;
+	--space-11: 24px;
+	--space-13: 28px;
+	--space-14: 32px;
+	--space-15: 36px;
+	--radius-md: 5px;
+	--radius-lg: 6px;
+	--radius-xl: 8px;
+	--radius-3xl: 14px;
+	--ease-standard: ease;
+	--duration-fast: 0.15s;
+
+	/* --- Type (design system tokens/typography.css) ----------------------- */
+	--font-primary: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+	--heading-spacing: -0.027em;
+	--eyebrow-spacing: 0.12em;
+
 	--bwstrat-shell: 1200px;
 
 	box-sizing: border-box;
 	overflow-x: clip;
-	font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-	line-height: 1.5;
+	font-family: var(--font-primary);
+	line-height: 1.6;
 }
 
 .bwstrat *,
@@ -32,8 +77,8 @@
 	box-sizing: inherit;
 }
 
-/* Each band runs the full width of the viewport, whatever the theme wraps
-   this markup in. max-width keeps a scrollbar from causing sideways scroll. */
+/* Each band runs the full width of the viewport, whatever wraps this markup.
+   max-width keeps a scrollbar from causing sideways scroll. */
 .bwstrat > section {
 	width: 100vw;
 	max-width: 100vw;
@@ -45,7 +90,7 @@
 	width: 100%;
 	max-width: var(--bwstrat-shell);
 	margin: 0 auto;
-	padding: 0 24px;
+	padding: 0 var(--space-11);
 }
 
 .bwstrat-centred {
@@ -53,59 +98,61 @@
 }
 
 .bwstrat p {
-	margin: 0 0 16px;
+	margin: 0 0 var(--space-7);
 }
 
 .bwstrat-eyebrow {
-	margin: 0 0 12px;
+	margin: 0 0 var(--space-5);
 	font-size: 14px;
 	font-weight: 700;
-	letter-spacing: 0.08em;
+	letter-spacing: var(--eyebrow-spacing);
 	text-transform: uppercase;
 }
 
 .bwstrat-eyebrow--yellow {
-	color: var(--bwstrat-yellow);
+	color: var(--color-accent);
 }
 
 .bwstrat-eyebrow--blue {
-	color: var(--bwstrat-blue);
+	color: var(--color-secondary);
 }
 
 .bwstrat-section-title {
-	margin: 0 0 20px;
-	color: var(--bwstrat-navy);
+	margin: 0 0 var(--space-9);
+	color: var(--color-headline);
 	font-size: clamp(30px, 4vw, 44px);
 	font-weight: 700;
-	line-height: 1.1;
-	letter-spacing: 0.01em;
+	line-height: 1.175;
+	letter-spacing: var(--heading-spacing);
 	text-transform: uppercase;
 }
 
 .bwstrat-section-title--light {
-	color: #fff;
+	color: var(--color-white);
 }
 
 .bwstrat-section-lede {
-	max-width: 720px;
-	margin: 0 auto 8px;
-	color: var(--bwstrat-ink);
+	max-width: 780px;
+	margin: 0 auto var(--space-3);
+	color: var(--color-text-body-light);
 	font-size: 16px;
 }
 
 .bwstrat-section-lede--light {
 	max-width: 640px;
 	margin-left: 0;
-	color: var(--bwstrat-light);
+	color: var(--color-body);
 }
 
-/* --- Buttons ------------------------------------------------------------- */
+/* --- Buttons -------------------------------------------------------------
+   Geometry, weight and hover behaviour follow the design system's Button
+   primitive; the marketing page runs them taller than the 40px admin control. */
 
 .bwstrat-actions {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 16px;
-	margin: 32px 0 0;
+	gap: var(--space-7);
+	margin: var(--space-14) 0 0;
 }
 
 .bwstrat-actions--centred {
@@ -116,50 +163,62 @@
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
+	gap: 7px;
 	min-height: 48px;
-	padding: 12px 28px;
-	border-radius: 6px;
+	padding: var(--space-5) var(--space-13);
+	border: 1px solid transparent;
+	border-radius: var(--radius-lg);
+	font-family: var(--font-primary);
 	font-size: 15px;
-	font-weight: 500;
+	font-weight: 600;
 	letter-spacing: 0.06em;
 	text-transform: uppercase;
 	text-decoration: none;
-	transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+	white-space: nowrap;
+	cursor: pointer;
+	transition:
+		background var(--duration-fast) var(--ease-standard),
+		border-color var(--duration-fast) var(--ease-standard),
+		color var(--duration-fast) var(--ease-standard);
 }
 
+/* Brand blue rather than the system's yellow accent — see the file header. */
 .bwstrat-btn--primary {
-	background: var(--bwstrat-blue);
-	border: 2px solid var(--bwstrat-blue);
-	color: #001225;
+	background: var(--color-secondary);
+	border-color: var(--color-secondary);
+	color: var(--color-primary);
 }
 
 .bwstrat-btn--primary:hover,
 .bwstrat-btn--primary:focus {
 	background: #4cbcff;
 	border-color: #4cbcff;
-	color: #001225;
+	color: var(--color-primary);
 }
 
+/* The design system's outline-dark: blue-tinted border on a dark surface,
+   solidifying to brand blue on hover. */
 .bwstrat-btn--ghost {
 	background: transparent;
-	border: 2px solid rgba(255, 255, 255, 0.55);
-	color: #fff;
+	border-color: rgba(35, 170, 255, 0.45);
+	color: var(--color-white);
 }
 
 .bwstrat-btn--ghost:hover,
 .bwstrat-btn--ghost:focus {
-	border-color: var(--bwstrat-blue);
-	color: var(--bwstrat-blue);
+	border-color: var(--color-secondary);
+	color: var(--color-secondary);
 }
 
-/* A document that has not been supplied yet: visibly present, not clickable. */
+/* A document that has not been supplied yet: present, not clickable. The 55%
+   dim is the design system's disabled state. */
 .bwstrat-btn--disabled {
-	opacity: 0.45;
+	opacity: 0.55;
 	cursor: not-allowed;
 }
 
 .bwstrat-btn:focus-visible {
-	outline: 3px solid var(--bwstrat-yellow);
+	outline: 3px solid var(--color-accent);
 	outline-offset: 3px;
 }
 
@@ -170,8 +229,8 @@
 	align-items: flex-end;
 	min-height: min(737px, 88vh);
 	padding: 120px 0 64px;
-	background: var(--bwstrat-navy-deep);
-	color: #fff;
+	background: var(--color-primary);
+	color: var(--color-white);
 	isolation: isolate;
 }
 
@@ -184,18 +243,18 @@
 	object-fit: cover;
 }
 
-/* Keeps the headline legible over any part of the photograph. */
+/* The design system's hero treatment — a blue cast off one corner and navy off
+   the other, over brand ink — laid over the photograph so the headline holds
+   contrast wherever the image is light. */
 .bwstrat-hero::after {
 	content: "";
 	position: absolute;
 	inset: 0;
 	z-index: -1;
-	background: linear-gradient(
-		100deg,
-		rgba(1, 18, 40, 0.94) 0%,
-		rgba(1, 18, 40, 0.82) 42%,
-		rgba(1, 18, 40, 0.45) 100%
-	);
+	background:
+		linear-gradient(120deg, rgba(35, 170, 255, 0.22), transparent 46%),
+		linear-gradient(200deg, rgba(1, 29, 62, 0.75), transparent 60%),
+		linear-gradient(90deg, rgba(8, 12, 35, 0.9) 0%, rgba(8, 12, 35, 0.62) 42%, rgba(8, 12, 35, 0.12) 100%);
 }
 
 .bwstrat-hero__inner {
@@ -203,37 +262,39 @@
 }
 
 .bwstrat-crumbs {
-	margin-bottom: 20px;
-	color: var(--bwstrat-mist);
+	margin-bottom: var(--space-9);
+	color: var(--bwstrat-crumb);
 	font-size: 13px;
 }
 
 .bwstrat-crumbs a {
-	color: var(--bwstrat-mist);
+	color: var(--bwstrat-crumb);
 	text-decoration: none;
 }
 
 .bwstrat-crumbs a:hover {
+	color: var(--color-secondary);
 	text-decoration: underline;
 }
 
 .bwstrat-crumbs span {
-	margin: 0 4px;
+	margin: 0 var(--space-1);
 }
 
 .bwstrat-crumbs__current {
-	color: #fff;
+	color: var(--color-white);
 }
 
-/* Wide enough that "For national federations. For fans." holds one line at the
-   design's 48px, as it does in the design. */
+/* H1: the design system's 48px / weight 600 / uppercase / -0.027em, at the
+   design's line length so the second line holds together. */
 .bwstrat-hero__title {
 	max-width: 1060px;
-	margin: 0 0 20px;
-	color: #fff;
+	margin: 0 0 var(--space-9);
+	color: var(--color-white);
 	font-size: clamp(30px, 5vw, 48px);
-	font-weight: 700;
-	line-height: 1.12;
+	font-weight: 600;
+	line-height: 1.08;
+	letter-spacing: var(--heading-spacing);
 	text-transform: uppercase;
 }
 
@@ -243,7 +304,7 @@
 
 .bwstrat-hero__lede {
 	max-width: 560px;
-	color: var(--bwstrat-light);
+	color: var(--color-body);
 	font-size: 16px;
 }
 
@@ -251,50 +312,50 @@
 
 .bwstrat-vision {
 	padding: 88px 0;
-	background: var(--bwstrat-navy);
-	border-bottom: 2px solid var(--bwstrat-blue);
+	background: var(--color-dark-neutral);
+	border-bottom: 2px solid var(--color-secondary);
 }
 
 .bwstrat-vision__title {
 	max-width: 1040px;
 	margin: 0 auto;
-	color: #fff;
+	color: var(--color-white);
 	font-size: clamp(22px, 2.6vw, 32px);
-	font-weight: 700;
+	font-weight: 600;
 	line-height: 1.35;
+	letter-spacing: var(--heading-spacing);
 }
 
 /* --- Strategic priorities ------------------------------------------------ */
 
 .bwstrat-priorities {
 	padding: 84px 0;
-	background: #fff;
-	border-bottom: 2px solid var(--bwstrat-blue);
+	background: var(--color-white);
+	border-bottom: 2px solid var(--color-secondary);
 }
 
 .bwstrat-pillars {
 	display: grid;
 	grid-template-columns: repeat(4, minmax(0, 1fr));
-	gap: 24px;
+	gap: var(--space-11);
 	margin: 48px 0 0;
 	padding: 0;
 	list-style: none;
-	counter-reset: none;
 }
 
 .bwstrat-pillar {
 	display: flex;
 	flex-direction: column;
-	background: #fff;
-	border: 1px solid #e4e8f2;
-	border-radius: 4px;
+	background: var(--color-white);
+	border: 1px solid var(--color-line);
+	border-radius: var(--radius-xl);
 	overflow: hidden;
 }
 
 .bwstrat-pillar__media {
 	position: relative;
 	aspect-ratio: 584 / 388;
-	background: var(--bwstrat-navy);
+	background: var(--color-dark-neutral);
 }
 
 .bwstrat-pillar__media img {
@@ -309,38 +370,39 @@
 	left: 0;
 	bottom: 0;
 	right: 0;
-	padding: 10px 16px;
-	background: linear-gradient(to top, rgba(1, 18, 40, 0.95), rgba(1, 18, 40, 0));
-	color: #fff;
+	padding: var(--space-4) var(--space-7);
+	background: linear-gradient(to top, rgba(8, 12, 35, 0.95), rgba(8, 12, 35, 0));
+	color: var(--color-white);
 	font-size: 14px;
 	font-weight: 700;
-	letter-spacing: 0.08em;
+	letter-spacing: var(--eyebrow-spacing);
 	text-transform: uppercase;
 }
 
 .bwstrat-pillar__body {
-	padding: 20px 18px 24px;
+	padding: var(--space-9) var(--space-8) var(--space-11);
 }
 
 .bwstrat-pillar__title {
-	margin: 0 0 10px;
-	color: var(--bwstrat-blue);
+	margin: 0 0 var(--space-4);
+	color: var(--color-secondary);
 	font-size: 23px;
 	font-weight: 700;
 	line-height: 1.2;
+	letter-spacing: var(--heading-spacing);
 }
 
 .bwstrat-pillar__body p {
 	margin: 0;
-	color: var(--bwstrat-ink);
+	color: var(--color-text-body-light);
 	font-size: 15px;
 }
 
 /* --- What WSO delivers --------------------------------------------------- */
 
 .bwstrat-delivers {
-	background: var(--bwstrat-navy);
-	border-bottom: 2px solid var(--bwstrat-blue);
+	background: var(--color-dark-neutral);
+	border-bottom: 2px solid var(--color-secondary);
 }
 
 .bwstrat-delivers__grid {
@@ -350,9 +412,9 @@
 }
 
 .bwstrat-delivers__content {
-	max-width: calc(var(--bwstrat-shell) / 2 + 24px);
+	max-width: calc(var(--bwstrat-shell) / 2 + var(--space-11));
 	margin-left: auto;
-	padding: 84px 48px 84px 24px;
+	padding: 84px 48px 84px var(--space-11);
 }
 
 .bwstrat-delivers__media img {
@@ -364,7 +426,7 @@
 }
 
 .bwstrat-timeline {
-	margin: 36px 0 28px;
+	margin: var(--space-15) 0 var(--space-13);
 	padding: 0;
 	list-style: none;
 }
@@ -373,8 +435,8 @@
 	position: relative;
 	display: grid;
 	grid-template-columns: 26px minmax(0, 1fr);
-	gap: 16px;
-	padding-bottom: 28px;
+	gap: var(--space-7);
+	padding-bottom: var(--space-13);
 }
 
 /* The line joining the markers, stopping at the last one. */
@@ -395,22 +457,23 @@
 }
 
 .bwstrat-timeline__title {
-	margin: 0 0 6px;
-	color: #fff;
+	margin: 0 0 var(--space-2);
+	color: var(--color-white);
 	font-size: 17px;
-	font-weight: 700;
+	font-weight: 600;
 	line-height: 1.3;
+	letter-spacing: var(--heading-spacing);
 }
 
 .bwstrat-timeline__body {
 	margin: 0;
-	color: var(--bwstrat-muted);
+	color: var(--bwstrat-timeline-body);
 	font-size: 14px;
 }
 
 .bwstrat-delivers__note {
 	max-width: 620px;
-	padding-top: 22px;
+	padding-top: var(--space-10);
 	border-top: 1px solid rgba(154, 163, 196, 0.3);
 	color: var(--bwstrat-note);
 	font-size: 14px;
@@ -420,23 +483,25 @@
 
 .bwstrat-closing {
 	padding: 92px 0;
-	background: var(--bwstrat-navy-deep);
-	border-bottom: 2px solid var(--bwstrat-blue);
+	background: var(--color-primary);
+	border-bottom: 2px solid var(--color-secondary);
 }
 
+/* 880px holds the design's three-line break. */
 .bwstrat-closing__title {
-	max-width: 940px;
-	margin: 0 auto 20px;
-	color: #fff;
+	max-width: 880px;
+	margin: 0 auto var(--space-9);
+	color: var(--color-white);
 	font-size: clamp(24px, 3.2vw, 36px);
-	font-weight: 700;
+	font-weight: 600;
 	line-height: 1.3;
+	letter-spacing: var(--heading-spacing);
 }
 
 .bwstrat-closing__lede {
 	max-width: 620px;
 	margin: 0 auto;
-	color: var(--bwstrat-light);
+	color: var(--color-body);
 	font-size: 16px;
 }
 
@@ -454,7 +519,7 @@
 	.bwstrat-delivers__content {
 		max-width: var(--bwstrat-shell);
 		margin: 0 auto;
-		padding: 72px 24px 56px;
+		padding: 72px var(--space-11) 56px;
 	}
 
 	.bwstrat-delivers__media {
