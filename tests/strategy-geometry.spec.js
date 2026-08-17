@@ -36,7 +36,8 @@ const COLUMNS = [
 ];
 
 // Every button in the design is a 53px pill with a 3px stroke and a white
-// label. Three fills: solid blue, or transparent outlined in yellow or blue.
+// label set in Inter Regular. Three fills: solid blue, or transparent outlined
+// in yellow or blue. Read from each button's own artwork, not a page render.
 // [label, selector, width, background, border colour]
 const BLUE = 'rgb(35, 170, 255)';
 const YELLOW = 'rgb(244, 231, 37)';
@@ -45,7 +46,7 @@ const BUTTONS = [
   ['read the strategy', '.bwstrat-hero .bwstrat-btn:nth-child(1)', 237, BLUE, BLUE],
   ['download summary', '.bwstrat-hero .bwstrat-btn:nth-child(2)', 252, CLEAR, YELLOW],
   ['our four pillars', '.bwstrat-vision .bwstrat-btn:nth-child(1)', 223, CLEAR, BLUE],
-  ['partner with WSO', '.bwstrat-vision .bwstrat-btn:nth-child(2)', 233, CLEAR, BLUE],
+  ['partner with WSO', '.bwstrat-vision .bwstrat-btn:nth-child(2)', 233, CLEAR, YELLOW],
   ['read the full strategy', '.bwstrat-delivers .bwstrat-btn:nth-child(1)', 278, BLUE, BLUE],
   ['download the strategy', '.bwstrat-closing .bwstrat-btn:nth-child(1)', 286, BLUE, BLUE],
   ['contact the WSO team', '.bwstrat-closing .bwstrat-btn:nth-child(2)', 275, CLEAR, YELLOW],
@@ -108,6 +109,7 @@ test.describe('WSO Strategy page matches the design at 1440', () => {
           borderWidth: cs.borderTopWidth,
           radius: cs.borderTopLeftRadius,
           color: cs.color,
+          weight: cs.fontWeight,
         };
       }, selector);
 
@@ -118,6 +120,7 @@ test.describe('WSO Strategy page matches the design at 1440', () => {
       expect(b.borderWidth).toBe('3px');
       expect(b.radius).toBe('999px');
       expect(b.color).toBe('rgb(255, 255, 255)');
+      expect(b.weight).toBe('400');
     });
   }
 

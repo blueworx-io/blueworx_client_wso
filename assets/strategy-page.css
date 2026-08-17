@@ -166,7 +166,8 @@
 	border-radius: 999px;
 	font-family: var(--font-primary);
 	font-size: 15px;
-	font-weight: 500;
+	/* Inter Regular — the design sets every button label at 400, not a medium. */
+	font-weight: 400;
 	line-height: 1.2;
 	color: var(--color-white);
 	text-transform: uppercase;
@@ -191,7 +192,7 @@
 	border-color: #4cbcff;
 }
 
-/* Outlined in accent yellow — the second action beside a filled one. */
+/* Outlined in accent yellow — the design's usual secondary action. */
 .bwstrat-btn--yellow {
 	background: transparent;
 	border-color: var(--color-accent);
@@ -203,7 +204,8 @@
 	color: var(--color-primary);
 }
 
-/* Outlined in brand blue — used where the design pairs two outlined actions. */
+/* Outlined in brand blue — the lead action of the vision band, which has no
+   filled button of its own. */
 .bwstrat-btn--blue {
 	background: transparent;
 	border-color: var(--color-secondary);

@@ -251,7 +251,7 @@ final class BlueWorx_Strategy_Page {
 					// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- button() escapes every part it renders.
 					echo $this->button( __( 'Our four pillars', 'blueworx-client-wso' ), self::PRIORITIES_ANCHOR, 'blue' );
 					// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- button() escapes every part it renders.
-					echo $this->button( __( 'Partner with WSO', 'blueworx-client-wso' ), $this->contact_url(), 'blue' );
+					echo $this->button( __( 'Partner with WSO', 'blueworx-client-wso' ), $this->contact_url(), 'yellow' );
 					?>
 				</p>
 			</div>
