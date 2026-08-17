@@ -159,14 +159,16 @@
 	align-items: center;
 	justify-content: center;
 	gap: 7px;
-	min-height: 52px;
-	padding: 0 40px;
-	border: 1px solid transparent;
-	border-radius: var(--radius-lg);
+	min-height: 53px;
+	/* 38px + the 3px border matches the design's button widths exactly. */
+	padding: 0 38px;
+	border: 3px solid transparent;
+	border-radius: 999px;
 	font-family: var(--font-primary);
 	font-size: 15px;
 	font-weight: 500;
 	line-height: 1.2;
+	color: var(--color-white);
 	text-transform: uppercase;
 	text-decoration: none;
 	white-space: nowrap;
@@ -177,32 +179,40 @@
 		color var(--duration-fast) var(--ease-standard);
 }
 
-/* Brand blue rather than the system's yellow accent — see the file header. */
+/* Filled — the page's lead action. */
 .bwstrat-btn--primary {
 	background: var(--color-secondary);
 	border-color: var(--color-secondary);
-	color: var(--color-primary);
 }
 
 .bwstrat-btn--primary:hover,
 .bwstrat-btn--primary:focus {
 	background: #4cbcff;
 	border-color: #4cbcff;
+}
+
+/* Outlined in accent yellow — the second action beside a filled one. */
+.bwstrat-btn--yellow {
+	background: transparent;
+	border-color: var(--color-accent);
+}
+
+.bwstrat-btn--yellow:hover,
+.bwstrat-btn--yellow:focus {
+	background: var(--color-accent);
 	color: var(--color-primary);
 }
 
-/* The design system's outline-dark: blue-tinted border on a dark surface,
-   solidifying to brand blue on hover. */
-.bwstrat-btn--ghost {
+/* Outlined in brand blue — used where the design pairs two outlined actions. */
+.bwstrat-btn--blue {
 	background: transparent;
-	border-color: rgba(35, 170, 255, 0.45);
-	color: var(--color-white);
+	border-color: var(--color-secondary);
 }
 
-.bwstrat-btn--ghost:hover,
-.bwstrat-btn--ghost:focus {
-	border-color: var(--color-secondary);
-	color: var(--color-secondary);
+.bwstrat-btn--blue:hover,
+.bwstrat-btn--blue:focus {
+	background: var(--color-secondary);
+	color: var(--color-primary);
 }
 
 /* A document that has not been supplied yet: present, not clickable. The 55%
@@ -213,7 +223,7 @@
 }
 
 .bwstrat-btn:focus-visible {
-	outline: 3px solid var(--color-accent);
+	outline: 3px solid var(--color-white);
 	outline-offset: 3px;
 }
 
@@ -603,7 +613,7 @@
 
 	.bwstrat-actions .bwstrat-btn {
 		flex: 1 1 100%;
-		padding: 0 24px;
+		padding: 0 21px;
 	}
 }
 

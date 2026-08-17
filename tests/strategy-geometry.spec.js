@@ -35,6 +35,22 @@ const COLUMNS = [
   ['delivers photo', '.bwstrat-delivers__media', 755, 685],
 ];
 
+// Every button in the design is a 53px pill with a 3px stroke and a white
+// label. Three fills: solid blue, or transparent outlined in yellow or blue.
+// [label, selector, width, background, border colour]
+const BLUE = 'rgb(35, 170, 255)';
+const YELLOW = 'rgb(244, 231, 37)';
+const CLEAR = 'rgba(0, 0, 0, 0)';
+const BUTTONS = [
+  ['read the strategy', '.bwstrat-hero .bwstrat-btn:nth-child(1)', 237, BLUE, BLUE],
+  ['download summary', '.bwstrat-hero .bwstrat-btn:nth-child(2)', 252, CLEAR, YELLOW],
+  ['our four pillars', '.bwstrat-vision .bwstrat-btn:nth-child(1)', 223, CLEAR, BLUE],
+  ['partner with WSO', '.bwstrat-vision .bwstrat-btn:nth-child(2)', 233, CLEAR, BLUE],
+  ['read the full strategy', '.bwstrat-delivers .bwstrat-btn:nth-child(1)', 278, BLUE, BLUE],
+  ['download the strategy', '.bwstrat-closing .bwstrat-btn:nth-child(1)', 286, BLUE, BLUE],
+  ['contact the WSO team', '.bwstrat-closing .bwstrat-btn:nth-child(2)', 275, CLEAR, YELLOW],
+];
+
 // Section heights, including the 5px divider that closes each band.
 const SECTIONS = [
   ['hero', '.bwstrat-hero', 737],
@@ -76,6 +92,32 @@ test.describe('WSO Strategy page matches the design at 1440', () => {
 
       expect(Math.abs(box.x - x), `${label} x: ${box.x.toFixed(1)} vs ${x}`).toBeLessThanOrEqual(TOLERANCE);
       expect(Math.abs(box.width - width), `${label} width: ${box.width.toFixed(1)} vs ${width}`).toBeLessThanOrEqual(TOLERANCE);
+    });
+  }
+
+  for (const [label, selector, width, background, border] of BUTTONS) {
+    test(`the "${label}" button is drawn as the design draws it`, async ({ page }) => {
+      const b = await page.evaluate((sel) => {
+        const el = document.querySelector(sel);
+        const cs = getComputedStyle(el);
+        return {
+          width: el.getBoundingClientRect().width,
+          height: el.getBoundingClientRect().height,
+          background: cs.backgroundColor,
+          border: cs.borderTopColor,
+          borderWidth: cs.borderTopWidth,
+          radius: cs.borderTopLeftRadius,
+          color: cs.color,
+        };
+      }, selector);
+
+      expect(Math.abs(b.width - width), `width: ${b.width.toFixed(1)} vs ${width}`).toBeLessThanOrEqual(TOLERANCE);
+      expect(Math.abs(b.height - 53), `height: ${b.height.toFixed(1)} vs 53`).toBeLessThanOrEqual(TOLERANCE);
+      expect(b.background).toBe(background);
+      expect(b.border).toBe(border);
+      expect(b.borderWidth).toBe('3px');
+      expect(b.radius).toBe('999px');
+      expect(b.color).toBe('rgb(255, 255, 255)');
     });
   }
 

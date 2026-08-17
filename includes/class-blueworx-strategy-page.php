@@ -230,7 +230,7 @@ final class BlueWorx_Strategy_Page {
 					// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- button() escapes every part it renders.
 					echo $this->button( __( 'Read the strategy', 'blueworx-client-wso' ), self::PRIORITIES_ANCHOR );
 					// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- button() escapes every part it renders.
-					echo $this->button( __( 'Download summary', 'blueworx-client-wso' ), self::SUMMARY_URL, 'ghost' );
+					echo $this->button( __( 'Download summary', 'blueworx-client-wso' ), self::SUMMARY_URL, 'yellow' );
 					?>
 				</p>
 			</div>
@@ -249,9 +249,9 @@ final class BlueWorx_Strategy_Page {
 				<p class="bwstrat-actions bwstrat-actions--centred">
 					<?php
 					// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- button() escapes every part it renders.
-					echo $this->button( __( 'Our four pillars', 'blueworx-client-wso' ), self::PRIORITIES_ANCHOR, 'ghost' );
+					echo $this->button( __( 'Our four pillars', 'blueworx-client-wso' ), self::PRIORITIES_ANCHOR, 'blue' );
 					// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- button() escapes every part it renders.
-					echo $this->button( __( 'Partner with WSO', 'blueworx-client-wso' ), $this->contact_url(), 'ghost' );
+					echo $this->button( __( 'Partner with WSO', 'blueworx-client-wso' ), $this->contact_url(), 'blue' );
 					?>
 				</p>
 			</div>
@@ -442,7 +442,7 @@ final class BlueWorx_Strategy_Page {
 					// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- button() escapes every part it renders.
 					echo $this->button( __( 'Download the strategy', 'blueworx-client-wso' ), self::FULL_STRATEGY_URL );
 					// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- button() escapes every part it renders.
-					echo $this->button( __( 'Contact the WSO team', 'blueworx-client-wso' ), $this->contact_url(), 'ghost' );
+					echo $this->button( __( 'Contact the WSO team', 'blueworx-client-wso' ), $this->contact_url(), 'yellow' );
 					?>
 				</p>
 			</div>
