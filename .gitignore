@@ -1,5 +1,17 @@
-# Claude Code local project settings (per-developer tooling config, no secrets)
-.claude/
+node_modules/
+package-lock.json
+/vendor/
+composer.lock
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+
+# Disposable local WordPress test instance (foundation wp-test-env.mjs).
+.wp-test/
 
 # Playwright MCP scratch output (page snapshots, console logs, upload staging)
 .playwright-mcp/
+
+# Deployment artifacts are built to the parent folder, never committed.
+*.zip

@@ -1,0 +1,17 @@
+{
+  "name": "blueworx-client-wso",
+  "version": "1.10.3",
+  "private": true,
+  "description": "BlueWorx Labs | World Squash Officiating — custom WordPress plugin.",
+  "scripts": {
+    "lint": "composer lint",
+    "build": "echo \"No build step — the plugin ships as plain PHP, JS and CSS\" && exit 0",
+    "build:zip": "bash bin/build-zip.sh",
+    "test": "playwright test --reporter=list,json",
+    "wp:up": "node ../bluegroup_core_foundation/scripts/wp-test-env.mjs up --plugin .",
+    "wp:down": "node ../bluegroup_core_foundation/scripts/wp-test-env.mjs down"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.0"
+  }
+}

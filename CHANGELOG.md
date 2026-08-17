@@ -1,0 +1,223 @@
+# Changelog
+
+All notable changes to this plugin are documented here.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+Entries up to 1.10.2 were carried over from `readme.txt`, which stays as the
+WordPress-facing copy of the same history.
+
+## 1.10.3
+
+- **Nothing changes on the site.** This release is repository housekeeping only: the plugin now follows the shared BlueWorx project standard, so every change to it from here on is linted, tested and packaged the same way as our other plugins.
+- The main plugin file is renamed to `blueworx-client-wso.php` to match the plugin's folder. **On update, WordPress treats this as a new file and switches the plugin off — reactivate it once under Plugins.** Nothing else is affected; settings, banners and user data are untouched.
+- All PHP is reformatted to the WordPress coding standard. No behaviour changed.
+
+## 1.10.2
+
+Banners floating in the top centre, bottom centre or middle of the screen are now much wider, with larger text and buttons, so they read as a proper banner rather than a small pop-up. Banners in the four corners are unchanged.
+
+## 1.10.1
+
+Banners now has its own item in the main admin menu instead of sitting inside BlueWorx Labs.
+
+## 1.10.0
+
+Banners: a new Banners screen lets you create promotional banners and choose who sees them. Pick the roles that can see each one, write the headline, hero text and sub text, add up to two buttons, and choose one of four looks. Banners can appear automatically on the portal, be dropped anywhere with a shortcode, or float over the page in one of seven positions. You can also set start and end dates, restrict a banner to certain pages, and let visitors dismiss it.
+
+The built-in Level 4 banner has moved into this screen, so you can now edit its wording yourself. A ready-made banner offering Level 0 referees the Level 1 course is included and switched on.
+
+## 1.9.0
+
+User Database (/wso-user-database/) — new "WSO User Export" button for administrators. It downloads a fixed report with no options to set: name, email and country, then a pass/incomplete status and completion date for each of the seven courses, and the Level 3 status. WSO Reps do not see the button and cannot download the report. Can be switched off under BlueWorx Labs → Reporting.
+
+## 1.8.5
+
+User Database (/wso-user-database/) — fix: the Export CSV download left out the course completion columns, so the file never matched what Report Settings had been changed to show. The download now contains exactly the columns on screen.
+
+## 1.8.4
+
+User Database (/wso-user-database/): the "← Dashboard" link in the page header is now administrator-only. It points at wp-admin, which is not a destination WSO Reps should be sent to, so it is no longer rendered for them. Administrators are unaffected.
+
+## 1.8.3
+
+Referee Profile (/portal/referee-profile/) — fix: the Date Of Birth field rendered as a plain text box with no date picker, and the whole profile form appeared unstyled. Builder-driven post types now qualify on post type, so ACF's assets load on those pages while ordinary pages still only load them when the shortcode is actually present. Saving was never affected.
+
+## 1.8.2
+
+User Database (/wso-user-database/) — security: WSO Reps are now restricted to an allowlist of report fields (Country, Federation, Level 3 Status, Level 4 Approved, Tournament Accreditation, Latest WSO Course). Previously only PSA Group Communications was withheld, which left other user-profile fields — including personal data such as date of birth, gender, phone, and home address, plus internal identifiers — reachable by a Rep as table columns or via a crafted request. The restriction is enforced server-side at a single boundary and fails closed: any field added in future is administrator-only until explicitly allowed for Reps. Administrators are unaffected.
+
+## 1.8.1
+
+User Database (/wso-user-database/): the **Report Settings** column-configuration control is now administrator-only. WSO Reps get a fixed report view and no longer see the Report Settings button.
+
+## 1.8.0
+
+Admin menu: **DataTalks Sync** and **BlueWorx Labs** are now top-level items in the main admin sidebar instead of sitting under Settings, each with its own icon. Their URLs are unchanged, so existing bookmarks still work.
+
+User Database (/wso-user-database/): the per-course LearnDash completion data from the Course Report is now shown in the on-screen table as well as the CSV — Status, Completion Date, and Expiry Date for the courses that expire, giving 19 course columns, toggled individually from a new "Course completion columns" group in Report Settings. They are display-only and country-scoped like the rest of the table.
+
+Report buttons: the page-header button row now wraps cleanly instead of overflowing. The Pan-American regions read as "Pan-Am North" and "Pan-Am Central & South" instead of the raw keys.
+
+Report downloads: the export rate limit is now per report instead of one shared 60-second lock per user, and the window is shortened to 15 seconds.
+
+## 1.7.1
+
+Version bump to refresh the User Database page assets, so caching layers cannot serve an earlier copy of the JavaScript against updated page markup. No functional change from 1.7.0.
+
+## 1.7.0
+
+User Database (/wso-user-database/): the page is now open to WSO Reps as well as administrators. Reps see only users in their own country — in the table, filter dropdowns, the Site users total and the CSV export — while administrators continue to see everyone. Added one-click report download buttons to the page header, which ignore the table's filters. The tournament report is administrator-only because its data has no country dimension to scope by. A Rep whose profile has no country set now sees an explanatory notice instead of a silently empty table. Added a Course Report download: a CSV of every user's LearnDash course completions, plus Federation, Country and Level 3 Status.
+
+## 1.6.3
+
+Level 4 banner: the notice now appears on every portal page, not only the portal home, and is restyled to sit centred within the portal content grid.
+
+## 1.6.2
+
+Level 4 banner: enrolled referees who haven't completed the Level 4 – Continental course now see the notice even when they are administrators.
+
+## 1.6.1
+
+Level 4 banner: added an admin-only preview override (`?wso_level4_preview=1`) and admin-only browser-console diagnostics.
+
+## 1.6.0
+
+Portal (/portal/): referees enrolled in the Level 4 – Continental course who haven't completed it now see an amber notice at the top of the portal, with a button through to the course. It hides automatically on completion and can be toggled off under Courses / LearnDash in the Labs settings.
+
+## 1.5.1
+
+User Database page (/wso-user-database/) filter-bar tweaks: the search box, Role dropdown and Rows selector stay on the first row, with the variable filter buttons wrapped onto a second row. The "Config Report" dropdown now layers above the sticky filter bar.
+
+## 1.5.0
+
+User Database page (/wso-user-database/): ACF value filters moved into the filter bar as dropdowns next to Role. The column picker moved into the header and is renamed "Config Report". Every column is now sortable except Role. Filtering behaviour and CSV parity are unchanged.
+
+## 1.4.0
+
+User Database page (/wso-user-database/): each ACF field enabled as a column now offers an inline value selector to filter the table and CSV export to specific values. Selecting values in one field matches any of them; selecting across fields requires all.
+
+## 1.3.1
+
+User Database page (/wso-user-database/) presentation tweaks: the Weglot language switcher is hidden on the standalone page, and the search/filter bar is pinned to the top while scrolling.
+
+## 1.3.0
+
+Removed the SureCart integration from the User Database page. The standalone table and CSV export now show WordPress and ACF user data only. The site-wide SureCart features are unchanged.
+
+## 1.2.4
+
+Resolved the Plugin Check text-domain findings at their root: the deployment package now ships under the hyphenated slug folder `blueworx-client-wso/`, so the install folder, plugin slug and Text Domain header all match.
+
+## 1.2.3
+
+Plugin Check compliance pass. Restored the valid text domain `blueworx-client-wso`, fixed the deployment package so it ships only production files, and added a repeatable build script that packages from an explicit allowlist.
+
+## 1.2.2
+
+Plugin Check compliance pass. Hardened superglobal handling, scoped the remaining sniff exceptions to precise `phpcs:ignore` directives, and prefixed the uninstall routine's local variables.
+
+## 1.2.1
+
+Security hardening for the front-end ACF profile form. Non-privileged submissions are clamped to the submitter's own user object, and the `country` field is set-once for non-admins, preventing a user from pivoting their export scope to another region.
+
+## 1.2.0
+
+Imported the 24 legacy WSO "Code Snippets" into the plugin as individually toggle-able features on the renamed "BlueWorx Labs" settings page. Security hardening across the board: the tournament bracket export and Federation API are no longer publicly accessible, the reporting CSV exports enforce capability checks and nonce verification with per-user rate limiting, ACF field reads are guarded, CSV-injection protection is extended, and debug output is removed from production code.
+
+## 1.1.2
+
+Plugin Check compliance pass. Renamed the text domain to the valid slug, moved the standalone page's assets to `wp_enqueue_style()`/`wp_enqueue_script()`, and scoped the remaining sniff exceptions.
+
+## 1.1.1
+
+Code-review hardening of the 1.1.0 work: DataTalks sync no longer double-sends or blocks the request, several User Database correctness fixes, a stronger CSV-injection guard, and de-duplicated shared admin code.
+
+## 1.1.0
+
+Reworked the User Database for large sites: a standalone, admin-only full-screen page at /wso-user-database/ with real server-side pagination, on-demand SureCart fetches and a streaming CSV export. Hardened the rest of the plugin and centralised the plugin version.
+
+## 1.0.20
+
+Renamed the plugin to "BlueWorx Labs | World Squash Officiating" and bumped enqueued asset versions.
+
+## 1.0.19
+
+Resolved Plugin Check findings: matched the text domain to the plugin slug, moved scripts and styles into enqueued asset files, escaped a thrown SureCart error message, and updated the supported WordPress version.
+
+## 1.0.18
+
+Added a "Plugin functions" panel to the WSO Enhancements settings page recording every feature the plugin introduces, with live on/off status.
+
+## 1.0.17
+
+Hardened and optimised the plugin: memory-bounded user loading, the DataTalks secret key is no longer rendered back to the browser, the customer-role backfill runs once in the background, shared admin styles moved to a stylesheet, translations load, and an uninstall routine removes stored options.
+
+## 1.0.16
+
+Updated the plugin package to use the `blueworx_client_wso` folder name.
+
+## 1.0.15
+
+Prevented duplicate plugin folders from causing a fatal class error.
+
+## 1.0.14
+
+Added a searchable, sortable and exportable user database for WordPress, SureCart and ACF data.
+
+## 1.0.13
+
+Improved staff ordering permissions, protected filtered staff views, limited Level 4 scanning to the SureCart dashboard, and moved DataTalks sync to the background.
+
+## 1.0.12
+
+Fixed WSO staff drag sorting starting before the admin list had loaded.
+
+## 1.0.11
+
+Added drag-and-drop menu order sorting for WSO staff.
+
+## 1.0.10
+
+Improved Level 4/5 upgrade hiding for delayed SureCart rendering.
+
+## 1.0.9
+
+Added pagination to the DataTalks API history table.
+
+## 1.0.8
+
+Added browser console proof logs for Level 4/5 upgrade hiding.
+
+## 1.0.7
+
+Added Level 4/5 upgrade approval checks for SureCart subscriptions.
+
+## 1.0.6
+
+Added paid SureCart checkout profile creation and separated DataTalks and WSO functions.
+
+## 1.0.5
+
+Simplified the WSO Enhancements role panel layout.
+
+## 1.0.4
+
+Added the WSO Enhancements settings page and SureCart customer role protection.
+
+## 1.0.3
+
+Renamed the plugin and added a separate live toggle for LearnDash course completion sync.
+
+## 1.0.2
+
+Added LearnDash course completion sync for latest course.
+
+## 1.0.1
+
+Updated DataTalks settings layout, live integration toggle, API history, and ACF profile sync.
+
+## 1.0.0
+
+Initial version.
