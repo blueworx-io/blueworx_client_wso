@@ -26,7 +26,7 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 == Changelog ==
 
 = 1.11.0 =
-New page: WSO Strategy 2025–2028, at /wso-strategy/ — the vision, the four strategic priorities, what WSO delivers and the closing call to action, built in code from the design rather than in the page builder. It uses the site's own header and footer.
+New page: WSO Strategy 2025–2028, at /wso-strategy/ — the vision, the four strategic priorities, what WSO delivers and the closing call to action, built in code from the design rather than in the page builder. It is a full-screen page with no site header or navigation.
 
 New Content screen in the main admin menu, listing the pages the plugin serves. Each can be switched off or given a different address. A page switched off stops existing rather than showing an empty shell, and a changed address works straight away. An address already used by a WordPress page is refused with a message.
 

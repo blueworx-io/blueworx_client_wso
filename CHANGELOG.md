@@ -10,7 +10,7 @@ WordPress-facing copy of the same history.
 
 ## 1.11.0
 
-- **New page: WSO Strategy 2025–2028**, at `/wso-strategy/`. The vision, the four strategic priorities, what WSO delivers, and the closing call to action — built in code from the design, and the first page moved off the page builder. It uses the site's own header and footer, so it sits in the site like any other page.
+- **New page: WSO Strategy 2025–2028**, at `/wso-strategy/`. The vision, the four strategic priorities, what WSO delivers, and the closing call to action — built in code from the design, and the first page moved off the page builder. It is a full-screen page with no site header or navigation, so nothing competes with it.
 - **New Content screen** in the main admin menu. It lists the pages the plugin serves, and for each one you can switch it off or change its address. Switching a page off makes its address genuinely stop existing, for visitors and search engines alike; changing the address takes effect straight away.
 - An address already used by a WordPress page is refused, with a message saying so, rather than quietly breaking whichever page loses.
 - **The two "download the strategy" buttons are inactive** until the PDF is supplied — they appear, greyed out, rather than sending anyone to a dead link. Send me the file and they go live.

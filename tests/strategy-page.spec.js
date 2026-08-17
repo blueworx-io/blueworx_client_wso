@@ -53,21 +53,24 @@ test.describe('WSO Strategy page', () => {
     await expect(page.locator('.bwstrat-timeline__item')).toHaveCount(5);
 
     await expect(page.getByRole('heading', { name: /One global standard/ })).toBeVisible();
-    await expect(page.locator('.bwstrat-ticker')).toBeVisible();
   });
 
-  test('renders through the theme rather than drawing its own document', async ({ page }) => {
+  test('stands alone, with no theme header or footer', async ({ page }) => {
     await page.goto('/wso-strategy/');
 
-    // Asserted without naming any theme's markup, because the harness runs a
-    // block theme and the live site runs a classic one. What matters either
-    // way: the theme built the document (its body_class ran, its wp_head ran)
-    // and the plugin contributed one page body inside it, not a second copy
-    // of the whole page.
+    // The page draws its own document deliberately: the theme's header and
+    // footer are absent, and the page body is the first thing in it.
     await expect(page.locator('body')).toHaveClass(/blueworx-strategy/);
-    await expect(page.locator('link[href*="strategy-page.css"]')).toHaveCount(1);
     await expect(page.locator('main.bwstrat')).toHaveCount(1);
     await expect(page.locator('html')).toHaveCount(1);
+
+    // wp_head() still runs, so the stylesheet — and anything else the site
+    // hooks in, like analytics or a consent banner — is present.
+    await expect(page.locator('link[href*="strategy-page.css"]')).toHaveCount(1);
+
+    // Nothing renders above the hero.
+    const firstChild = await page.evaluate(() => document.body.firstElementChild.tagName);
+    expect(firstChild).toBe('MAIN');
   });
 
   test('does not scroll sideways on a phone', async ({ page }) => {

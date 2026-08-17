@@ -8,10 +8,11 @@ if ( ! defined( 'ABSPATH' ) ) {
  * The WSO Strategy 2025–2028 page — the first page built in code rather than
  * in the page builder.
  *
- * It renders inside the active theme (get_header() / get_footer()), so the site
- * header, navigation and footer stay exactly as they are; only the page body
- * belongs to this class. Its address and its on/off switch live on the Content
- * screen — see BlueWorx_Content.
+ * It renders as a standalone document: no theme header, no theme footer, by
+ * request. wp_head() and wp_footer() still run, so anything the site hooks in
+ * — analytics, a consent banner — behaves as it does elsewhere; it is only the
+ * theme's chrome that is absent. Its address and its on/off switch live on the
+ * Content screen — see BlueWorx_Content.
  *
  * Switched off, no rewrite rule is registered at all, so the address is not a
  * page WordPress knows about and a visitor gets a real 404 rather than an empty
@@ -78,10 +79,33 @@ final class BlueWorx_Strategy_Page {
 		add_filter( 'document_title_parts', array( $this, 'filter_title' ) );
 		add_filter( 'body_class', array( $this, 'filter_body_class' ) );
 
-		get_header();
-		$this->render_body();
-		get_footer();
+		nocache_headers();
+		$this->render_document();
 		exit;
+	}
+
+	/**
+	 * The page as a standalone document: no theme header, no theme footer.
+	 *
+	 * wp_head() and wp_footer() still run, so stylesheets, analytics and any
+	 * consent banner behave as they do everywhere else on the site — it is the
+	 * theme's chrome that is deliberately absent, not WordPress itself.
+	 */
+	private function render_document(): void {
+		?>
+<!DOCTYPE html>
+<html <?php language_attributes(); ?>>
+<head>
+	<meta charset="<?php bloginfo( 'charset' ); ?>">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+		<?php wp_head(); ?>
+</head>
+<body <?php body_class(); ?>>
+		<?php $this->render_body(); ?>
+		<?php wp_footer(); ?>
+</body>
+</html>
+		<?php
 	}
 
 	/**
@@ -154,7 +178,6 @@ final class BlueWorx_Strategy_Page {
 			$this->render_priorities();
 			$this->render_delivers();
 			$this->render_closing();
-			$this->render_ticker();
 			?>
 		</main>
 		<?php
@@ -412,52 +435,6 @@ final class BlueWorx_Strategy_Page {
 					echo $this->button( __( 'Contact the WSO team', 'blueworx-client-wso' ), $this->contact_url(), 'ghost' );
 					?>
 				</p>
-			</div>
-		</section>
-		<?php
-	}
-
-	/**
-	 * The headline figures, scrolling. The list is rendered twice so the
-	 * animation can loop without a visible seam.
-	 *
-	 * @return list<array{figure: string, label: string}>
-	 */
-	private function stats(): array {
-		return array(
-			array(
-				'figure' => '4',
-				'label'  => __( 'Pillars', 'blueworx-client-wso' ),
-			),
-			array(
-				'figure' => '2025–28',
-				'label'  => __( 'Cycle', 'blueworx-client-wso' ),
-			),
-			array(
-				'figure' => '106+',
-				'label'  => __( 'Countries', 'blueworx-client-wso' ),
-			),
-			array(
-				'figure' => '13,000',
-				'label'  => __( 'Users', 'blueworx-client-wso' ),
-			),
-		);
-	}
-
-	private function render_ticker(): void {
-		?>
-		<section class="bwstrat-ticker" aria-label="<?php esc_attr_e( 'WSO in numbers', 'blueworx-client-wso' ); ?>">
-			<div class="bwstrat-ticker__track">
-				<?php for ( $pass = 0; $pass < 2; $pass++ ) : ?>
-					<ul class="bwstrat-ticker__list" <?php echo $pass > 0 ? 'aria-hidden="true"' : ''; ?>>
-						<?php foreach ( $this->stats() as $stat ) : ?>
-							<li>
-								<span class="bwstrat-ticker__figure"><?php echo esc_html( $stat['figure'] ); ?></span>
-								<span class="bwstrat-ticker__label"><?php echo esc_html( $stat['label'] ); ?></span>
-							</li>
-						<?php endforeach; ?>
-					</ul>
-				<?php endfor; ?>
 			</div>
 		</section>
 		<?php

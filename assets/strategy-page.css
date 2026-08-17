@@ -440,60 +440,6 @@
 	font-size: 16px;
 }
 
-/* --- Stats ticker -------------------------------------------------------- */
-
-.bwstrat-ticker {
-	padding: 22px 0;
-	background: #fff;
-	border-top: 3px solid var(--bwstrat-blue);
-	border-bottom: 3px solid var(--bwstrat-blue);
-	overflow: hidden;
-}
-
-.bwstrat-ticker__track {
-	display: flex;
-	width: max-content;
-	animation: bwstrat-ticker-scroll 32s linear infinite;
-}
-
-.bwstrat-ticker__list {
-	display: flex;
-	align-items: center;
-	gap: 56px;
-	margin: 0;
-	padding: 0 28px;
-	list-style: none;
-}
-
-.bwstrat-ticker__list li {
-	display: flex;
-	align-items: baseline;
-	gap: 10px;
-	white-space: nowrap;
-}
-
-.bwstrat-ticker__figure {
-	color: var(--bwstrat-stat);
-	font-size: clamp(24px, 3vw, 34px);
-	font-weight: 700;
-}
-
-.bwstrat-ticker__label {
-	color: var(--bwstrat-blue);
-	font-size: clamp(24px, 3vw, 34px);
-	font-weight: 700;
-}
-
-@keyframes bwstrat-ticker-scroll {
-	from {
-		transform: translateX(0);
-	}
-
-	to {
-		transform: translateX(-50%);
-	}
-}
-
 /* --- Responsive ---------------------------------------------------------- */
 
 @media (max-width: 1024px) {
@@ -542,12 +488,7 @@
 	}
 }
 
-/* A looping marquee is motion for its own sake — stop it on request. */
 @media (prefers-reduced-motion: reduce) {
-	.bwstrat-ticker__track {
-		animation: none;
-	}
-
 	.bwstrat-btn {
 		transition: none;
 	}
