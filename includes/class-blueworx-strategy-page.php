@@ -203,7 +203,7 @@ final class BlueWorx_Strategy_Page {
 				width="1920"
 				height="976"
 			>
-			<div class="bwstrat-hero__inner bwstrat-shell">
+			<div class="bwstrat-hero__inner bwstrat-shell bwstrat-shell--wide">
 				<nav class="bwstrat-crumbs" aria-label="<?php esc_attr_e( 'Breadcrumb', 'blueworx-client-wso' ); ?>">
 					<a href="<?php echo esc_url( home_url( '/' ) ); ?>"><?php esc_html_e( 'Home', 'blueworx-client-wso' ); ?></a>
 					<span aria-hidden="true">›</span>
