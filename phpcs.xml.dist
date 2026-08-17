@@ -1,0 +1,86 @@
+<?xml version="1.0"?>
+<ruleset name="BlueWorxClientWSO">
+	<description>
+		WordPress Coding Standards for the WSO plugin. The full WordPress standard,
+		with the sniffs below tuned to what this plugin actually is: a single-client
+		plugin with its own prefix, talking to ACF, LearnDash and the DataTalks API.
+	</description>
+
+	<arg name="extensions" value="php"/>
+	<arg name="colors"/>
+	<arg value="sp"/>
+	<arg name="parallel" value="8"/>
+
+	<!-- What gets linted: the plugin's own runtime code, nothing else. -->
+	<file>blueworx-client-wso.php</file>
+	<file>uninstall.php</file>
+	<file>includes</file>
+
+	<exclude-pattern>*/vendor/*</exclude-pattern>
+	<exclude-pattern>*/node_modules/*</exclude-pattern>
+	<exclude-pattern>*/.wp-test/*</exclude-pattern>
+	<exclude-pattern>*/tests/*</exclude-pattern>
+
+	<rule ref="WordPress">
+		<!--
+			Yoda conditions. Excluded deliberately, and it is the one WPCS rule this
+			project does not follow. The sniff has no auto-fixer, so adopting it means
+			reversing ~140 conditions by hand across working, shipped code — a change
+			with no effect on behaviour and a real chance of introducing a bug in a
+			plugin that runs live user syncs. The accident it guards against
+			(`if ( $x = 1 )`) is caught by every modern editor and by PHP itself.
+		-->
+		<exclude name="WordPress.PHP.YodaConditions"/>
+
+		<!--
+			Docblock completeness. This plugin documents the things a reader cannot
+			infer — class purpose, non-obvious methods, the reasons behind the WSO
+			role and banner rules — but does not carry a full @param/@return block on
+			every small private helper. Requiring one on all ~100 existing methods
+			would add several hundred lines restating the signature. The sniffs that
+			catch a *wrong* or malformed docblock stay on below.
+		-->
+		<exclude name="Squiz.Commenting.FunctionComment.Missing"/>
+		<exclude name="Squiz.Commenting.FunctionComment.MissingParamTag"/>
+		<exclude name="Squiz.Commenting.FunctionComment.MissingParamComment"/>
+		<exclude name="Squiz.Commenting.ClassComment.Missing"/>
+		<exclude name="Squiz.Commenting.FileComment.Missing"/>
+		<exclude name="Squiz.Commenting.FileComment.MissingPackageTag"/>
+		<exclude name="Generic.Commenting.DocComment.MissingShort"/>
+
+		<!--
+			Sentence-case and full-stop rules on comment text. Style only, and the
+			existing comments are the most useful thing in the file.
+		-->
+		<exclude name="Generic.Commenting.DocComment.ShortNotCapital"/>
+		<exclude name="Generic.Commenting.DocComment.LongNotCapital"/>
+		<exclude name="Squiz.Commenting.InlineComment.InvalidEndChar"/>
+	</rule>
+
+	<!-- The plugin's own prefixes, for the global-namespace sniff. -->
+	<rule ref="WordPress.NamingConventions.PrefixAllGlobals">
+		<properties>
+			<property name="prefixes" type="array">
+				<element value="BlueWorx"/>
+				<element value="blueworx"/>
+				<element value="BLUEWORX_CLIENT_WSO"/>
+			</property>
+		</properties>
+	</rule>
+
+	<!-- The single text domain this plugin ships. -->
+	<rule ref="WordPress.WP.I18n">
+		<properties>
+			<property name="text_domain" type="array">
+				<element value="blueworx-client-wso"/>
+			</property>
+		</properties>
+	</rule>
+
+	<!-- Minimum supported WordPress version, for the deprecation sniffs. -->
+	<config name="minimum_wp_version" value="5.8"/>
+
+	<!-- Minimum supported PHP version, matching the readme's Requires PHP. -->
+	<config name="testVersion" value="7.4-"/>
+	<rule ref="PHPCompatibilityWP"/>
+</ruleset>

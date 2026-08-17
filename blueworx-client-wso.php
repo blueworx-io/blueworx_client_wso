@@ -2,44 +2,50 @@
 /**
  * Plugin Name: BlueWorx Labs | World Squash Officiating
  * Description: Custom BlueWorx WordPress functions, including DataTalks user registration sync.
- * Version: 1.9.0
+ * Version: 1.10.3
  * Author: BlueWorx
  * License: GPLv2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain: blueworx-client-wso
  */
 
-if (!defined('ABSPATH')) {
-    exit;
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
 }
 
-define('BLUEWORX_CLIENT_WSO_VERSION', '1.9.0');
-define('BLUEWORX_CLIENT_WSO_FILE', __FILE__);
-define('BLUEWORX_CLIENT_WSO_DIR', plugin_dir_path(__FILE__));
-define('BLUEWORX_CLIENT_WSO_URL', plugin_dir_url(__FILE__));
+define( 'BLUEWORX_CLIENT_WSO_VERSION', '1.10.3' );
+define( 'BLUEWORX_CLIENT_WSO_FILE', __FILE__ );
+define( 'BLUEWORX_CLIENT_WSO_DIR', plugin_dir_path( __FILE__ ) );
+define( 'BLUEWORX_CLIENT_WSO_URL', plugin_dir_url( __FILE__ ) );
 
 if (
-    class_exists('BlueWorx_DataTalks_Sync', false)
-    || class_exists('BlueWorx_WSO_Enhancements', false)
-    || class_exists('BlueWorx_User_Database', false)
+	class_exists( 'BlueWorx_DataTalks_Sync', false )
+	|| class_exists( 'BlueWorx_WSO_Enhancements', false )
+	|| class_exists( 'BlueWorx_User_Database', false )
 ) {
-    add_action('admin_notices', static function (): void {
-        if (!current_user_can('manage_options')) {
-            return;
-        }
+	add_action(
+		'admin_notices',
+		static function (): void {
+			if ( ! current_user_can( 'manage_options' ) ) {
+				return;
+			}
 
-        echo '<div class="notice notice-warning"><p>';
-        echo esc_html__('A second copy of Blueworx - WSO Enhancements was detected. Keep only the blueworx-client-wso plugin folder.', 'blueworx-client-wso');
-        echo '</p></div>';
-    });
+			echo '<div class="notice notice-warning"><p>';
+			echo esc_html__( 'A second copy of Blueworx - WSO Enhancements was detected. Keep only the blueworx-client-wso plugin folder.', 'blueworx-client-wso' );
+			echo '</p></div>';
+		}
+	);
 
-    return;
+	return;
 }
 
 require_once __DIR__ . '/includes/trait-blueworx-admin-settings-style.php';
 require_once __DIR__ . '/includes/class-blueworx-config.php';
 require_once __DIR__ . '/includes/class-blueworx-course-catalog.php';
 require_once __DIR__ . '/includes/class-blueworx-feature-registry.php';
+require_once __DIR__ . '/includes/class-blueworx-banners.php';
+require_once __DIR__ . '/includes/class-blueworx-banner-visibility.php';
+require_once __DIR__ . '/includes/class-blueworx-banner-renderer.php';
 require_once __DIR__ . '/includes/class-blueworx-datatalks-sync.php';
 require_once __DIR__ . '/includes/class-blueworx-wso-enhancements.php';
 require_once __DIR__ . '/includes/trait-blueworx-acf-reader.php';
@@ -61,4 +67,5 @@ new BlueWorx_Federation_API();
 new BlueWorx_User_Screen();
 new BlueWorx_Frontend();
 new BlueWorx_Reporting();
-register_activation_hook(BLUEWORX_CLIENT_WSO_FILE, ['BlueWorx_Reporting', 'activate']);
+new BlueWorx_Banners();
+register_activation_hook( BLUEWORX_CLIENT_WSO_FILE, array( 'BlueWorx_Reporting', 'activate' ) );
