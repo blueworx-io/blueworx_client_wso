@@ -4,7 +4,7 @@
   "private": true,
   "description": "BlueWorx Labs | World Squash Officiating — custom WordPress plugin.",
   "scripts": {
-    "lint": "composer lint",
+    "lint": "echo \"PHP is linted by PHPCS — run 'composer lint' (config: phpcs.xml.dist). Enforced by the PHPCS step in CI, which installs Composer itself. No JS lint configured.\"",
     "build": "echo \"No build step — the plugin ships as plain PHP, JS and CSS\" && exit 0",
     "build:zip": "bash bin/build-zip.sh",
     "test": "playwright test --reporter=list,json",
