@@ -1,2 +1,13 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Never line-ending-normalise binary assets. Git's own detection already
+# handles these, but saying so explicitly means a mis-detected file cannot be
+# silently corrupted on checkout.
+*.jpg binary
+*.jpeg binary
+*.png binary
+*.gif binary
+*.ico binary
+*.woff binary
+*.woff2 binary

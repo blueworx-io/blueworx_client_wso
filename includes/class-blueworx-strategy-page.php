@@ -1,0 +1,465 @@
+<?php
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * The WSO Strategy 2025–2028 page — the first page built in code rather than
+ * in the page builder.
+ *
+ * It renders inside the active theme (get_header() / get_footer()), so the site
+ * header, navigation and footer stay exactly as they are; only the page body
+ * belongs to this class. Its address and its on/off switch live on the Content
+ * screen — see BlueWorx_Content.
+ *
+ * Switched off, no rewrite rule is registered at all, so the address is not a
+ * page WordPress knows about and a visitor gets a real 404 rather than an empty
+ * shell that answers 200 to search engines.
+ */
+final class BlueWorx_Strategy_Page {
+
+	public const PAGE_KEY = 'wso_strategy';
+
+	/**
+	 * The strategy documents. Both are still to be supplied — until one is set,
+	 * its buttons render in a disabled state rather than as a dead link.
+	 */
+	private const FULL_STRATEGY_URL = '';
+	private const SUMMARY_URL       = '';
+
+	/** Where "partner with us" and "contact the team" go until there is a form. */
+	private const CONTACT_EMAIL = 'info@worldsquashofficiating.com';
+
+	private const PRIORITIES_ANCHOR = '#wso-strategy-priorities';
+
+	public function __construct( bool $test_mode = false ) {
+		if ( $test_mode ) {
+			return;
+		}
+
+		add_action( 'init', array( $this, 'register_route' ) );
+		add_filter( 'query_vars', array( $this, 'register_query_var' ) );
+		add_action( 'template_redirect', array( $this, 'maybe_render' ) );
+	}
+
+	public function register_route(): void {
+		if ( BlueWorx_Content::is_enabled( self::PAGE_KEY ) ) {
+			$slug = BlueWorx_Content::slug( self::PAGE_KEY );
+			add_rewrite_rule(
+				'^' . $slug . '/?$',
+				'index.php?' . BlueWorx_Content::query_var( self::PAGE_KEY ) . '=1',
+				'top'
+			);
+		}
+
+		BlueWorx_Content::maybe_flush_routes();
+	}
+
+	public function register_query_var( array $vars ): array {
+		$vars[] = BlueWorx_Content::query_var( self::PAGE_KEY );
+
+		return $vars;
+	}
+
+	public function maybe_render(): void {
+		if ( ! get_query_var( BlueWorx_Content::query_var( self::PAGE_KEY ) ) ) {
+			return;
+		}
+
+		// Belt and braces: the rule is not registered while the page is off, but
+		// a cached rewrite rule could still route here before the flush lands.
+		if ( ! BlueWorx_Content::is_enabled( self::PAGE_KEY ) ) {
+			return;
+		}
+
+		$this->enqueue_assets();
+
+		add_filter( 'document_title_parts', array( $this, 'filter_title' ) );
+		add_filter( 'body_class', array( $this, 'filter_body_class' ) );
+
+		get_header();
+		$this->render_body();
+		get_footer();
+		exit;
+	}
+
+	/**
+	 * @param array<string, string> $parts
+	 * @return array<string, string>
+	 */
+	public function filter_title( array $parts ): array {
+		$parts['title'] = __( 'WSO Strategy 2025–2028', 'blueworx-client-wso' );
+
+		return $parts;
+	}
+
+	/**
+	 * @param array $classes Body classes WordPress has built so far.
+	 * @return array
+	 */
+	public function filter_body_class( array $classes ): array {
+		$classes[] = 'blueworx-strategy';
+
+		return $classes;
+	}
+
+	private function enqueue_assets(): void {
+		wp_enqueue_style(
+			'blueworx-strategy-page',
+			BLUEWORX_CLIENT_WSO_URL . 'assets/strategy-page.css',
+			array(),
+			BLUEWORX_CLIENT_WSO_VERSION
+		);
+	}
+
+	private function image_url( string $file ): string {
+		return BLUEWORX_CLIENT_WSO_URL . 'assets/images/' . $file;
+	}
+
+	/**
+	 * One button. An empty $url renders a disabled control instead of a link,
+	 * so a document that has not been supplied yet cannot ship as a dead link.
+	 */
+	private function button( string $label, string $url, string $style = 'primary' ): string {
+		$classes = 'bwstrat-btn bwstrat-btn--' . $style;
+
+		if ( $url === '' ) {
+			return sprintf(
+				'<span class="%s bwstrat-btn--disabled" aria-disabled="true" title="%s">%s</span>',
+				esc_attr( $classes ),
+				esc_attr__( 'Coming soon', 'blueworx-client-wso' ),
+				esc_html( $label )
+			);
+		}
+
+		return sprintf(
+			'<a class="%s" href="%s">%s</a>',
+			esc_attr( $classes ),
+			esc_url( $url ),
+			esc_html( $label )
+		);
+	}
+
+	private function contact_url(): string {
+		return 'mailto:' . self::CONTACT_EMAIL;
+	}
+
+	private function render_body(): void {
+		?>
+		<main class="bwstrat" id="wso-strategy">
+			<?php
+			$this->render_hero();
+			$this->render_vision();
+			$this->render_priorities();
+			$this->render_delivers();
+			$this->render_closing();
+			$this->render_ticker();
+			?>
+		</main>
+		<?php
+	}
+
+	private function render_hero(): void {
+		?>
+		<section class="bwstrat-hero" aria-labelledby="bwstrat-hero-title">
+			<img
+				class="bwstrat-hero__image"
+				src="<?php echo esc_url( $this->image_url( 'strategy-hero.jpg' ) ); ?>"
+				alt="<?php esc_attr_e( 'A WSO referee officiating a match', 'blueworx-client-wso' ); ?>"
+				width="1920"
+				height="976"
+			>
+			<div class="bwstrat-hero__inner bwstrat-shell">
+				<nav class="bwstrat-crumbs" aria-label="<?php esc_attr_e( 'Breadcrumb', 'blueworx-client-wso' ); ?>">
+					<a href="<?php echo esc_url( home_url( '/' ) ); ?>"><?php esc_html_e( 'Home', 'blueworx-client-wso' ); ?></a>
+					<span aria-hidden="true">›</span>
+					<span><?php esc_html_e( 'About', 'blueworx-client-wso' ); ?></span>
+					<span aria-hidden="true">›</span>
+					<span class="bwstrat-crumbs__current"><?php esc_html_e( 'WSO Strategy 2025–2028', 'blueworx-client-wso' ); ?></span>
+				</nav>
+
+				<p class="bwstrat-eyebrow bwstrat-eyebrow--yellow">
+					<?php esc_html_e( 'Know the rules. Raise the standard.', 'blueworx-client-wso' ); ?>
+				</p>
+
+				<h1 class="bwstrat-hero__title" id="bwstrat-hero-title">
+					<?php esc_html_e( 'For referees. For players.', 'blueworx-client-wso' ); ?>
+					<span><?php esc_html_e( 'For national federations. For fans.', 'blueworx-client-wso' ); ?></span>
+				</h1>
+
+				<p class="bwstrat-hero__lede">
+					<?php esc_html_e( 'The World Squash Officiating strategy for 2025–2028 — one global standard for officiating education, development and performance.', 'blueworx-client-wso' ); ?>
+				</p>
+
+				<p class="bwstrat-actions">
+					<?php
+					// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- button() escapes every part it renders.
+					echo $this->button( __( 'Read the strategy', 'blueworx-client-wso' ), self::PRIORITIES_ANCHOR );
+					// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- button() escapes every part it renders.
+					echo $this->button( __( 'Download summary', 'blueworx-client-wso' ), self::SUMMARY_URL, 'ghost' );
+					?>
+				</p>
+			</div>
+		</section>
+		<?php
+	}
+
+	private function render_vision(): void {
+		?>
+		<section class="bwstrat-vision" aria-labelledby="bwstrat-vision-title">
+			<div class="bwstrat-shell bwstrat-centred">
+				<p class="bwstrat-eyebrow bwstrat-eyebrow--yellow"><?php esc_html_e( 'The vision', 'blueworx-client-wso' ); ?></p>
+				<h2 class="bwstrat-vision__title" id="bwstrat-vision-title">
+					<?php esc_html_e( 'To establish squash officiating as a globally standardised, inclusive, and respected practice that advances the sport at all levels through excellence and innovation.', 'blueworx-client-wso' ); ?>
+				</h2>
+				<p class="bwstrat-actions bwstrat-actions--centred">
+					<?php
+					// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- button() escapes every part it renders.
+					echo $this->button( __( 'Our four pillars', 'blueworx-client-wso' ), self::PRIORITIES_ANCHOR, 'ghost' );
+					// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- button() escapes every part it renders.
+					echo $this->button( __( 'Partner with WSO', 'blueworx-client-wso' ), $this->contact_url(), 'ghost' );
+					?>
+				</p>
+			</div>
+		</section>
+		<?php
+	}
+
+	/**
+	 * The four strategic priorities, in the order they carry the plan.
+	 *
+	 * @return list<array{image: string, title: string, body: string}>
+	 */
+	private function pillars(): array {
+		return array(
+			array(
+				'image' => 'strategy-pillar-01.jpg',
+				'title' => __( 'Officials', 'blueworx-client-wso' ),
+				'body'  => __( 'WSO works to create clear development pathways which develop quality officiating from grassroots to elite levels, leveraging the Olympic cycle and building international networks.', 'blueworx-client-wso' ),
+			),
+			array(
+				'image' => 'strategy-pillar-02.jpg',
+				'title' => __( 'Partnerships', 'blueworx-client-wso' ),
+				'body'  => __( 'Building stronger collaboration with Continental Federations and Member National Federations to enable consistent delivery of officiating pathways, driving global development and knowledge sharing in officiating structures.', 'blueworx-client-wso' ),
+			),
+			array(
+				'image' => 'strategy-pillar-03.jpg',
+				'title' => __( 'Organisation', 'blueworx-client-wso' ),
+				'body'  => __( 'Advancing our team capability through established systems and technology, enabling WSO to continue utilising its expertise in delivering high-quality education and referee performance, while establishing sustainable financial models.', 'blueworx-client-wso' ),
+			),
+			array(
+				'image' => 'strategy-pillar-04.jpg',
+				'title' => __( 'Products', 'blueworx-client-wso' ),
+				'body'  => __( 'Delivering education and development through multiple channels, WSO’s digital platforms offer federations, referees and players extensive value in understanding and improving officiating standards.', 'blueworx-client-wso' ),
+			),
+		);
+	}
+
+	private function render_priorities(): void {
+		?>
+		<section class="bwstrat-priorities" id="wso-strategy-priorities" aria-labelledby="bwstrat-priorities-title">
+			<div class="bwstrat-shell">
+				<div class="bwstrat-centred">
+					<p class="bwstrat-eyebrow bwstrat-eyebrow--blue"><?php esc_html_e( 'The strategy', 'blueworx-client-wso' ); ?></p>
+					<h2 class="bwstrat-section-title" id="bwstrat-priorities-title"><?php esc_html_e( 'Strategic priorities', 'blueworx-client-wso' ); ?></h2>
+					<p class="bwstrat-section-lede">
+						<?php esc_html_e( 'Four priorities carry the 2025–2028 plan: officials, partnerships, organisation and products — each with its own owners, milestones and measures of success.', 'blueworx-client-wso' ); ?>
+					</p>
+				</div>
+
+				<ol class="bwstrat-pillars">
+					<?php foreach ( $this->pillars() as $index => $pillar ) : ?>
+						<li class="bwstrat-pillar">
+							<div class="bwstrat-pillar__media">
+								<img
+									src="<?php echo esc_url( $this->image_url( $pillar['image'] ) ); ?>"
+									alt=""
+									width="584"
+									height="388"
+									loading="lazy"
+								>
+								<span class="bwstrat-pillar__index">
+									<?php
+									printf(
+										/* translators: %s: two-digit pillar number, e.g. 01. */
+										esc_html__( 'Pillar %s', 'blueworx-client-wso' ),
+										esc_html( str_pad( (string) ( $index + 1 ), 2, '0', STR_PAD_LEFT ) )
+									);
+									?>
+								</span>
+							</div>
+							<div class="bwstrat-pillar__body">
+								<h3 class="bwstrat-pillar__title"><?php echo esc_html( $pillar['title'] ); ?></h3>
+								<p><?php echo esc_html( $pillar['body'] ); ?></p>
+							</div>
+						</li>
+					<?php endforeach; ?>
+				</ol>
+			</div>
+		</section>
+		<?php
+	}
+
+	/**
+	 * What WSO delivers, as the design's vertical timeline.
+	 *
+	 * @return list<array{title: string, body: string, accent: bool}>
+	 */
+	private function deliverables(): array {
+		return array(
+			array(
+				'title'  => __( 'Education and Development', 'blueworx-client-wso' ),
+				'body'   => __( 'World-class, expert-led training and continuous professional development, from entry-level to the world stage.', 'blueworx-client-wso' ),
+				'accent' => false,
+			),
+			array(
+				'title'  => __( 'Federation Support', 'blueworx-client-wso' ),
+				'body'   => __( 'Partnership with federations on officiating structures and referee development, aligned with global standards.', 'blueworx-client-wso' ),
+				'accent' => false,
+			),
+			array(
+				'title'  => __( 'Performance and Standards', 'blueworx-client-wso' ),
+				'body'   => __( 'Quality control and levelling for Level 4 and 5 officials, upholding high-performance standards at the elite level.', 'blueworx-client-wso' ),
+				'accent' => false,
+			),
+			array(
+				'title'  => __( 'Selection and Appointments', 'blueworx-client-wso' ),
+				'body'   => __( 'Official appointing body for PSA Squash Tour World Events and Major World Squash Championships.', 'blueworx-client-wso' ),
+				'accent' => false,
+			),
+			array(
+				'title'  => __( 'Systems and Technology', 'blueworx-client-wso' ),
+				'body'   => __( 'Digital platforms supporting the education, development and appointment of officials worldwide.', 'blueworx-client-wso' ),
+				'accent' => true,
+			),
+		);
+	}
+
+	private function render_delivers(): void {
+		?>
+		<section class="bwstrat-delivers" aria-labelledby="bwstrat-delivers-title">
+			<div class="bwstrat-delivers__grid">
+				<div class="bwstrat-delivers__content">
+					<p class="bwstrat-eyebrow bwstrat-eyebrow--yellow"><?php esc_html_e( 'Delivery', 'blueworx-client-wso' ); ?></p>
+					<h2 class="bwstrat-section-title bwstrat-section-title--light" id="bwstrat-delivers-title">
+						<?php esc_html_e( 'What WSO delivers', 'blueworx-client-wso' ); ?>
+					</h2>
+					<p class="bwstrat-section-lede bwstrat-section-lede--light">
+						<?php esc_html_e( 'WSO delivers the systems, standards and expertise that ensure high-quality officiating education across the global game — raising the standard of officiating and achieving standardisation in referee education worldwide.', 'blueworx-client-wso' ); ?>
+					</p>
+
+					<ul class="bwstrat-timeline">
+						<?php foreach ( $this->deliverables() as $item ) : ?>
+							<li class="bwstrat-timeline__item">
+								<img
+									class="bwstrat-timeline__marker"
+									src="<?php echo esc_url( $this->image_url( $item['accent'] ? 'strategy-tick-alt.svg' : 'strategy-tick.svg' ) ); ?>"
+									alt=""
+									width="26"
+									height="26"
+									loading="lazy"
+								>
+								<div>
+									<h3 class="bwstrat-timeline__title"><?php echo esc_html( $item['title'] ); ?></h3>
+									<p class="bwstrat-timeline__body"><?php echo esc_html( $item['body'] ); ?></p>
+								</div>
+							</li>
+						<?php endforeach; ?>
+					</ul>
+
+					<p class="bwstrat-delivers__note">
+						<?php esc_html_e( 'Continental and Member National Federations remain central to delivery — responsible for recruiting and developing officials at Levels 0–3, in line with WSO’s framework.', 'blueworx-client-wso' ); ?>
+					</p>
+
+					<p class="bwstrat-actions">
+						<?php
+						// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- button() escapes every part it renders.
+						echo $this->button( __( 'Read the full strategy', 'blueworx-client-wso' ), self::FULL_STRATEGY_URL );
+						?>
+					</p>
+				</div>
+
+				<div class="bwstrat-delivers__media" aria-hidden="true">
+					<img
+						src="<?php echo esc_url( $this->image_url( 'strategy-delivers.jpg' ) ); ?>"
+						alt=""
+						width="1100"
+						height="1604"
+						loading="lazy"
+					>
+				</div>
+			</div>
+		</section>
+		<?php
+	}
+
+	private function render_closing(): void {
+		?>
+		<section class="bwstrat-closing" aria-labelledby="bwstrat-closing-title">
+			<div class="bwstrat-shell bwstrat-centred">
+				<h2 class="bwstrat-closing__title" id="bwstrat-closing-title">
+					<?php esc_html_e( 'One global standard for officiating — delivered through education, development and partnership at every level of the game.', 'blueworx-client-wso' ); ?>
+				</h2>
+				<p class="bwstrat-closing__lede">
+					<?php esc_html_e( 'Read the full 2025–2028 strategy, or talk to us about delivering it in your region.', 'blueworx-client-wso' ); ?>
+				</p>
+				<p class="bwstrat-actions bwstrat-actions--centred">
+					<?php
+					// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- button() escapes every part it renders.
+					echo $this->button( __( 'Download the strategy', 'blueworx-client-wso' ), self::FULL_STRATEGY_URL );
+					// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- button() escapes every part it renders.
+					echo $this->button( __( 'Contact the WSO team', 'blueworx-client-wso' ), $this->contact_url(), 'ghost' );
+					?>
+				</p>
+			</div>
+		</section>
+		<?php
+	}
+
+	/**
+	 * The headline figures, scrolling. The list is rendered twice so the
+	 * animation can loop without a visible seam.
+	 *
+	 * @return list<array{figure: string, label: string}>
+	 */
+	private function stats(): array {
+		return array(
+			array(
+				'figure' => '4',
+				'label'  => __( 'Pillars', 'blueworx-client-wso' ),
+			),
+			array(
+				'figure' => '2025–28',
+				'label'  => __( 'Cycle', 'blueworx-client-wso' ),
+			),
+			array(
+				'figure' => '106+',
+				'label'  => __( 'Countries', 'blueworx-client-wso' ),
+			),
+			array(
+				'figure' => '13,000',
+				'label'  => __( 'Users', 'blueworx-client-wso' ),
+			),
+		);
+	}
+
+	private function render_ticker(): void {
+		?>
+		<section class="bwstrat-ticker" aria-label="<?php esc_attr_e( 'WSO in numbers', 'blueworx-client-wso' ); ?>">
+			<div class="bwstrat-ticker__track">
+				<?php for ( $pass = 0; $pass < 2; $pass++ ) : ?>
+					<ul class="bwstrat-ticker__list" <?php echo $pass > 0 ? 'aria-hidden="true"' : ''; ?>>
+						<?php foreach ( $this->stats() as $stat ) : ?>
+							<li>
+								<span class="bwstrat-ticker__figure"><?php echo esc_html( $stat['figure'] ); ?></span>
+								<span class="bwstrat-ticker__label"><?php echo esc_html( $stat['label'] ); ?></span>
+							</li>
+						<?php endforeach; ?>
+					</ul>
+				<?php endfor; ?>
+			</div>
+		</section>
+		<?php
+	}
+}

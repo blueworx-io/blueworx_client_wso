@@ -1,0 +1,554 @@
+/**
+ * WSO Strategy 2025-2028 page.
+ *
+ * The page renders inside the active theme, so everything here is namespaced
+ * under .bwstrat and sets its own type and colour rather than inheriting the
+ * theme's. Sections break out of whatever container the theme's header opened,
+ * using the negative-margin full-bleed trick, so the bands run edge to edge.
+ */
+
+.bwstrat {
+	--bwstrat-navy: #011d3e;
+	--bwstrat-navy-deep: #061229;
+	--bwstrat-blue: #23aaff;
+	--bwstrat-yellow: #f4e725;
+	--bwstrat-ink: #4a4a4a;
+	--bwstrat-mist: #cfd3e2;
+	--bwstrat-light: #e6e6e6;
+	--bwstrat-muted: #b9bfda;
+	--bwstrat-note: #9aa3c4;
+	--bwstrat-stat: #1a2140;
+	--bwstrat-shell: 1200px;
+
+	box-sizing: border-box;
+	overflow-x: clip;
+	font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+	line-height: 1.5;
+}
+
+.bwstrat *,
+.bwstrat *::before,
+.bwstrat *::after {
+	box-sizing: inherit;
+}
+
+/* Each band runs the full width of the viewport, whatever the theme wraps
+   this markup in. max-width keeps a scrollbar from causing sideways scroll. */
+.bwstrat > section {
+	width: 100vw;
+	max-width: 100vw;
+	margin-left: calc(50% - 50vw);
+	position: relative;
+}
+
+.bwstrat-shell {
+	width: 100%;
+	max-width: var(--bwstrat-shell);
+	margin: 0 auto;
+	padding: 0 24px;
+}
+
+.bwstrat-centred {
+	text-align: center;
+}
+
+.bwstrat p {
+	margin: 0 0 16px;
+}
+
+.bwstrat-eyebrow {
+	margin: 0 0 12px;
+	font-size: 14px;
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+
+.bwstrat-eyebrow--yellow {
+	color: var(--bwstrat-yellow);
+}
+
+.bwstrat-eyebrow--blue {
+	color: var(--bwstrat-blue);
+}
+
+.bwstrat-section-title {
+	margin: 0 0 20px;
+	color: var(--bwstrat-navy);
+	font-size: clamp(30px, 4vw, 44px);
+	font-weight: 700;
+	line-height: 1.1;
+	letter-spacing: 0.01em;
+	text-transform: uppercase;
+}
+
+.bwstrat-section-title--light {
+	color: #fff;
+}
+
+.bwstrat-section-lede {
+	max-width: 720px;
+	margin: 0 auto 8px;
+	color: var(--bwstrat-ink);
+	font-size: 16px;
+}
+
+.bwstrat-section-lede--light {
+	max-width: 640px;
+	margin-left: 0;
+	color: var(--bwstrat-light);
+}
+
+/* --- Buttons ------------------------------------------------------------- */
+
+.bwstrat-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 16px;
+	margin: 32px 0 0;
+}
+
+.bwstrat-actions--centred {
+	justify-content: center;
+}
+
+.bwstrat-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 48px;
+	padding: 12px 28px;
+	border-radius: 6px;
+	font-size: 15px;
+	font-weight: 500;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	text-decoration: none;
+	transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.bwstrat-btn--primary {
+	background: var(--bwstrat-blue);
+	border: 2px solid var(--bwstrat-blue);
+	color: #001225;
+}
+
+.bwstrat-btn--primary:hover,
+.bwstrat-btn--primary:focus {
+	background: #4cbcff;
+	border-color: #4cbcff;
+	color: #001225;
+}
+
+.bwstrat-btn--ghost {
+	background: transparent;
+	border: 2px solid rgba(255, 255, 255, 0.55);
+	color: #fff;
+}
+
+.bwstrat-btn--ghost:hover,
+.bwstrat-btn--ghost:focus {
+	border-color: var(--bwstrat-blue);
+	color: var(--bwstrat-blue);
+}
+
+/* A document that has not been supplied yet: visibly present, not clickable. */
+.bwstrat-btn--disabled {
+	opacity: 0.45;
+	cursor: not-allowed;
+}
+
+.bwstrat-btn:focus-visible {
+	outline: 3px solid var(--bwstrat-yellow);
+	outline-offset: 3px;
+}
+
+/* --- Hero ---------------------------------------------------------------- */
+
+.bwstrat-hero {
+	display: flex;
+	align-items: flex-end;
+	min-height: min(737px, 88vh);
+	padding: 120px 0 64px;
+	background: var(--bwstrat-navy-deep);
+	color: #fff;
+	isolation: isolate;
+}
+
+.bwstrat-hero__image {
+	position: absolute;
+	inset: 0;
+	z-index: -2;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+/* Keeps the headline legible over any part of the photograph. */
+.bwstrat-hero::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	background: linear-gradient(
+		100deg,
+		rgba(1, 18, 40, 0.94) 0%,
+		rgba(1, 18, 40, 0.82) 42%,
+		rgba(1, 18, 40, 0.45) 100%
+	);
+}
+
+.bwstrat-hero__inner {
+	position: relative;
+}
+
+.bwstrat-crumbs {
+	margin-bottom: 20px;
+	color: var(--bwstrat-mist);
+	font-size: 13px;
+}
+
+.bwstrat-crumbs a {
+	color: var(--bwstrat-mist);
+	text-decoration: none;
+}
+
+.bwstrat-crumbs a:hover {
+	text-decoration: underline;
+}
+
+.bwstrat-crumbs span {
+	margin: 0 4px;
+}
+
+.bwstrat-crumbs__current {
+	color: #fff;
+}
+
+/* Wide enough that "For national federations. For fans." holds one line at the
+   design's 48px, as it does in the design. */
+.bwstrat-hero__title {
+	max-width: 1060px;
+	margin: 0 0 20px;
+	color: #fff;
+	font-size: clamp(30px, 5vw, 48px);
+	font-weight: 700;
+	line-height: 1.12;
+	text-transform: uppercase;
+}
+
+.bwstrat-hero__title span {
+	display: block;
+}
+
+.bwstrat-hero__lede {
+	max-width: 560px;
+	color: var(--bwstrat-light);
+	font-size: 16px;
+}
+
+/* --- The vision ---------------------------------------------------------- */
+
+.bwstrat-vision {
+	padding: 88px 0;
+	background: var(--bwstrat-navy);
+	border-bottom: 2px solid var(--bwstrat-blue);
+}
+
+.bwstrat-vision__title {
+	max-width: 1040px;
+	margin: 0 auto;
+	color: #fff;
+	font-size: clamp(22px, 2.6vw, 32px);
+	font-weight: 700;
+	line-height: 1.35;
+}
+
+/* --- Strategic priorities ------------------------------------------------ */
+
+.bwstrat-priorities {
+	padding: 84px 0;
+	background: #fff;
+	border-bottom: 2px solid var(--bwstrat-blue);
+}
+
+.bwstrat-pillars {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 24px;
+	margin: 48px 0 0;
+	padding: 0;
+	list-style: none;
+	counter-reset: none;
+}
+
+.bwstrat-pillar {
+	display: flex;
+	flex-direction: column;
+	background: #fff;
+	border: 1px solid #e4e8f2;
+	border-radius: 4px;
+	overflow: hidden;
+}
+
+.bwstrat-pillar__media {
+	position: relative;
+	aspect-ratio: 584 / 388;
+	background: var(--bwstrat-navy);
+}
+
+.bwstrat-pillar__media img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.bwstrat-pillar__index {
+	position: absolute;
+	left: 0;
+	bottom: 0;
+	right: 0;
+	padding: 10px 16px;
+	background: linear-gradient(to top, rgba(1, 18, 40, 0.95), rgba(1, 18, 40, 0));
+	color: #fff;
+	font-size: 14px;
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+
+.bwstrat-pillar__body {
+	padding: 20px 18px 24px;
+}
+
+.bwstrat-pillar__title {
+	margin: 0 0 10px;
+	color: var(--bwstrat-blue);
+	font-size: 23px;
+	font-weight: 700;
+	line-height: 1.2;
+}
+
+.bwstrat-pillar__body p {
+	margin: 0;
+	color: var(--bwstrat-ink);
+	font-size: 15px;
+}
+
+/* --- What WSO delivers --------------------------------------------------- */
+
+.bwstrat-delivers {
+	background: var(--bwstrat-navy);
+	border-bottom: 2px solid var(--bwstrat-blue);
+}
+
+.bwstrat-delivers__grid {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr);
+	align-items: stretch;
+}
+
+.bwstrat-delivers__content {
+	max-width: calc(var(--bwstrat-shell) / 2 + 24px);
+	margin-left: auto;
+	padding: 84px 48px 84px 24px;
+}
+
+.bwstrat-delivers__media img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	min-height: 100%;
+	object-fit: cover;
+}
+
+.bwstrat-timeline {
+	margin: 36px 0 28px;
+	padding: 0;
+	list-style: none;
+}
+
+.bwstrat-timeline__item {
+	position: relative;
+	display: grid;
+	grid-template-columns: 26px minmax(0, 1fr);
+	gap: 16px;
+	padding-bottom: 28px;
+}
+
+/* The line joining the markers, stopping at the last one. */
+.bwstrat-timeline__item:not(:last-child)::before {
+	content: "";
+	position: absolute;
+	left: 12px;
+	top: 30px;
+	bottom: 4px;
+	width: 2px;
+	background: rgba(35, 170, 255, 0.35);
+}
+
+.bwstrat-timeline__marker {
+	display: block;
+	width: 26px;
+	height: 26px;
+}
+
+.bwstrat-timeline__title {
+	margin: 0 0 6px;
+	color: #fff;
+	font-size: 17px;
+	font-weight: 700;
+	line-height: 1.3;
+}
+
+.bwstrat-timeline__body {
+	margin: 0;
+	color: var(--bwstrat-muted);
+	font-size: 14px;
+}
+
+.bwstrat-delivers__note {
+	max-width: 620px;
+	padding-top: 22px;
+	border-top: 1px solid rgba(154, 163, 196, 0.3);
+	color: var(--bwstrat-note);
+	font-size: 14px;
+}
+
+/* --- Closing call to action ---------------------------------------------- */
+
+.bwstrat-closing {
+	padding: 92px 0;
+	background: var(--bwstrat-navy-deep);
+	border-bottom: 2px solid var(--bwstrat-blue);
+}
+
+.bwstrat-closing__title {
+	max-width: 940px;
+	margin: 0 auto 20px;
+	color: #fff;
+	font-size: clamp(24px, 3.2vw, 36px);
+	font-weight: 700;
+	line-height: 1.3;
+}
+
+.bwstrat-closing__lede {
+	max-width: 620px;
+	margin: 0 auto;
+	color: var(--bwstrat-light);
+	font-size: 16px;
+}
+
+/* --- Stats ticker -------------------------------------------------------- */
+
+.bwstrat-ticker {
+	padding: 22px 0;
+	background: #fff;
+	border-top: 3px solid var(--bwstrat-blue);
+	border-bottom: 3px solid var(--bwstrat-blue);
+	overflow: hidden;
+}
+
+.bwstrat-ticker__track {
+	display: flex;
+	width: max-content;
+	animation: bwstrat-ticker-scroll 32s linear infinite;
+}
+
+.bwstrat-ticker__list {
+	display: flex;
+	align-items: center;
+	gap: 56px;
+	margin: 0;
+	padding: 0 28px;
+	list-style: none;
+}
+
+.bwstrat-ticker__list li {
+	display: flex;
+	align-items: baseline;
+	gap: 10px;
+	white-space: nowrap;
+}
+
+.bwstrat-ticker__figure {
+	color: var(--bwstrat-stat);
+	font-size: clamp(24px, 3vw, 34px);
+	font-weight: 700;
+}
+
+.bwstrat-ticker__label {
+	color: var(--bwstrat-blue);
+	font-size: clamp(24px, 3vw, 34px);
+	font-weight: 700;
+}
+
+@keyframes bwstrat-ticker-scroll {
+	from {
+		transform: translateX(0);
+	}
+
+	to {
+		transform: translateX(-50%);
+	}
+}
+
+/* --- Responsive ---------------------------------------------------------- */
+
+@media (max-width: 1024px) {
+	.bwstrat-pillars {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.bwstrat-delivers__grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.bwstrat-delivers__content {
+		max-width: var(--bwstrat-shell);
+		margin: 0 auto;
+		padding: 72px 24px 56px;
+	}
+
+	.bwstrat-delivers__media {
+		max-height: 420px;
+		overflow: hidden;
+	}
+
+	.bwstrat-delivers__media img {
+		min-height: 0;
+		object-position: center 30%;
+	}
+}
+
+@media (max-width: 640px) {
+	.bwstrat-pillars {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.bwstrat-hero {
+		padding: 96px 0 48px;
+	}
+
+	.bwstrat-vision,
+	.bwstrat-priorities,
+	.bwstrat-closing {
+		padding: 56px 0;
+	}
+
+	.bwstrat-actions .bwstrat-btn {
+		flex: 1 1 100%;
+	}
+}
+
+/* A looping marquee is motion for its own sake — stop it on request. */
+@media (prefers-reduced-motion: reduce) {
+	.bwstrat-ticker__track {
+		animation: none;
+	}
+
+	.bwstrat-btn {
+		transition: none;
+	}
+}

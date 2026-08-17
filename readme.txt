@@ -4,7 +4,7 @@ Tags: blueworx, users, api
 Requires at least: 5.8
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.10.3
+Stable tag: 1.11.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,6 +24,13 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 4. Open **BlueWorx Labs** in the main admin menu to view WSO role protections and toggle features.
 
 == Changelog ==
+
+= 1.11.0 =
+New page: WSO Strategy 2025–2028, at /wso-strategy/ — the vision, the four strategic priorities, what WSO delivers and the closing call to action, built in code from the design rather than in the page builder. It uses the site's own header and footer.
+
+New Content screen in the main admin menu, listing the pages the plugin serves. Each can be switched off or given a different address. A page switched off stops existing rather than showing an empty shell, and a changed address works straight away. An address already used by a WordPress page is refused with a message.
+
+The two "download the strategy" buttons are inactive until the PDF is supplied — they show greyed out rather than linking nowhere.
 
 = 1.10.3 =
 Housekeeping only — nothing changes on the site. The plugin now follows the shared BlueWorx project standard for linting, testing and packaging. The main plugin file is renamed to match the plugin folder, so WordPress switches the plugin off on update — reactivate it once under Plugins. Settings, banners and user data are untouched.
