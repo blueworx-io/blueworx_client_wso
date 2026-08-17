@@ -18,229 +18,233 @@
  * @package BlueWorx_Client_WSO
  */
 
-if (!defined('ABSPATH')) {
-    exit;
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
 }
 
-final class BlueWorx_Federation_API
-{
-    use BlueWorx_Acf_Reader;
+final class BlueWorx_Federation_API {
 
-    /**
-     * Default URL template for the LearnDash course-progress endpoint.
-     * Accepts one sprintf() integer placeholder for the WP user ID.
-     */
-    private const COURSE_PROGRESS_URL = 'https://worldsquashofficiating.com/wp-json/ldlms/v2/users/%d/course-progress';
+	use BlueWorx_Acf_Reader;
 
-    /**
-     * @param bool $test_mode When true, skip hook registration (for unit tests).
-     */
-    public function __construct(bool $test_mode = false)
-    {
-        if ($test_mode) {
-            return;
-        }
-        if (BlueWorx_Feature_Registry::enabled('federation_api')) {
-            add_action('rest_api_init', [$this, 'register_routes']);
-        }
-    }
+	/**
+	 * Default URL template for the LearnDash course-progress endpoint.
+	 * Accepts one sprintf() integer placeholder for the WP user ID.
+	 */
+	private const COURSE_PROGRESS_URL = 'https://worldsquashofficiating.com/wp-json/ldlms/v2/users/%d/course-progress';
 
-    /**
-     * Register the REST route.
-     */
-    public function register_routes(): void
-    {
-        register_rest_route('wso/v1', '/user-by-id', [
-            'methods'             => 'GET',
-            'callback'            => [$this, 'get_user_by_id'],
-            'permission_callback' => static function (): bool {
-                return current_user_can('manage_options');
-            },
-            'args' => [
-                'ngb_id' => [
-                    'required' => false,
-                    'type'     => 'string',
-                ],
-                'psa_membership_id' => [
-                    'required' => false,
-                    'type'     => 'string',
-                ],
-                'psa_membership_id_2025' => [
-                    'required' => false,
-                    'type'     => 'string',
-                ],
-            ],
-        ]);
-    }
+	/**
+	 * @param bool $test_mode When true, skip hook registration (for unit tests).
+	 */
+	public function __construct( bool $test_mode = false ) {
+		if ( $test_mode ) {
+			return;
+		}
+		if ( BlueWorx_Feature_Registry::enabled( 'federation_api' ) ) {
+			add_action( 'rest_api_init', array( $this, 'register_routes' ) );
+		}
+	}
 
-    /**
-     * REST callback: look up a user by NGB/PSA id and return their profile +
-     * LearnDash course progress.
-     *
-     * @param WP_REST_Request $request Incoming REST request.
-     * @return WP_REST_Response|WP_Error
-     */
-    public function get_user_by_id(WP_REST_Request $request)
-    {
-        // ── 1. Sanitise inputs ───────────────────────────────────────────────
-        $ngb_id    = sanitize_text_field((string) ($request['ngb_id'] ?? ''));
-        $psa_id    = sanitize_text_field((string) ($request['psa_membership_id'] ?? ''));
-        $psa_2025  = sanitize_text_field((string) ($request['psa_membership_id_2025'] ?? ''));
+	/**
+	 * Register the REST route.
+	 */
+	public function register_routes(): void {
+		register_rest_route(
+			'wso/v1',
+			'/user-by-id',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( $this, 'get_user_by_id' ),
+				'permission_callback' => static function (): bool {
+					return current_user_can( 'manage_options' );
+				},
+				'args'                => array(
+					'ngb_id'                 => array(
+						'required' => false,
+						'type'     => 'string',
+					),
+					'psa_membership_id'      => array(
+						'required' => false,
+						'type'     => 'string',
+					),
+					'psa_membership_id_2025' => array(
+						'required' => false,
+						'type'     => 'string',
+					),
+				),
+			)
+		);
+	}
 
-        // ── 2. Require at least one id ───────────────────────────────────────
-        if ($ngb_id === '' && $psa_id === '' && $psa_2025 === '') {
-            return new WP_Error(
-                'missing_id',
-                'You must provide ngb_id, psa_membership_id, or psa_membership_id_2025.',
-                ['status' => 400]
-            );
-        }
+	/**
+	 * REST callback: look up a user by NGB/PSA id and return their profile +
+	 * LearnDash course progress.
+	 *
+	 * @param WP_REST_Request $request Incoming REST request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function get_user_by_id( WP_REST_Request $request ) {
+		// ── 1. Sanitise inputs ───────────────────────────────────────────────
+		$ngb_id   = sanitize_text_field( (string) ( $request['ngb_id'] ?? '' ) );
+		$psa_id   = sanitize_text_field( (string) ( $request['psa_membership_id'] ?? '' ) );
+		$psa_2025 = sanitize_text_field( (string) ( $request['psa_membership_id_2025'] ?? '' ) );
 
-        // ── 3. Validate id format ────────────────────────────────────────────
-        // Pick whichever id will be used for the lookup, then validate it.
-        if ($ngb_id !== '') {
-            $chosen_id = $ngb_id;
-        } elseif ($psa_id !== '') {
-            $chosen_id = $psa_id;
-        } else {
-            $chosen_id = $psa_2025;
-        }
+		// ── 2. Require at least one id ───────────────────────────────────────
+		if ( $ngb_id === '' && $psa_id === '' && $psa_2025 === '' ) {
+			return new WP_Error(
+				'missing_id',
+				'You must provide ngb_id, psa_membership_id, or psa_membership_id_2025.',
+				array( 'status' => 400 )
+			);
+		}
 
-        if (!preg_match('/^[A-Za-z0-9_\-]{1,64}$/', $chosen_id)) {
-            return new WP_Error(
-                'invalid_id',
-                'The provided id contains invalid characters or is too long.',
-                ['status' => 400]
-            );
-        }
+		// ── 3. Validate id format ────────────────────────────────────────────
+		// Pick whichever id will be used for the lookup, then validate it.
+		if ( $ngb_id !== '' ) {
+			$chosen_id = $ngb_id;
+		} elseif ( $psa_id !== '' ) {
+			$chosen_id = $psa_id;
+		} else {
+			$chosen_id = $psa_2025;
+		}
 
-        // ── 4. Resolve meta key/value (priority: ngb > psa > psa_2025) ──────
-        if ($ngb_id !== '') {
-            $meta_key   = 'national_governing_body_id';
-            $meta_value = $ngb_id;
-        } elseif ($psa_id !== '') {
-            $meta_key   = 'psa_membership_id';
-            $meta_value = $psa_id;
-        } else {
-            $meta_key   = 'psa_membership_id_2025';
-            $meta_value = $psa_2025;
-        }
+		if ( ! preg_match( '/^[A-Za-z0-9_\-]{1,64}$/', $chosen_id ) ) {
+			return new WP_Error(
+				'invalid_id',
+				'The provided id contains invalid characters or is too long.',
+				array( 'status' => 400 )
+			);
+		}
 
-        // ── 5. Transient cache ───────────────────────────────────────────────
-        $cache_key = 'wso_userdata_' . md5($meta_key . '_' . $meta_value);
-        $cached    = get_transient($cache_key);
+		// ── 4. Resolve meta key/value (priority: ngb > psa > psa_2025) ──────
+		if ( $ngb_id !== '' ) {
+			$meta_key   = 'national_governing_body_id';
+			$meta_value = $ngb_id;
+		} elseif ( $psa_id !== '' ) {
+			$meta_key   = 'psa_membership_id';
+			$meta_value = $psa_id;
+		} else {
+			$meta_key   = 'psa_membership_id_2025';
+			$meta_value = $psa_2025;
+		}
 
-        if ($cached !== false && $cached !== null) {
-            return rest_ensure_response($cached);
-        }
+		// ── 5. Transient cache ───────────────────────────────────────────────
+		$cache_key = 'wso_userdata_' . md5( $meta_key . '_' . $meta_value );
+		$cached    = get_transient( $cache_key );
 
-        // ── 6. Look up user ──────────────────────────────────────────────────
-        // A meta_key/meta_value lookup is required to resolve a referee by their
-        // external federation identifier; the result is bounded to one row and
-        // cached in a transient above, so the slow-query sniffs are suppressed.
-        $users = get_users([
-            'meta_key'   => $meta_key,   // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
-            'meta_value' => $meta_value, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
-            'number'     => 1,
-        ]);
+		if ( $cached !== false && $cached !== null ) {
+			return rest_ensure_response( $cached );
+		}
 
-        if (empty($users)) {
-            return new WP_Error('not_found', 'User not found', ['status' => 404]);
-        }
+		// ── 6. Look up user ──────────────────────────────────────────────────
+		// A meta_key/meta_value lookup is required to resolve a referee by their
+		// external federation identifier; the result is bounded to one row and
+		// cached in a transient above, so the slow-query sniffs are suppressed.
+		$users = get_users(
+			array(
+				'meta_key' => $meta_key,   // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+			'meta_value'   => $meta_value, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+			'number'       => 1,
+			)
+		);
 
-        $user    = $users[0];
-        $user_id = $user->ID;
+		if ( empty( $users ) ) {
+			return new WP_Error( 'not_found', 'User not found', array( 'status' => 404 ) );
+		}
 
-        // ── 7. Build user profile via guarded ACF trait ──────────────────────
-        $response = [
-            'user' => [
-                'name'         => $user->display_name,
-                'user_details' => array_filter([
-                    'national_governing_body_id' => $this->acf_user_value($user_id, 'national_governing_body_id'),
-                    'spin_code'                  => $this->acf_user_value($user_id, 'spin_code'),
-                    'psa_membership_id'          => $this->acf_user_value($user_id, 'psa_membership_id'),
-                    'psa_membership_id_2025'     => $this->acf_user_value($user_id, 'psa_membership_id_2025'),
-                    'federation'                 => $this->acf_user_value($user_id, 'federation'),
-                    'country'                    => $this->acf_user_value($user_id, 'country'),
-                    'latest_course'              => $this->acf_user_value($user_id, 'latest_course'),
-                    'level_3_status'             => $this->acf_user_value($user_id, 'level_3_status'),
-                ]),
-            ],
-        ];
+		$user    = $users[0];
+		$user_id = $user->ID;
 
-        // ── 8. Fetch course progress ─────────────────────────────────────────
-        $url = sprintf(self::COURSE_PROGRESS_URL, (int) $user_id);
+		// ── 7. Build user profile via guarded ACF trait ──────────────────────
+		$response = array(
+			'user' => array(
+				'name'         => $user->display_name,
+				'user_details' => array_filter(
+					array(
+						'national_governing_body_id' => $this->acf_user_value( $user_id, 'national_governing_body_id' ),
+						'spin_code'                  => $this->acf_user_value( $user_id, 'spin_code' ),
+						'psa_membership_id'          => $this->acf_user_value( $user_id, 'psa_membership_id' ),
+						'psa_membership_id_2025'     => $this->acf_user_value( $user_id, 'psa_membership_id_2025' ),
+						'federation'                 => $this->acf_user_value( $user_id, 'federation' ),
+						'country'                    => $this->acf_user_value( $user_id, 'country' ),
+						'latest_course'              => $this->acf_user_value( $user_id, 'latest_course' ),
+						'level_3_status'             => $this->acf_user_value( $user_id, 'level_3_status' ),
+					)
+				),
+			),
+		);
 
-        // Server-held credential is preferred.  Caller's Authorization header is
-        // used only as a fallback so that existing integrations continue to work
-        // until the option is configured.
-        // SECURITY NOTE: relying on the caller's HTTP_AUTHORIZATION header means
-        // the credential travels in the inbound request; set the
-        // 'blueworx_federation_course_auth' option to a server-side credential
-        // to avoid this.
-        $auth = (string) get_option('blueworx_federation_course_auth', '');
-        if ($auth === '') {
-            $auth = sanitize_text_field(wp_unslash($_SERVER['HTTP_AUTHORIZATION'] ?? ''));
-        }
+		// ── 8. Fetch course progress ─────────────────────────────────────────
+		$url = sprintf( self::COURSE_PROGRESS_URL, (int) $user_id );
 
-        $request_args = ['headers' => []];
-        if ($auth !== '') {
-            $request_args['headers']['Authorization'] = $auth;
-        }
+		// Server-held credential is preferred.  Caller's Authorization header is
+		// used only as a fallback so that existing integrations continue to work
+		// until the option is configured.
+		// SECURITY NOTE: relying on the caller's HTTP_AUTHORIZATION header means
+		// the credential travels in the inbound request; set the
+		// 'blueworx_federation_course_auth' option to a server-side credential
+		// to avoid this.
+		$auth = (string) get_option( 'blueworx_federation_course_auth', '' );
+		if ( $auth === '' ) {
+			$auth = sanitize_text_field( wp_unslash( $_SERVER['HTTP_AUTHORIZATION'] ?? '' ) );
+		}
 
-        $course_response = wp_remote_get($url, $request_args);
+		$request_args = array( 'headers' => array() );
+		if ( $auth !== '' ) {
+			$request_args['headers']['Authorization'] = $auth;
+		}
 
-        $course_progress_ok = false;
+		$course_response = wp_remote_get( $url, $request_args );
 
-        if (
-            !is_wp_error($course_response)
-            && wp_remote_retrieve_response_code($course_response) === 200
-        ) {
-            $raw_courses = json_decode(wp_remote_retrieve_body($course_response), true);
+		$course_progress_ok = false;
 
-            if (is_array($raw_courses)) {
-                $mapped = [];
-                foreach ($raw_courses as $item) {
-                    $course_id   = (string) ($item['course'] ?? '');
-                    $course_name = $this->course_name($course_id);
-                    if ($course_name === '') {
-                        // Unknown course — drop it (matches snippet behaviour).
-                        continue;
-                    }
-                    unset($item['last_step'], $item['steps_total'], $item['steps_completed'], $item['_links']);
-                    $item['course'] = $course_name;
-                    $mapped[]       = $item;
-                }
-                $response['course_progress'] = array_values($mapped);
-                $course_progress_ok = true;
-            }
-        }
+		if (
+			! is_wp_error( $course_response )
+			&& wp_remote_retrieve_response_code( $course_response ) === 200
+		) {
+			$raw_courses = json_decode( wp_remote_retrieve_body( $course_response ), true );
 
-        if (!$course_progress_ok) {
-            $response['course_progress'] = 'Error retrieving course progress.';
-        }
+			if ( is_array( $raw_courses ) ) {
+				$mapped = array();
+				foreach ( $raw_courses as $item ) {
+					$course_id   = (string) ( $item['course'] ?? '' );
+					$course_name = $this->course_name( $course_id );
+					if ( $course_name === '' ) {
+						// Unknown course — drop it (matches snippet behaviour).
+						continue;
+					}
+					unset( $item['last_step'], $item['steps_total'], $item['steps_completed'], $item['_links'] );
+					$item['course'] = $course_name;
+					$mapped[]       = $item;
+				}
+				$response['course_progress'] = array_values( $mapped );
+				$course_progress_ok          = true;
+			}
+		}
 
-        // ── 9. Cache only on success; never cache the error branch ───────────
-        if ($course_progress_ok) {
-            set_transient($cache_key, $response, 300);
-        }
+		if ( ! $course_progress_ok ) {
+			$response['course_progress'] = 'Error retrieving course progress.';
+		}
 
-        return rest_ensure_response($response);
-    }
+		// ── 9. Cache only on success; never cache the error branch ───────────
+		if ( $course_progress_ok ) {
+			set_transient( $cache_key, $response, 300 );
+		}
 
-    /**
-     * Map a course ID string to its human-readable name.
-     *
-     * Returns '' for any id not recognized by BlueWorx_Course_Catalog
-     * (unknown courses are dropped by the caller).
-     *
-     * @param string $course_id Numeric course ID as a string.
-     * @return string Course name, or '' if unknown.
-     */
-    private function course_name(string $course_id): string
-    {
-        // Delegates to BlueWorx_Course_Catalog, the single source of truth for
-        // course names, so this endpoint and the Course Report cannot disagree.
-        return BlueWorx_Course_Catalog::full_label((int) $course_id);
-    }
+		return rest_ensure_response( $response );
+	}
+
+	/**
+	 * Map a course ID string to its human-readable name.
+	 *
+	 * Returns '' for any id not recognized by BlueWorx_Course_Catalog
+	 * (unknown courses are dropped by the caller).
+	 *
+	 * @param string $course_id Numeric course ID as a string.
+	 * @return string Course name, or '' if unknown.
+	 */
+	private function course_name( string $course_id ): string {
+		// Delegates to BlueWorx_Course_Catalog, the single source of truth for
+		// course names, so this endpoint and the Course Report cannot disagree.
+		return BlueWorx_Course_Catalog::full_label( (int) $course_id );
+	}
 }
