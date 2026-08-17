@@ -1,5 +1,11 @@
-# Auto detect text files and perform LF normalization
-* text=auto
+# Auto detect text files and perform LF normalization.
+#
+# `eol=lf` also pins the *working copy* to LF, overriding a machine's
+# core.autocrlf. Without it a Windows checkout gets CRLF files, and PHPCS fails
+# every PHP file in the plugin on Generic.Files.LineEndings — a failure nobody
+# on Linux or in CI can reproduce. The plugin only ever runs on a Linux host,
+# so there is no case for CRLF anywhere in here.
+* text=auto eol=lf
 
 # Never line-ending-normalise binary assets. Git's own detection already
 # handles these, but saying so explicitly means a mis-detected file cannot be
