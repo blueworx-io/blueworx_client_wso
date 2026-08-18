@@ -1,5 +1,4 @@
 const { test, expect } = require('@playwright/test');
-const { loginAsAdmin } = require('./helpers');
 
 // The page is a direct implementation of a Figma design, and the numbers below
 // are that design's own geometry at a 1440 viewport, read from the Figma node
@@ -62,8 +61,9 @@ const SECTIONS = [
 ];
 
 test.describe('WSO Strategy page matches the design at 1440', () => {
+  // The page is public, so none of these measurements need a sign-in — and the
+  // login round trip was the slowest, least reliable part of this spec.
   test.beforeEach(async ({ page }) => {
-    await loginAsAdmin(page);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/wso-strategy/');
     // Inter is loaded from Google Fonts; measuring before it lands reports the
@@ -126,9 +126,35 @@ test.describe('WSO Strategy page matches the design at 1440', () => {
 
   for (const [label, selector, height] of SECTIONS) {
     test(`the ${label} band is the design's height`, async ({ page }) => {
-      const actual = await page.evaluate((sel) => document.querySelector(sel).getBoundingClientRect().height, selector);
+      // A band's height is the sum of everything stacked inside it, so a bare
+      // "983.7 vs 1004" says some block wrapped differently without saying
+      // which. The breakdown rides along in the failure message, so the culprit
+      // is named on the machine that saw it — which may not be this one.
+      const { actual, breakdown } = await page.evaluate((sel) => {
+        const section = document.querySelector(sel);
+        const parts = [];
 
-      expect(Math.abs(actual - height), `${label}: ${actual.toFixed(1)} vs ${height}`).toBeLessThanOrEqual(TOLERANCE);
+        const walk = (node) => {
+          for (const child of node.children) {
+            const name = child.className || child.tagName.toLowerCase();
+            parts.push(`${name}=${child.getBoundingClientRect().height.toFixed(1)}`);
+
+            // Absolutely positioned children are out of flow — they contribute
+            // nothing to the height being explained.
+            if (getComputedStyle(child).position !== 'absolute') {
+              walk(child);
+            }
+          }
+        };
+        walk(section);
+
+        return { actual: section.getBoundingClientRect().height, breakdown: parts.join(' ') };
+      }, selector);
+
+      expect(
+        Math.abs(actual - height),
+        `${label}: ${actual.toFixed(1)} vs ${height}\n  ${breakdown}`
+      ).toBeLessThanOrEqual(TOLERANCE);
     });
   }
 });
