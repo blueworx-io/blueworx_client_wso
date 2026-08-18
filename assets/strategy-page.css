@@ -514,9 +514,15 @@
 }
 
 /* The design rules this off with a short 64px mark, not a full-width border. */
+/* The design sets this note 560px wide, which lands 6px from the width where
+   it stops needing a third line. Six pixels is inside the variation between
+   one machine's text rendering and another's, so at 560 the note is three
+   lines here and two on Linux — and the band around it changes height with
+   it. Three lines holds anywhere from 400px to 566px; 520 sits well clear of
+   both edges, so every visitor gets the block the design drew. */
 .bwstrat-delivers__note {
 	position: relative;
-	max-width: 560px;
+	max-width: 520px;
 	margin: 46px 0 0;
 	padding-top: 23px;
 	color: var(--bwstrat-note);
