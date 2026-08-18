@@ -1,0 +1,632 @@
+/**
+ * WSO Strategy 2025-2028 page.
+ *
+ * Colours, radii and the button primitive come from the WSO design system
+ * (claude.ai/design "Client | World Squash Officiating"). Every measurement —
+ * gutters, type sizes, line spacing, section padding — is taken from the Figma
+ * node's own geometry rather than eyeballed, so this is the design at 1440,
+ * not an approximation of it.
+ *
+ * Two deliberate departures from the design system, both because this is a
+ * marketing page and the system was drawn from the admin screens:
+ *   - the filled button is brand blue, not the system's yellow accent (which
+ *     the system reserves for the one primary action on an admin screen)
+ *   - headings carry no negative tracking. The system specifies -0.027em, but
+ *     the design's own text widths solve to 0 — at 48px that tracking pulls the
+ *     headline ~20px narrower than the design.
+ *
+ * The page renders standalone, so everything is namespaced under .bwstrat and
+ * sets its own type and colour rather than inheriting the theme's.
+ */
+
+.bwstrat {
+	/* --- Brand palette (design system tokens/colors.css) ------------------ */
+	--color-primary: #080c23;
+	--color-secondary: #23aaff;
+	--color-accent: #f4e725;
+	--color-headline: #011d3e;
+	--color-body: #e6e6e6;
+	--color-dark-neutral: #011d3e;
+	--color-white: #fff;
+	--color-line: #d8dfe9;
+
+	/* Greys read from the design. */
+	--bwstrat-crumb: #cfd3e2;
+	--bwstrat-ink: #4a4a4a;
+	--bwstrat-timeline-body: #b9bfda;
+	--bwstrat-note: #9aa3c4;
+
+	/* --- Radii and motion (design system tokens/spacing.css) -------------- */
+	--radius-lg: 6px;
+	--radius-xl: 8px;
+	--ease-standard: ease;
+	--duration-fast: 0.15s;
+
+	/* --- Type (design system tokens/typography.css) ----------------------- */
+	--font-primary: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+
+	/* --- Measure ---------------------------------------------------------
+	   The design runs two content widths at 1440: 1320 for the hero (60px
+	   gutters) and 1240 everywhere else (100px gutters). Expressed as a width
+	   rather than max-width + padding so the gutters are exact at 1440 and
+	   degrade to 24px on small screens. */
+	--shell: 1240px;
+	--shell-wide: 1320px;
+	--gutter: max(24px, calc((100vw - var(--shell)) / 2));
+	--divider: 5px solid var(--color-secondary);
+
+	box-sizing: border-box;
+	overflow-x: clip;
+	font-family: var(--font-primary);
+	line-height: 1.6;
+}
+
+.bwstrat *,
+.bwstrat *::before,
+.bwstrat *::after {
+	box-sizing: inherit;
+}
+
+/* Each band runs the full width of the viewport, whatever wraps this markup.
+   max-width keeps a scrollbar from causing sideways scroll. */
+.bwstrat > section {
+	width: 100vw;
+	max-width: 100vw;
+	margin-left: calc(50% - 50vw);
+	position: relative;
+}
+
+.bwstrat-shell {
+	width: min(100% - 48px, var(--shell));
+	margin-inline: auto;
+}
+
+.bwstrat-shell--wide {
+	width: min(100% - 48px, var(--shell-wide));
+}
+
+.bwstrat-centred {
+	text-align: center;
+}
+
+/* :where() keeps this reset at zero specificity, so the margins set on the
+   classes below win instead of being silently cancelled by it. */
+.bwstrat :where(p) {
+	margin: 0;
+}
+
+.bwstrat-eyebrow {
+	margin: 0;
+	font-size: 14px;
+	font-weight: 700;
+	line-height: 1.2;
+	text-transform: uppercase;
+}
+
+.bwstrat-eyebrow--yellow {
+	color: var(--color-accent);
+}
+
+.bwstrat-eyebrow--blue {
+	color: var(--color-secondary);
+}
+
+/* 44px / 1.17, per the design's 51.4px line box. */
+.bwstrat-section-title {
+	margin: 8px 0 0;
+	color: var(--color-headline);
+	font-size: clamp(30px, 3.05vw, 44px);
+	font-weight: 700;
+	line-height: 1.17;
+	text-transform: uppercase;
+}
+
+.bwstrat-section-title--light {
+	color: var(--color-white);
+}
+
+.bwstrat-section-lede {
+	max-width: 620px;
+	margin: 19px auto 0;
+	color: var(--bwstrat-ink);
+	font-size: 16px;
+	line-height: 1.55;
+}
+
+.bwstrat-section-lede--light {
+	max-width: 615px;
+	margin-left: 0;
+	color: var(--color-body);
+}
+
+/* --- Buttons -------------------------------------------------------------
+   The design draws them 53px tall with 40px of padding either side of the
+   label; radius, weight and hover come from the design system's Button. */
+
+.bwstrat-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 18px;
+	margin: 35px 0 0;
+}
+
+.bwstrat-actions--centred {
+	justify-content: center;
+}
+
+.bwstrat-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 7px;
+	min-height: 53px;
+	/* 38px + the 3px border matches the design's button widths exactly. */
+	padding: 0 38px;
+	border: 3px solid transparent;
+	border-radius: 999px;
+	font-family: var(--font-primary);
+	font-size: 15px;
+	/* Inter Regular — the design sets every button label at 400, not a medium. */
+	font-weight: 400;
+	line-height: 1.2;
+	color: var(--color-white);
+	text-transform: uppercase;
+	text-decoration: none;
+	white-space: nowrap;
+	cursor: pointer;
+	transition:
+		background var(--duration-fast) var(--ease-standard),
+		border-color var(--duration-fast) var(--ease-standard),
+		color var(--duration-fast) var(--ease-standard);
+}
+
+/* Filled — the page's lead action. */
+.bwstrat-btn--primary {
+	background: var(--color-secondary);
+	border-color: var(--color-secondary);
+}
+
+.bwstrat-btn--primary:hover,
+.bwstrat-btn--primary:focus {
+	background: #4cbcff;
+	border-color: #4cbcff;
+}
+
+/* Outlined in accent yellow — the design's usual secondary action. */
+.bwstrat-btn--yellow {
+	background: transparent;
+	border-color: var(--color-accent);
+}
+
+.bwstrat-btn--yellow:hover,
+.bwstrat-btn--yellow:focus {
+	background: var(--color-accent);
+	color: var(--color-primary);
+}
+
+/* Outlined in brand blue — the lead action of the vision band, which has no
+   filled button of its own. */
+.bwstrat-btn--blue {
+	background: transparent;
+	border-color: var(--color-secondary);
+}
+
+.bwstrat-btn--blue:hover,
+.bwstrat-btn--blue:focus {
+	background: var(--color-secondary);
+	color: var(--color-primary);
+}
+
+/* A document that has not been supplied yet: present, not clickable. The 55%
+   dim is the design system's disabled state. */
+.bwstrat-btn--disabled {
+	opacity: 0.55;
+	cursor: not-allowed;
+}
+
+.bwstrat-btn:focus-visible {
+	outline: 3px solid var(--color-white);
+	outline-offset: 3px;
+}
+
+/* --- Hero ---------------------------------------------------------------- */
+
+.bwstrat-hero {
+	display: flex;
+	align-items: flex-end;
+	min-height: min(737px, 92vh);
+	/* 73px, not 77: the 5px divider is part of this box, so it comes out of the
+	   space below the content. */
+	padding: 120px 0 73px;
+	background: var(--color-primary);
+	border-bottom: var(--divider);
+	color: var(--color-white);
+	isolation: isolate;
+}
+
+.bwstrat-hero__image {
+	position: absolute;
+	inset: 0;
+	z-index: -2;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+/* The design system's hero treatment — a blue cast off one corner and navy off
+   the other, over brand ink — laid over the photograph so the headline holds
+   contrast wherever the image is light. */
+.bwstrat-hero::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	background:
+		linear-gradient(120deg, rgba(35, 170, 255, 0.22), transparent 46%),
+		linear-gradient(200deg, rgba(1, 29, 62, 0.75), transparent 60%),
+		linear-gradient(90deg, rgba(8, 12, 35, 0.9) 0%, rgba(8, 12, 35, 0.62) 42%, rgba(8, 12, 35, 0.12) 100%);
+}
+
+.bwstrat-hero__inner {
+	position: relative;
+}
+
+.bwstrat-crumbs {
+	margin-bottom: 16px;
+	color: var(--bwstrat-crumb);
+	font-size: 13px;
+	line-height: 1.25;
+}
+
+.bwstrat-crumbs a {
+	color: var(--bwstrat-crumb);
+	text-decoration: none;
+}
+
+.bwstrat-crumbs a:hover {
+	color: var(--color-secondary);
+	text-decoration: underline;
+}
+
+.bwstrat-crumbs span {
+	margin: 0 4px;
+}
+
+.bwstrat-crumbs__current {
+	color: var(--color-white);
+}
+
+.bwstrat-hero .bwstrat-eyebrow {
+	font-size: 15px;
+}
+
+/* 48px / 1.148, per the design's 55.1px baseline step. */
+.bwstrat-hero__title {
+	max-width: 1060px;
+	margin: 10px 0 0;
+	color: var(--color-white);
+	font-size: clamp(30px, 3.34vw, 48px);
+	font-weight: 700;
+	line-height: 1.148;
+	text-transform: uppercase;
+}
+
+.bwstrat-hero__title span {
+	display: block;
+}
+
+.bwstrat-hero__lede {
+	max-width: 520px;
+	margin-top: 29px;
+	color: var(--color-body);
+	font-size: 16px;
+	line-height: 1.6;
+}
+
+/* --- The vision ---------------------------------------------------------- */
+
+.bwstrat-vision {
+	padding: 95px 0 95px;
+	background: var(--color-dark-neutral);
+	border-bottom: var(--divider);
+}
+
+/* 32px / 1.45, per the design's 46.4px baseline step. */
+.bwstrat-vision__title {
+	max-width: 1070px;
+	margin: 21px auto 0;
+	color: var(--color-white);
+	font-size: clamp(22px, 2.23vw, 32px);
+	font-weight: 700;
+	line-height: 1.45;
+}
+
+.bwstrat-vision .bwstrat-actions {
+	margin-top: 46px;
+}
+
+/* --- Strategic priorities ------------------------------------------------ */
+
+.bwstrat-priorities {
+	padding: 84px 0 114px;
+	background: var(--color-white);
+	border-bottom: var(--divider);
+}
+
+.bwstrat-pillars {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 24px;
+	margin: 53px 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.bwstrat-pillar {
+	display: flex;
+	flex-direction: column;
+	background: var(--color-white);
+	border: 1px solid var(--color-line);
+	border-radius: var(--radius-xl);
+	overflow: hidden;
+}
+
+/* 292 x 194 in the design. */
+.bwstrat-pillar__media {
+	position: relative;
+	aspect-ratio: 292 / 194;
+	background: var(--color-dark-neutral);
+}
+
+.bwstrat-pillar__media img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.bwstrat-pillar__index {
+	position: absolute;
+	left: 0;
+	bottom: 0;
+	right: 0;
+	padding: 24px 20px 12px;
+	background: linear-gradient(to top, rgba(8, 12, 35, 0.95), rgba(8, 12, 35, 0));
+	color: var(--color-white);
+	font-size: 14px;
+	font-weight: 700;
+	line-height: 1.2;
+	text-transform: uppercase;
+}
+
+.bwstrat-pillar__body {
+	padding: 21px 24px 28px;
+}
+
+.bwstrat-pillar__title {
+	margin: 0;
+	color: var(--color-secondary);
+	font-size: 23px;
+	font-weight: 700;
+	line-height: 1.18;
+}
+
+.bwstrat-pillar__body p {
+	margin: 13px 0 0;
+	color: var(--bwstrat-ink);
+	font-size: 15px;
+	line-height: 1.55;
+}
+
+/* --- What WSO delivers --------------------------------------------------- */
+
+.bwstrat-delivers {
+	background: var(--color-dark-neutral);
+	border-bottom: var(--divider);
+}
+
+/* The photograph takes the right 47.57% (the design splits at x=755 of 1440)
+   and fades in from its left edge, so the body copy — which the design runs
+   wider than that split — carries over it rather than stopping short. */
+.bwstrat-delivers__grid {
+	position: relative;
+}
+
+.bwstrat-delivers__media {
+	position: absolute;
+	inset: 0 0 0 52.43%;
+}
+
+.bwstrat-delivers__media img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	-webkit-mask-image: linear-gradient(90deg, transparent 0, #000 26%);
+	mask-image: linear-gradient(90deg, transparent 0, #000 26%);
+}
+
+.bwstrat-delivers__content {
+	position: relative;
+	z-index: 1;
+	max-width: calc(var(--gutter) + 770px);
+	padding: 87px 0 93px var(--gutter);
+}
+
+.bwstrat-delivers .bwstrat-section-title {
+	margin-top: 9px;
+}
+
+.bwstrat-delivers .bwstrat-section-lede {
+	margin-top: 23px;
+}
+
+.bwstrat-timeline {
+	margin: 48px 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+/* 82.4px between markers in the design. */
+.bwstrat-timeline__item {
+	position: relative;
+	display: grid;
+	grid-template-columns: 26px minmax(0, 1fr);
+	gap: 10px;
+	padding-bottom: 32px;
+}
+
+/* The last item carries no trailing space; the rule below it sets its own. */
+.bwstrat-timeline__item:last-child {
+	padding-bottom: 0;
+}
+
+/* The line joining the markers, stopping at the last one. */
+.bwstrat-timeline__item:not(:last-child)::before {
+	content: "";
+	position: absolute;
+	left: 12px;
+	top: 30px;
+	bottom: -4px;
+	width: 2px;
+	background: rgba(35, 170, 255, 0.35);
+}
+
+.bwstrat-timeline__marker {
+	display: block;
+	width: 26px;
+	height: 26px;
+}
+
+.bwstrat-timeline__title {
+	margin: 0;
+	color: var(--color-white);
+	font-size: 17px;
+	font-weight: 700;
+	line-height: 1.24;
+}
+
+.bwstrat-timeline__body {
+	margin: 8px 0 0;
+	color: var(--bwstrat-timeline-body);
+	font-size: 14px;
+	line-height: 1.5;
+}
+
+/* The design rules this off with a short 64px mark, not a full-width border. */
+/* The design sets this note 560px wide, which lands 6px from the width where
+   it stops needing a third line. Six pixels is inside the variation between
+   one machine's text rendering and another's, so at 560 the note is three
+   lines here and two on Linux — and the band around it changes height with
+   it. Three lines holds anywhere from 400px to 566px; 520 sits well clear of
+   both edges, so every visitor gets the block the design drew. */
+.bwstrat-delivers__note {
+	position: relative;
+	max-width: 520px;
+	margin: 46px 0 0;
+	padding-top: 23px;
+	color: var(--bwstrat-note);
+	font-size: 14px;
+	line-height: 1.6;
+}
+
+.bwstrat-delivers__note::before {
+	content: "";
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 64px;
+	height: 2px;
+	background: rgba(154, 163, 196, 0.55);
+}
+
+.bwstrat-delivers .bwstrat-actions {
+	margin-top: 31px;
+}
+
+/* --- Closing call to action ---------------------------------------------- */
+
+.bwstrat-closing {
+	padding: 94px 0 98px;
+	background: var(--color-primary);
+	border-bottom: var(--divider);
+}
+
+/* 36px / 1.35, per the design's 48.6px baseline step. */
+.bwstrat-closing__title {
+	max-width: 930px;
+	margin: 0 auto;
+	color: var(--color-white);
+	font-size: clamp(24px, 2.5vw, 36px);
+	font-weight: 700;
+	line-height: 1.35;
+}
+
+.bwstrat-closing__lede {
+	max-width: 560px;
+	margin: 20px auto 0;
+	color: var(--color-body);
+	font-size: 16px;
+	line-height: 1.6;
+}
+
+.bwstrat-closing .bwstrat-actions {
+	margin-top: 39px;
+}
+
+/* --- Responsive ---------------------------------------------------------- */
+
+@media (max-width: 1024px) {
+	.bwstrat-pillars {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	/* Below the split the photograph stacks under the copy rather than sitting
+	   behind it, so the fade and the overlap both come off. */
+	.bwstrat-delivers__media {
+		position: static;
+		max-height: 420px;
+		overflow: hidden;
+	}
+
+	.bwstrat-delivers__media img {
+		height: 420px;
+		object-position: center 30%;
+		-webkit-mask-image: none;
+		mask-image: none;
+	}
+
+	.bwstrat-delivers__content {
+		width: min(100% - 48px, var(--shell));
+		max-width: none;
+		margin-inline: auto;
+		padding: 72px 0 56px;
+	}
+}
+
+@media (max-width: 640px) {
+	.bwstrat-pillars {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.bwstrat-hero {
+		padding: 96px 0 48px;
+	}
+
+	.bwstrat-vision,
+	.bwstrat-priorities,
+	.bwstrat-closing {
+		padding: 56px 0;
+	}
+
+	.bwstrat-actions .bwstrat-btn {
+		flex: 1 1 100%;
+		padding: 0 21px;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.bwstrat-btn {
+		transition: none;
+	}
+}

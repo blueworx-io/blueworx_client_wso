@@ -19,6 +19,8 @@ $blueworx_options = array(
 	'blueworx_user_database_rewrite_version',
 	'blueworx_labs_features',        // Phase 0.5: per-snippet feature toggles.
 	'blueworx_federation_course_auth', // Federation API credentials (optional).
+	'blueworx_content_pages',          // Content screen: per-page switch and address.
+	'blueworx_content_routes_state',   // Fingerprint of the routes last flushed.
 );
 
 foreach ( $blueworx_options as $blueworx_option ) {
