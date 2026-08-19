@@ -27,6 +27,11 @@ foreach ( $blueworx_options as $blueworx_option ) {
 	delete_option( $blueworx_option );
 }
 
+// One content option per page the plugin serves.
+foreach ( array( 'wso_strategy' ) as $blueworx_page_key ) {
+	delete_option( 'blueworx_page_content_' . $blueworx_page_key );
+}
+
 delete_transient( 'blueworx_user_database_total_users' );
 delete_transient( 'blueworx_labs_count_users' ); // Phase 0.4: cached user count.
 

@@ -4,7 +4,7 @@ Tags: blueworx, users, api
 Requires at least: 5.8
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.11.0
+Stable tag: 1.12.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,6 +24,9 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 4. Open **BlueWorx Labs** in the main admin menu to view WSO role protections and toggle features.
 
 == Changelog ==
+
+= 1.12.0 =
+The strategy page's words, photographs and buttons can now be edited in wp-admin, under Content → Edit content. Leave a field empty to keep the wording the plugin shipped with.
 
 = 1.11.0 =
 New page: WSO Strategy 2025–2028, at /wso-strategy/ — the vision, the four strategic priorities, what WSO delivers and the closing call to action, built in code from the design rather than in the page builder. It is a full-screen page with no site header or navigation.
