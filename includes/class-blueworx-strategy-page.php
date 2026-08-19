@@ -23,6 +23,16 @@ final class BlueWorx_Strategy_Page {
 	public const PAGE_KEY = 'wso_strategy';
 
 	/**
+	 * Dropped into an ordinary WordPress page, this renders the same page body
+	 * inside the theme — so the site's header, navigation and footer wrap it,
+	 * exactly as they wrap every other page. The plugin's own address at
+	 * BlueWorx_Content's slug keeps working and stays standalone; switch it off
+	 * on the Content screen once a WordPress page is carrying the shortcode, so
+	 * the same content is not answering at two addresses.
+	 */
+	public const SHORTCODE = 'wso_strategy';
+
+	/**
 	 * The strategy documents. Both are still to be supplied — until one is set,
 	 * its buttons render in a disabled state rather than as a dead link.
 	 */
@@ -365,6 +375,9 @@ final class BlueWorx_Strategy_Page {
 		add_action( 'init', array( $this, 'register_route' ) );
 		add_filter( 'query_vars', array( $this, 'register_query_var' ) );
 		add_action( 'template_redirect', array( $this, 'maybe_render' ) );
+
+		add_shortcode( self::SHORTCODE, array( $this, 'render_shortcode' ) );
+		add_action( 'wp_enqueue_scripts', array( $this, 'maybe_enqueue_for_shortcode' ) );
 	}
 
 	public function register_route(): void {
@@ -451,6 +464,42 @@ final class BlueWorx_Strategy_Page {
 		return $classes;
 	}
 
+	/**
+	 * The shortcode's output: the page body only, for the theme to wrap.
+	 */
+	public function render_shortcode(): string {
+		// Belt and braces — the enqueue normally happens on wp_enqueue_scripts,
+		// before the head is printed. Repeating it here is free (WordPress
+		// ignores a handle it already has) and covers a theme or builder that
+		// renders content outside the main loop, where the check below cannot
+		// see the shortcode coming.
+		$this->enqueue_assets();
+
+		ob_start();
+		// alignfull is WordPress's own "let this run edge to edge" class, which
+		// block themes and the major page builders already honour. The CSS
+		// break-out below it is the fallback for a theme that does not.
+		$this->render_body( 'bwstrat--embedded alignfull' );
+
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * Loads the stylesheet in the head for a page carrying the shortcode,
+	 * rather than waiting for the shortcode itself to run — which happens after
+	 * the head is written, and would show the page unstyled for a moment.
+	 */
+	public function maybe_enqueue_for_shortcode(): void {
+		if ( ! is_singular() ) {
+			return;
+		}
+
+		$post = get_post();
+		if ( $post instanceof WP_Post && has_shortcode( (string) $post->post_content, self::SHORTCODE ) ) {
+			$this->enqueue_assets();
+		}
+	}
+
 	private function enqueue_assets(): void {
 		// Inter is the brand's sole typeface, and the design system loads it from
 		// Google Fonts (tokens/fonts.css) — there are no local font files. The
@@ -502,9 +551,19 @@ final class BlueWorx_Strategy_Page {
 		return 'mailto:' . self::CONTACT_EMAIL;
 	}
 
-	private function render_body(): void {
+	/**
+	 * @param string $extra_class Added to the wrapper. The shortcode passes
+	 *                            'bwstrat--embedded', which is what turns on the
+	 *                            rules that break the bands back out of a
+	 *                            theme's fixed-width container. The standalone
+	 *                            address passes nothing, so its geometry — which
+	 *                            the design tests measure to the pixel — is
+	 *                            untouched by any of this.
+	 */
+	private function render_body( string $extra_class = '' ): void {
+		$classes = 'bwstrat' . ( $extra_class === '' ? '' : ' ' . $extra_class );
 		?>
-		<main class="bwstrat" id="wso-strategy">
+		<main class="<?php echo esc_attr( $classes ); ?>" id="wso-strategy">
 			<?php
 			$this->render_hero();
 			$this->render_vision();

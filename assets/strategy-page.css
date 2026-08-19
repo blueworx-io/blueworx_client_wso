@@ -630,3 +630,25 @@
 		transition: none;
 	}
 }
+
+/* --- Inside a theme ------------------------------------------------------
+   The shortcode drops this page into an ordinary WordPress page, and themes
+   wrap page content in a fixed-width column. The design's bands are meant to
+   run edge to edge, so they break back out of whatever container they land in.
+
+   Scoped to the embedded case on purpose: on the plugin's own address the
+   wrapper is already the full width, and applying these rules there would
+   shift the content by half a scrollbar — enough to move the layout away from
+   the design the geometry tests measure.
+
+   It is the wrapper that breaks out, not each band. The wrapper already clips
+   its own overflow (see .bwstrat above, which stops the design scrolling
+   sideways on a phone), so breaking the bands out individually would only get
+   them cropped back to the theme's column — which is exactly what happened in
+   the first attempt at this. Widen the wrapper instead and the bands fill it
+   as they always have, with the clip still doing its job at the viewport edge. */
+.bwstrat--embedded {
+	margin-inline: calc(50% - 50vw);
+	width: 100vw;
+	max-width: 100vw;
+}

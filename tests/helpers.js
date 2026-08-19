@@ -41,4 +41,52 @@ function readOption(optionName) {
   return execFileSync('php', ['-r', script], { encoding: 'utf8' });
 }
 
-module.exports = { loginAsAdmin, ADMIN_USER, ADMIN_PASS, readOption };
+// Runs a snippet inside a booted WordPress and returns whatever it echoes.
+// Same reasoning as readOption(): ask WordPress, so the helper does not care
+// which database is underneath.
+function wpEval(phpBody) {
+  const wpLoad = path.join(__dirname, '..', '.wp-test', 'wp', 'wp-load.php');
+
+  return execFileSync('php', ['-r', `require ${JSON.stringify(wpLoad)}; ${phpBody}`], {
+    encoding: 'utf8',
+  });
+}
+
+// Creates a published WordPress page holding the shortcode — the thing a
+// person would make by hand, built through WordPress's own API so the test
+// does not depend on the block editor's UI.
+function createPageWithShortcode(slug, title, shortcode) {
+  const id = wpEval(
+    `$id = wp_insert_post( array(
+      'post_type'    => 'page',
+      'post_status'  => 'publish',
+      'post_title'   => ${JSON.stringify(title)},
+      'post_name'    => ${JSON.stringify(slug)},
+      'post_content' => ${JSON.stringify(shortcode)},
+    ) );
+    echo (int) $id;`
+  ).trim();
+
+  if (id === '0' || id === '') {
+    throw new Error(`Could not create the test page "${slug}"`);
+  }
+
+  return Number(id);
+}
+
+function deletePageBySlug(slug) {
+  wpEval(
+    `$p = get_page_by_path( ${JSON.stringify(slug)}, OBJECT, 'page' );
+    if ( $p ) { wp_delete_post( $p->ID, true ); }`
+  );
+}
+
+module.exports = {
+  loginAsAdmin,
+  ADMIN_USER,
+  ADMIN_PASS,
+  readOption,
+  wpEval,
+  createPageWithShortcode,
+  deletePageBySlug,
+};
