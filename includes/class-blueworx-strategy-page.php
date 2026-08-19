@@ -133,6 +133,22 @@ final class BlueWorx_Strategy_Page {
 				'help'    => 'The paragraph beneath the headline.',
 				'default' => __( 'The World Squash Officiating strategy for 2025–2028 — one global standard for officiating education, development and performance.', 'blueworx-client-wso' ),
 			),
+			array(
+				'id'      => 'btn_hero_1',
+				'type'    => 'button',
+				'section' => 'Hero',
+				'label'   => 'Primary button',
+				'help'    => '',
+				'default' => '',
+			),
+			array(
+				'id'      => 'btn_hero_2',
+				'type'    => 'button',
+				'section' => 'Hero',
+				'label'   => 'Secondary button',
+				'help'    => '',
+				'default' => '',
+			),
 		);
 
 		$vision_fields = array(
@@ -151,6 +167,22 @@ final class BlueWorx_Strategy_Page {
 				'label'   => 'Vision statement',
 				'help'    => 'The large heading in the vision section.',
 				'default' => __( 'To establish squash officiating as a globally standardised, inclusive, and respected practice that advances the sport at all levels through excellence and innovation.', 'blueworx-client-wso' ),
+			),
+			array(
+				'id'      => 'btn_vision_1',
+				'type'    => 'button',
+				'section' => 'Vision',
+				'label'   => 'Primary button',
+				'help'    => '',
+				'default' => '',
+			),
+			array(
+				'id'      => 'btn_vision_2',
+				'type'    => 'button',
+				'section' => 'Vision',
+				'label'   => 'Secondary button',
+				'help'    => '',
+				'default' => '',
 			),
 		);
 
@@ -221,6 +253,14 @@ final class BlueWorx_Strategy_Page {
 					'help'    => '',
 					'default' => __( 'Continental and Member National Federations remain central to delivery — responsible for recruiting and developing officials at Levels 0–3, in line with WSO’s framework.', 'blueworx-client-wso' ),
 				),
+				array(
+					'id'      => 'btn_delivers_1',
+					'type'    => 'button',
+					'section' => 'Delivers',
+					'label'   => 'Button',
+					'help'    => '',
+					'default' => '',
+				),
 			)
 		);
 
@@ -240,6 +280,22 @@ final class BlueWorx_Strategy_Page {
 				'label'   => 'Lede',
 				'help'    => '',
 				'default' => __( 'Read the full 2025–2028 strategy, or talk to us about delivering it in your region.', 'blueworx-client-wso' ),
+			),
+			array(
+				'id'      => 'btn_closing_1',
+				'type'    => 'button',
+				'section' => 'Closing',
+				'label'   => 'Primary button',
+				'help'    => '',
+				'default' => '',
+			),
+			array(
+				'id'      => 'btn_closing_2',
+				'type'    => 'button',
+				'section' => 'Closing',
+				'label'   => 'Secondary button',
+				'help'    => '',
+				'default' => '',
 			),
 		);
 
@@ -463,10 +519,23 @@ final class BlueWorx_Strategy_Page {
 
 				<p class="bwstrat-actions">
 					<?php
+					$hero_primary = BlueWorx_Page_Content::button(
+						self::PAGE_KEY,
+						'btn_hero_1',
+						__( 'Read the strategy', 'blueworx-client-wso' ),
+						self::PRIORITIES_ANCHOR
+					);
 					// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- button() escapes every part it renders.
-					echo $this->button( __( 'Read the strategy', 'blueworx-client-wso' ), self::PRIORITIES_ANCHOR );
+					echo $this->button( $hero_primary['label'], $hero_primary['url'] );
+
+					$hero_secondary = BlueWorx_Page_Content::button(
+						self::PAGE_KEY,
+						'btn_hero_2',
+						__( 'Download summary', 'blueworx-client-wso' ),
+						self::SUMMARY_URL
+					);
 					// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- button() escapes every part it renders.
-					echo $this->button( __( 'Download summary', 'blueworx-client-wso' ), self::SUMMARY_URL, 'yellow' );
+					echo $this->button( $hero_secondary['label'], $hero_secondary['url'], 'yellow' );
 					?>
 				</p>
 			</div>
@@ -492,10 +561,23 @@ final class BlueWorx_Strategy_Page {
 				</h2>
 				<p class="bwstrat-actions bwstrat-actions--centred">
 					<?php
+					$vision_primary = BlueWorx_Page_Content::button(
+						self::PAGE_KEY,
+						'btn_vision_1',
+						__( 'Our four pillars', 'blueworx-client-wso' ),
+						self::PRIORITIES_ANCHOR
+					);
 					// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- button() escapes every part it renders.
-					echo $this->button( __( 'Our four pillars', 'blueworx-client-wso' ), self::PRIORITIES_ANCHOR, 'blue' );
+					echo $this->button( $vision_primary['label'], $vision_primary['url'], 'blue' );
+
+					$vision_secondary = BlueWorx_Page_Content::button(
+						self::PAGE_KEY,
+						'btn_vision_2',
+						__( 'Partner with WSO', 'blueworx-client-wso' ),
+						$this->contact_url()
+					);
 					// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- button() escapes every part it renders.
-					echo $this->button( __( 'Partner with WSO', 'blueworx-client-wso' ), $this->contact_url(), 'yellow' );
+					echo $this->button( $vision_secondary['label'], $vision_secondary['url'], 'yellow' );
 					?>
 				</p>
 			</div>
@@ -718,8 +800,14 @@ final class BlueWorx_Strategy_Page {
 
 					<p class="bwstrat-actions">
 						<?php
+						$delivers_button = BlueWorx_Page_Content::button(
+							self::PAGE_KEY,
+							'btn_delivers_1',
+							__( 'Read the full strategy', 'blueworx-client-wso' ),
+							self::FULL_STRATEGY_URL
+						);
 						// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- button() escapes every part it renders.
-						echo $this->button( __( 'Read the full strategy', 'blueworx-client-wso' ), self::FULL_STRATEGY_URL );
+						echo $this->button( $delivers_button['label'], $delivers_button['url'] );
 						?>
 					</p>
 				</div>
@@ -766,10 +854,23 @@ final class BlueWorx_Strategy_Page {
 				</p>
 				<p class="bwstrat-actions bwstrat-actions--centred">
 					<?php
+					$closing_primary = BlueWorx_Page_Content::button(
+						self::PAGE_KEY,
+						'btn_closing_1',
+						__( 'Download the strategy', 'blueworx-client-wso' ),
+						self::FULL_STRATEGY_URL
+					);
 					// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- button() escapes every part it renders.
-					echo $this->button( __( 'Download the strategy', 'blueworx-client-wso' ), self::FULL_STRATEGY_URL );
+					echo $this->button( $closing_primary['label'], $closing_primary['url'] );
+
+					$closing_secondary = BlueWorx_Page_Content::button(
+						self::PAGE_KEY,
+						'btn_closing_2',
+						__( 'Contact the WSO team', 'blueworx-client-wso' ),
+						$this->contact_url()
+					);
 					// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- button() escapes every part it renders.
-					echo $this->button( __( 'Contact the WSO team', 'blueworx-client-wso' ), $this->contact_url(), 'yellow' );
+					echo $this->button( $closing_secondary['label'], $closing_secondary['url'], 'yellow' );
 					?>
 				</p>
 			</div>

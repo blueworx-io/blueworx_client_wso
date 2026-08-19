@@ -49,6 +49,38 @@ final class BlueWorx_Page_Content {
 	}
 
 	/**
+	 * A button's label and link.
+	 *
+	 * An edited label with no link is a button that is not ready yet, not a
+	 * broken one — so once an override has been saved for this field, its URL
+	 * is used exactly as saved, empty or not, rather than silently falling back
+	 * to the shipped link. Only a field with no saved override at all falls
+	 * back to the shipped label and link together. The label still falls back
+	 * on its own: clearing just the label keeps a newly-saved link.
+	 *
+	 * @return array{label: string, url: string}
+	 */
+	public static function button( string $page_key, string $field_id, string $default_label, string $default_url ): array {
+		$stored = self::all( $page_key );
+
+		if ( ! isset( $stored[ $field_id ] ) || ! is_array( $stored[ $field_id ] ) ) {
+			return array(
+				'label' => $default_label,
+				'url'   => $default_url,
+			);
+		}
+
+		$saved = $stored[ $field_id ];
+		$label = isset( $saved['label'] ) ? (string) $saved['label'] : '';
+		$url   = isset( $saved['url'] ) ? (string) $saved['url'] : '';
+
+		return array(
+			'label' => $label !== '' ? $label : $default_label,
+			'url'   => $url,
+		);
+	}
+
+	/**
 	 * The field definitions a page declares, or an empty list for a page that
 	 * declares none.
 	 *

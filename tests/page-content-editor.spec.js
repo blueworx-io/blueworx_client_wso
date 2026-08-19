@@ -58,4 +58,35 @@ test.describe('page content editor', () => {
       await setField(page, fieldId, '');
     }
   });
+
+  async function setButton(page, fieldId, label, url) {
+    await page.goto(EDITOR);
+    await page.fill(`#blueworx-field-${fieldId}-label`, label);
+    await page.fill(`#blueworx-field-${fieldId}-url`, url);
+    await page.click('#submit');
+    await expect(page.locator('.notice-success')).toBeVisible();
+  }
+
+  test('a button takes a new label and link', async ({ page }) => {
+    await setButton(page, 'btn_hero_1', 'Read it now', 'https://example.org/strategy.pdf');
+
+    await page.goto('/wso-strategy/');
+    const button = page.locator('.bwstrat-hero .bwstrat-btn').first();
+    await expect(button).toHaveText('Read it now');
+    await expect(button).toHaveAttribute('href', 'https://example.org/strategy.pdf');
+
+    await setButton(page, 'btn_hero_1', '', '');
+  });
+
+  test('a button with no link stays greyed out rather than dead', async ({ page }) => {
+    await setButton(page, 'btn_hero_1', 'No link yet', '');
+
+    await page.goto('/wso-strategy/');
+    const button = page.locator('.bwstrat-hero .bwstrat-btn').first();
+    await expect(button).toHaveText('No link yet');
+    await expect(button).toHaveClass(/bwstrat-btn--disabled/);
+    await expect(button).toHaveAttribute('aria-disabled', 'true');
+
+    await setButton(page, 'btn_hero_1', '', '');
+  });
 });

@@ -243,7 +243,29 @@ final class BlueWorx_Content {
 						<label for="blueworx-field-<?php echo esc_attr( $field['id'] ); ?>">
 							<strong><?php echo esc_html( $field['label'] ); ?></strong>
 						</label><br>
-						<?php if ( $field['type'] === 'textarea' ) : ?>
+						<?php if ( $field['type'] === 'button' ) : ?>
+							<?php
+							$saved_button = isset( $stored[ $field['id'] ] ) && is_array( $stored[ $field['id'] ] ) ? $stored[ $field['id'] ] : array();
+							$saved_label  = isset( $saved_button['label'] ) ? (string) $saved_button['label'] : '';
+							$saved_url    = isset( $saved_button['url'] ) ? (string) $saved_button['url'] : '';
+							?>
+							<input
+								type="text"
+								class="regular-text"
+								id="blueworx-field-<?php echo esc_attr( $field['id'] ); ?>-label"
+								name="blueworx_content[<?php echo esc_attr( $field['id'] ); ?>][label]"
+								value="<?php echo esc_attr( $saved_label ); ?>"
+								placeholder="<?php esc_attr_e( 'Button text', 'blueworx-client-wso' ); ?>"
+							>
+							<input
+								type="text"
+								class="regular-text"
+								id="blueworx-field-<?php echo esc_attr( $field['id'] ); ?>-url"
+								name="blueworx_content[<?php echo esc_attr( $field['id'] ); ?>][url]"
+								value="<?php echo esc_attr( $saved_url ); ?>"
+								placeholder="<?php esc_attr_e( 'Link', 'blueworx-client-wso' ); ?>"
+							>
+						<?php elseif ( $field['type'] === 'textarea' ) : ?>
 							<textarea
 								class="large-text"
 								rows="4"
@@ -295,6 +317,27 @@ final class BlueWorx_Content {
 		$clean = array();
 		foreach ( BlueWorx_Page_Content::fields( $key ) as $field ) {
 			if ( ! isset( $submitted[ $field['id'] ] ) ) {
+				continue;
+			}
+
+			if ( $field['type'] === 'button' ) {
+				$raw_button = is_array( $submitted[ $field['id'] ] ) ? $submitted[ $field['id'] ] : array();
+				$label      = isset( $raw_button['label'] ) ? sanitize_text_field( (string) $raw_button['label'] ) : '';
+				$raw_url    = isset( $raw_button['url'] ) ? trim( (string) $raw_button['url'] ) : '';
+
+				// An in-page anchor is not a URL esc_url_raw() will keep, and the
+				// design uses one to jump to the priorities.
+				$url = strpos( $raw_url, '#' ) === 0
+					? sanitize_text_field( $raw_url )
+					: esc_url_raw( $raw_url, array( 'http', 'https', 'mailto' ) );
+
+				if ( $label !== '' || $url !== '' ) {
+					$clean[ $field['id'] ] = array(
+						'label' => $label,
+						'url'   => $url,
+					);
+				}
+
 				continue;
 			}
 
