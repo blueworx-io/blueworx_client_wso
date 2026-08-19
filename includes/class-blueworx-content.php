@@ -243,13 +243,24 @@ final class BlueWorx_Content {
 						<label for="blueworx-field-<?php echo esc_attr( $field['id'] ); ?>">
 							<strong><?php echo esc_html( $field['label'] ); ?></strong>
 						</label><br>
-						<input
-							type="text"
-							class="large-text"
-							id="blueworx-field-<?php echo esc_attr( $field['id'] ); ?>"
-							name="blueworx_content[<?php echo esc_attr( $field['id'] ); ?>]"
-							value="<?php echo esc_attr( $value ); ?>"
-						>
+						<?php if ( $field['type'] === 'textarea' ) : ?>
+							<textarea
+								class="large-text"
+								rows="4"
+								id="blueworx-field-<?php echo esc_attr( $field['id'] ); ?>"
+								name="blueworx_content[<?php echo esc_attr( $field['id'] ); ?>]"
+								placeholder="<?php echo esc_attr( $field['default'] ); ?>"
+							><?php echo esc_textarea( $value ); ?></textarea>
+						<?php else : ?>
+							<input
+								type="text"
+								class="large-text"
+								id="blueworx-field-<?php echo esc_attr( $field['id'] ); ?>"
+								name="blueworx_content[<?php echo esc_attr( $field['id'] ); ?>]"
+								value="<?php echo esc_attr( $value ); ?>"
+								placeholder="<?php echo esc_attr( $field['default'] ); ?>"
+							>
+						<?php endif; ?>
 						<?php if ( $field['help'] !== '' ) : ?>
 							<span class="description"><?php echo esc_html( $field['help'] ); ?></span>
 						<?php endif; ?>
@@ -287,7 +298,14 @@ final class BlueWorx_Content {
 				continue;
 			}
 
-			$value = sanitize_text_field( (string) $submitted[ $field['id'] ] );
+			$raw = (string) $submitted[ $field['id'] ];
+
+			if ( $field['type'] === 'textarea' ) {
+				$value = sanitize_textarea_field( $raw );
+			} else {
+				$value = sanitize_text_field( $raw );
+			}
+
 			if ( $value !== '' ) {
 				$clean[ $field['id'] ] = $value;
 			}

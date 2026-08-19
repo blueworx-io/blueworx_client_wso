@@ -52,7 +52,7 @@ final class BlueWorx_Page_Content {
 	 * The field definitions a page declares, or an empty list for a page that
 	 * declares none.
 	 *
-	 * @return list<array{id: string, type: string, section: string, label: string, help: string}>
+	 * @return list<array{id: string, type: string, section: string, label: string, help: string, default: string}>
 	 */
 	public static function fields( string $page_key ): array {
 		$classes = array( 'wso_strategy' => 'BlueWorx_Strategy_Page' );

@@ -36,4 +36,26 @@ test.describe('page content editor', () => {
     await page.goto('/wso-strategy/');
     await expect(page.locator('#bwstrat-hero-title')).toContainText('For referees. For players.');
   });
+
+  test('a field in each section can be edited', async ({ page }) => {
+    const edits = [
+      ['vision_statement', 'A new vision statement.', '#bwstrat-vision-title'],
+      ['pillar_3_title', 'Renamed pillar.', '.bwstrat-pillar:nth-child(3) .bwstrat-pillar__title'],
+      ['deliverable_2_body', 'A new delivery line.', '.bwstrat-timeline__item:nth-child(2) .bwstrat-timeline__body'],
+      ['closing_lede', 'A new closing line.', '.bwstrat-closing__lede'],
+    ];
+
+    for (const [fieldId, value] of edits) {
+      await setField(page, fieldId, value);
+    }
+
+    await page.goto('/wso-strategy/');
+    for (const [, value, selector] of edits) {
+      await expect(page.locator(selector)).toContainText(value);
+    }
+
+    for (const [fieldId] of edits) {
+      await setField(page, fieldId, '');
+    }
+  });
 });
