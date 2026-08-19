@@ -38,6 +38,18 @@ final class BlueWorx_Content {
 		),
 	);
 
+	/**
+	 * The Edit content sub-screen’s hook, as WordPress actually names it —
+	 * captured from add_submenu_page()’s own return value rather than
+	 * reconstructed from the parent slug. WordPress builds a submenu’s hook
+	 * from the parent menu’s TITLE, not its slug, so a hand-built string here
+	 * silently drifts the moment that title changes and the gate below stops
+	 * matching — which is exactly what happened before this was captured.
+	 *
+	 * @var string
+	 */
+	private string $edit_page_hook = '';
+
 	public function __construct( bool $test_mode = false ) {
 		if ( $test_mode ) {
 			return;
@@ -172,7 +184,7 @@ final class BlueWorx_Content {
 			57
 		);
 
-		add_submenu_page(
+		$hook                 = add_submenu_page(
 			self::MENU_SLUG,
 			'Edit content',
 			'Edit content',
@@ -180,6 +192,7 @@ final class BlueWorx_Content {
 			BlueWorx_Page_Content::MENU_SLUG,
 			array( $this, 'render_edit_page' )
 		);
+		$this->edit_page_hook = is_string( $hook ) ? $hook : '';
 	}
 
 	/**
@@ -434,10 +447,11 @@ final class BlueWorx_Content {
 	public function enqueue_settings_assets( string $hook ): void {
 		$this->enqueue_admin_settings_style( $hook, 'toplevel_page_' . self::MENU_SLUG );
 
-		// The sub-screen's hook is the parent slug plus '_page_' plus its own
-		// slug, since the parent is a custom top-level page rather than one of
-		// WordPress's built-in admin groups.
-		if ( $hook === self::MENU_SLUG . '_page_' . BlueWorx_Page_Content::MENU_SLUG ) {
+		// Compared against the hook add_submenu_page() actually returned, not
+		// a rebuilt string — WordPress derives a submenu's hook from the parent
+		// menu's TITLE, not its slug, so reconstructing it here previously drifted
+		// silently and left wp.media() and the picker script never loading.
+		if ( $this->edit_page_hook !== '' && $hook === $this->edit_page_hook ) {
 			wp_enqueue_media();
 			wp_enqueue_script(
 				'blueworx-content-editor',

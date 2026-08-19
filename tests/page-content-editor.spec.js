@@ -189,4 +189,38 @@ test.describe('page content editor', () => {
     await setHiddenImageField(page, 'img_pillar_1', '');
     await page.click('#submit');
   });
+
+  test('the editor screen enqueues the media library and the picker script', async ({ page }) => {
+    // Regression test: this screen's enqueue gate used to compare against a
+    // hand-built hook string ('blueworx-content_page_blueworx-content-edit')
+    // that WordPress never actually generates — it derives a submenu's hook
+    // from the parent menu's TITLE ("Content"), not its slug, so the real
+    // hook is 'content_page_blueworx-content-edit'. wp_enqueue_media() and
+    // the picker script silently never ran, and "Choose image" did nothing.
+    // The image test above can't catch this because it sets the hidden
+    // field's value directly and never depends on the script being loaded.
+    await page.goto(EDITOR);
+
+    await expect(page.locator('script[src*="admin-content-editor.js"]')).toHaveCount(1);
+
+    const mediaIsAvailable = await page.evaluate(() => typeof window.wp !== 'undefined' && typeof window.wp.media === 'function');
+    expect(mediaIsAvailable).toBe(true);
+  });
+
+  test('the clear button empties the hidden field and the preview', async ({ page }) => {
+    // Exercises the real picker script's clear handler without driving the
+    // media modal, which is JS-heavy and not worth automating here — this
+    // and the enqueue test above cover the wiring that actually shipped
+    // broken (the script never loading), without the modal's fragility.
+    await page.goto(EDITOR);
+    await setHiddenImageField(page, 'img_pillar_1', '123');
+
+    await page.click('.blueworx-clear-image[data-field="img_pillar_1"]');
+
+    await expect(page.locator('#blueworx-field-img_pillar_1')).toHaveValue('');
+    await expect(page.locator('#blueworx-preview-img_pillar_1')).toBeEmpty();
+
+    // Leave the field as the test found it.
+    await page.click('#submit');
+  });
 });
