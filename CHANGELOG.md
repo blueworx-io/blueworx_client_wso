@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Entries up to 1.10.2 were carried over from `readme.txt`, which stays as the
 WordPress-facing copy of the same history.
 
+## 1.12.0
+
+- The strategy page's words, photographs and buttons can now be edited in
+  wp-admin, under Content → Edit content. Leave a field empty to keep the
+  wording the plugin shipped with.
+
 ## 1.11.0
 
 - **New page: WSO Strategy 2025–2028**, at `/wso-strategy/`. The vision, the four strategic priorities, what WSO delivers, and the closing call to action — built in code from the design, and the first page moved off the page builder. It is a full-screen page with no site header or navigation, so nothing competes with it.

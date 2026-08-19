@@ -16,4 +16,29 @@ async function loginAsAdmin(page) {
   await page.waitForURL(/wp-admin/);
 }
 
-module.exports = { loginAsAdmin, ADMIN_USER, ADMIN_PASS };
+const path = require('path');
+const { execFileSync } = require('child_process');
+
+// Reads a stored WordPress option back, so a test can assert what a save
+// request actually persisted rather than what the page happens to render.
+// wp-admin/options.php is core's "read any option" screen, but it refuses to
+// show a serialized array's contents — it prints "SERIALIZED DATA" and
+// disables the field — and serialized arrays are exactly the shape this
+// plugin stores, so it cannot stand in for a real assertion.
+//
+// This asks WordPress itself, through PHP, rather than opening the database
+// directly. An earlier version read the harness's SQLite file through
+// node:sqlite, which works locally and fails outright in CI, where Node is
+// too old to have that module. Going through PHP also keeps the helper
+// honest about storage: it would work just as well against MySQL.
+function readOption(optionName) {
+  const wpLoad = path.join(__dirname, '..', '.wp-test', 'wp', 'wp-load.php');
+  const script = `require ${JSON.stringify(wpLoad)}; $v = get_option(${JSON.stringify(optionName)}, null); echo $v === null ? '' : serialize( $v );`;
+
+  // No try/catch: if PHP is missing or WordPress will not boot, the helper
+  // must throw. Returning null on failure would let "the junk is not stored"
+  // pass for the wrong reason, which is the exact defect these tests replaced.
+  return execFileSync('php', ['-r', script], { encoding: 'utf8' });
+}
+
+module.exports = { loginAsAdmin, ADMIN_USER, ADMIN_PASS, readOption };
