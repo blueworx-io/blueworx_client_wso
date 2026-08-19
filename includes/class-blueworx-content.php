@@ -245,16 +245,24 @@ final class BlueWorx_Content {
 						</label><br>
 						<?php if ( $field['type'] === 'button' ) : ?>
 							<?php
-							$saved_button = isset( $stored[ $field['id'] ] ) && is_array( $stored[ $field['id'] ] ) ? $stored[ $field['id'] ] : array();
-							$saved_label  = isset( $saved_button['label'] ) ? (string) $saved_button['label'] : '';
-							$saved_url    = isset( $saved_button['url'] ) ? (string) $saved_button['url'] : '';
+							// The effective value — stored override or shipped
+							// default — not the raw stored value. A never-touched
+							// button has no stored entry at all, so reading the
+							// raw value would show an empty URL box for a button
+							// that is actually live, and re-saving would wipe it.
+							$effective_button = BlueWorx_Page_Content::button(
+								$key,
+								$field['id'],
+								isset( $field['default_label'] ) ? (string) $field['default_label'] : '',
+								isset( $field['default_url'] ) ? (string) $field['default_url'] : ''
+							);
 							?>
 							<input
 								type="text"
 								class="regular-text"
 								id="blueworx-field-<?php echo esc_attr( $field['id'] ); ?>-label"
 								name="blueworx_content[<?php echo esc_attr( $field['id'] ); ?>][label]"
-								value="<?php echo esc_attr( $saved_label ); ?>"
+								value="<?php echo esc_attr( $effective_button['label'] ); ?>"
 								placeholder="<?php esc_attr_e( 'Button text', 'blueworx-client-wso' ); ?>"
 							>
 							<input
@@ -262,7 +270,7 @@ final class BlueWorx_Content {
 								class="regular-text"
 								id="blueworx-field-<?php echo esc_attr( $field['id'] ); ?>-url"
 								name="blueworx_content[<?php echo esc_attr( $field['id'] ); ?>][url]"
-								value="<?php echo esc_attr( $saved_url ); ?>"
+								value="<?php echo esc_attr( $effective_button['url'] ); ?>"
 								placeholder="<?php esc_attr_e( 'Link', 'blueworx-client-wso' ); ?>"
 							>
 						<?php elseif ( $field['type'] === 'textarea' ) : ?>
@@ -331,11 +339,25 @@ final class BlueWorx_Content {
 					? sanitize_text_field( $raw_url )
 					: esc_url_raw( $raw_url, array( 'http', 'https', 'mailto' ) );
 
-				if ( $label !== '' || $url !== '' ) {
-					$clean[ $field['id'] ] = array(
-						'label' => $label,
-						'url'   => $url,
-					);
+				$default_label = isset( $field['default_label'] ) ? (string) $field['default_label'] : '';
+				$default_url   = isset( $field['default_url'] ) ? (string) $field['default_url'] : '';
+
+				// The screen shows the effective value, so an untouched field
+				// round-trips unchanged — only a genuine difference from the
+				// shipped default is stored, and each half is judged on its
+				// own. A key left out of $entry means "not overridden", which
+				// is not the same as a key present with an empty string,
+				// meaning "deliberately cleared" (see BlueWorx_Page_Content::button()).
+				$entry = array();
+				if ( $label !== $default_label ) {
+					$entry['label'] = $label;
+				}
+				if ( $url !== $default_url ) {
+					$entry['url'] = $url;
+				}
+
+				if ( $entry !== array() ) {
+					$clean[ $field['id'] ] = $entry;
 				}
 
 				continue;

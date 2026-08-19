@@ -51,12 +51,13 @@ final class BlueWorx_Page_Content {
 	/**
 	 * A button's label and link.
 	 *
-	 * An edited label with no link is a button that is not ready yet, not a
-	 * broken one — so once an override has been saved for this field, its URL
-	 * is used exactly as saved, empty or not, rather than silently falling back
-	 * to the shipped link. Only a field with no saved override at all falls
-	 * back to the shipped label and link together. The label still falls back
-	 * on its own: clearing just the label keeps a newly-saved link.
+	 * The label and URL each carry their own override, stored only when they
+	 * genuinely differ from the shipped default (see BlueWorx_Content::handle_content_save()).
+	 * A KEY THAT IS ABSENT means "not overridden" — use the shipped default —
+	 * which is different from a key present with an empty string, which means
+	 * "deliberately cleared". An edited label with a deliberately cleared link
+	 * is therefore a button that is not ready yet, not a broken one: its URL
+	 * stays empty rather than silently falling back to the shipped link.
 	 *
 	 * @return array{label: string, url: string}
 	 */
@@ -71,20 +72,19 @@ final class BlueWorx_Page_Content {
 		}
 
 		$saved = $stored[ $field_id ];
-		$label = isset( $saved['label'] ) ? (string) $saved['label'] : '';
-		$url   = isset( $saved['url'] ) ? (string) $saved['url'] : '';
 
 		return array(
-			'label' => $label !== '' ? $label : $default_label,
-			'url'   => $url,
+			'label' => array_key_exists( 'label', $saved ) ? (string) $saved['label'] : $default_label,
+			'url'   => array_key_exists( 'url', $saved ) ? (string) $saved['url'] : $default_url,
 		);
 	}
 
 	/**
 	 * The field definitions a page declares, or an empty list for a page that
-	 * declares none.
+	 * declares none. A button field additionally carries `default_label` and
+	 * `default_url` — see BlueWorx_Strategy_Page::content_fields().
 	 *
-	 * @return list<array{id: string, type: string, section: string, label: string, help: string, default: string}>
+	 * @return list<array{id: string, type: string, section: string, label: string, help: string, default: string, default_label?: string, default_url?: string}>
 	 */
 	public static function fields( string $page_key ): array {
 		$classes = array( 'wso_strategy' => 'BlueWorx_Strategy_Page' );

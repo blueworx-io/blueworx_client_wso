@@ -59,6 +59,13 @@ test.describe('page content editor', () => {
     }
   });
 
+  // btn_hero_1's shipped values — used to genuinely revert the button after a
+  // test, not blank it. A blank box is now a deliberate "clear this link"
+  // signal (see class-blueworx-page-content.php: button()), so retyping the
+  // exact shipped text is what makes the override stop existing again.
+  const HERO_BTN1_DEFAULT_LABEL = 'Read the strategy';
+  const HERO_BTN1_DEFAULT_URL = '#wso-strategy-priorities';
+
   async function setButton(page, fieldId, label, url) {
     await page.goto(EDITOR);
     await page.fill(`#blueworx-field-${fieldId}-label`, label);
@@ -75,7 +82,7 @@ test.describe('page content editor', () => {
     await expect(button).toHaveText('Read it now');
     await expect(button).toHaveAttribute('href', 'https://example.org/strategy.pdf');
 
-    await setButton(page, 'btn_hero_1', '', '');
+    await setButton(page, 'btn_hero_1', HERO_BTN1_DEFAULT_LABEL, HERO_BTN1_DEFAULT_URL);
   });
 
   test('a button with no link stays greyed out rather than dead', async ({ page }) => {
@@ -87,6 +94,43 @@ test.describe('page content editor', () => {
     await expect(button).toHaveClass(/bwstrat-btn--disabled/);
     await expect(button).toHaveAttribute('aria-disabled', 'true');
 
-    await setButton(page, 'btn_hero_1', '', '');
+    await setButton(page, 'btn_hero_1', HERO_BTN1_DEFAULT_LABEL, HERO_BTN1_DEFAULT_URL);
+  });
+
+  test('a never-edited button shows its shipped link on the edit screen', async ({ page }) => {
+    // The regression this guards: the URL box used to be pre-filled from the
+    // raw stored value, which is empty for a button nobody has touched yet —
+    // even though the button is live on the front end with a real link.
+    await page.goto(EDITOR);
+    await expect(page.locator('#blueworx-field-btn_hero_1-label')).toHaveValue(HERO_BTN1_DEFAULT_LABEL);
+    await expect(page.locator('#blueworx-field-btn_hero_1-url')).toHaveValue(HERO_BTN1_DEFAULT_URL);
+  });
+
+  test('editing only a button label leaves its link intact', async ({ page }) => {
+    await page.goto(EDITOR);
+    await page.fill('#blueworx-field-btn_hero_1-label', 'New label only');
+    // The URL box is left as the screen pre-filled it — the shipped link —
+    // not retyped, exactly as an admin who only meant to change the wording
+    // would leave it.
+    await page.click('#submit');
+    await expect(page.locator('.notice-success')).toBeVisible();
+
+    await page.goto('/wso-strategy/');
+    const button = page.locator('.bwstrat-hero .bwstrat-btn').first();
+    await expect(button).toHaveText('New label only');
+    await expect(button).toHaveAttribute('href', HERO_BTN1_DEFAULT_URL);
+    await expect(button).not.toHaveClass(/bwstrat-btn--disabled/);
+
+    await setButton(page, 'btn_hero_1', HERO_BTN1_DEFAULT_LABEL, HERO_BTN1_DEFAULT_URL);
+  });
+
+  test('reopening the edit screen after a save shows the values actually in force', async ({ page }) => {
+    await setButton(page, 'btn_hero_1', 'Reopen check', 'https://example.org/reopen.pdf');
+
+    await page.goto(EDITOR);
+    await expect(page.locator('#blueworx-field-btn_hero_1-label')).toHaveValue('Reopen check');
+    await expect(page.locator('#blueworx-field-btn_hero_1-url')).toHaveValue('https://example.org/reopen.pdf');
+
+    await setButton(page, 'btn_hero_1', HERO_BTN1_DEFAULT_LABEL, HERO_BTN1_DEFAULT_URL);
   });
 });
