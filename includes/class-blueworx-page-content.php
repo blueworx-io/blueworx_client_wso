@@ -80,11 +80,44 @@ final class BlueWorx_Page_Content {
 	}
 
 	/**
+	 * A picture's address and alt text.
+	 *
+	 * Alt comes from the attachment's own alt field, because that is where
+	 * WordPress teaches everyone to write it. An id that no longer resolves —
+	 * a deleted attachment — falls back to the picture that shipped, so a
+	 * tidy-up in the media library cannot blank the page.
+	 *
+	 * @return array{url: string, alt: string}
+	 */
+	public static function image( string $page_key, string $field_id, string $default_url, string $default_alt ): array {
+		$stored = self::all( $page_key );
+		$id     = isset( $stored[ $field_id ] ) ? absint( $stored[ $field_id ] ) : 0;
+
+		if ( $id > 0 ) {
+			$src = wp_get_attachment_image_src( $id, 'full' );
+			if ( is_array( $src ) && $src[0] !== '' ) {
+				$alt = (string) get_post_meta( $id, '_wp_attachment_image_alt', true );
+
+				return array(
+					'url' => $src[0],
+					'alt' => $alt !== '' ? $alt : $default_alt,
+				);
+			}
+		}
+
+		return array(
+			'url' => $default_url,
+			'alt' => $default_alt,
+		);
+	}
+
+	/**
 	 * The field definitions a page declares, or an empty list for a page that
 	 * declares none. A button field additionally carries `default_label` and
-	 * `default_url` — see BlueWorx_Strategy_Page::content_fields().
+	 * `default_url`; an image field carries `default_url` and `default_alt` —
+	 * see BlueWorx_Strategy_Page::content_fields().
 	 *
-	 * @return list<array{id: string, type: string, section: string, label: string, help: string, default: string, default_label?: string, default_url?: string}>
+	 * @return list<array{id: string, type: string, section: string, label: string, help: string, default: string, default_label?: string, default_url?: string, default_alt?: string}>
 	 */
 	public static function fields( string $page_key ): array {
 		$classes = array( 'wso_strategy' => 'BlueWorx_Strategy_Page' );

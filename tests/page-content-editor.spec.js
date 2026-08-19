@@ -13,6 +13,18 @@ async function setField(page, fieldId, value) {
 }
 
 test.describe('page content editor', () => {
+  test.beforeAll(async ({ browser }) => {
+    const page = await browser.newPage();
+    await loginAsAdmin(page);
+    await page.goto('/wp-admin/media-new.php?browser-uploader');
+    // A jpg, not the svg the brief suggested — WordPress refuses svg uploads
+    // by default ("Sorry, you are not allowed to upload this file type"),
+    // which left the library empty and the image test starved of a fixture.
+    await page.setInputFiles('#async-upload', 'assets/images/strategy-pillar-02.jpg');
+    await page.click('#html-upload');
+    await page.close();
+  });
+
   test.beforeEach(async ({ page }) => {
     await loginAsAdmin(page);
   });
@@ -132,5 +144,49 @@ test.describe('page content editor', () => {
     await expect(page.locator('#blueworx-field-btn_hero_1-url')).toHaveValue('https://example.org/reopen.pdf');
 
     await setButton(page, 'btn_hero_1', HERO_BTN1_DEFAULT_LABEL, HERO_BTN1_DEFAULT_URL);
+  });
+
+  // The picker writes the attachment id into a type="hidden" input, which
+  // Playwright's fill() refuses to act on (hidden elements never pass its
+  // visibility check). Setting the value directly on the DOM node is the
+  // same outcome the picker itself achieves.
+  async function setHiddenImageField(page, fieldId, value) {
+    await page.locator(`#blueworx-field-${fieldId}`).evaluate((el, v) => {
+      el.value = v;
+    }, value);
+  }
+
+  test('a chosen image replaces the shipped one, and a deleted one falls back', async ({ page }) => {
+    // The media modal is JS-heavy and slow on the harness, so the test sets the
+    // hidden id field directly — the same value the picker writes.
+    await page.goto(EDITOR);
+    const attachmentId = await page.evaluate(async () => {
+      const res = await fetch('/wp-json/wp/v2/media?per_page=1', { credentials: 'same-origin' });
+      const items = await res.json();
+      return items.length ? items[0].id : 0;
+    });
+    // beforeAll uploads an attachment, so a missing one here is a real
+    // failure, not a reason to skip — a skipped test is not a passing test.
+    expect(attachmentId).toBeTruthy();
+
+    await setHiddenImageField(page, 'img_pillar_1', String(attachmentId));
+    await page.click('#submit');
+    await expect(page.locator('.notice-success')).toBeVisible();
+
+    await page.goto('/wso-strategy/');
+    const src = await page.locator('.bwstrat-pillar:nth-child(1) img').getAttribute('src');
+    expect(src).not.toContain('strategy-pillar-01.jpg');
+
+    // An id that no longer resolves must not blank the page.
+    await page.goto(EDITOR);
+    await setHiddenImageField(page, 'img_pillar_1', '999999');
+    await page.click('#submit');
+
+    await page.goto('/wso-strategy/');
+    await expect(page.locator('.bwstrat-pillar:nth-child(1) img')).toHaveAttribute('src', /strategy-pillar-01\.jpg/);
+
+    await page.goto(EDITOR);
+    await setHiddenImageField(page, 'img_pillar_1', '');
+    await page.click('#submit');
   });
 });

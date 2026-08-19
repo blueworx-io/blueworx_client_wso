@@ -49,12 +49,27 @@ final class BlueWorx_Strategy_Page {
 	 * are what the edit screen shows and compares against, since a button's
 	 * effective value can differ from its raw stored value (see button()).
 	 *
-	 * @return list<array{id: string, type: string, section: string, label: string, help: string, default: string, default_label?: string, default_url?: string}>
+	 * An image field carries `default_url` and `default_alt` in the same
+	 * spirit — the shipped file and its alt text, matching the arguments the
+	 * renderer passes to BlueWorx_Page_Content::image() at its own call site.
+	 *
+	 * @return list<array{id: string, type: string, section: string, label: string, help: string, default: string, default_label?: string, default_url?: string, default_alt?: string}>
 	 */
 	public static function content_fields(): array {
 		$pillar_fields = array();
 		foreach ( self::pillar_defaults() as $index => $pillar ) {
 			$number          = $index + 1;
+			$pillar_fields[] = array(
+				'id'          => "img_pillar_{$number}",
+				'type'        => 'image',
+				'section'     => 'Priorities',
+				/* translators: %d: pillar number, 1-4. */
+				'label'       => sprintf( __( 'Pillar %d image', 'blueworx-client-wso' ), $number ),
+				'help'        => '',
+				'default'     => '',
+				'default_url' => self::image_url( $pillar['image'] ),
+				'default_alt' => '',
+			);
 			$pillar_fields[] = array(
 				'id'      => "pillar_{$number}_title",
 				'type'    => 'text',
@@ -99,6 +114,16 @@ final class BlueWorx_Strategy_Page {
 		}
 
 		$hero_fields = array(
+			array(
+				'id'          => 'img_hero',
+				'type'        => 'image',
+				'section'     => 'Hero',
+				'label'       => 'Hero image',
+				'help'        => '',
+				'default'     => '',
+				'default_url' => self::image_url( 'strategy-hero.jpg' ),
+				'default_alt' => __( 'A WSO referee officiating a match', 'blueworx-client-wso' ),
+			),
 			array(
 				'id'      => 'hero_eyebrow',
 				'type'    => 'text',
@@ -277,6 +302,16 @@ final class BlueWorx_Strategy_Page {
 					'default_label' => __( 'Read the full strategy', 'blueworx-client-wso' ),
 					'default_url'   => self::FULL_STRATEGY_URL,
 				),
+				array(
+					'id'          => 'img_delivers',
+					'type'        => 'image',
+					'section'     => 'Delivers',
+					'label'       => 'Delivers photograph',
+					'help'        => '',
+					'default'     => '',
+					'default_url' => self::image_url( 'strategy-delivers.jpg' ),
+					'default_alt' => '',
+				),
 			)
 		);
 
@@ -435,7 +470,7 @@ final class BlueWorx_Strategy_Page {
 		);
 	}
 
-	private function image_url( string $file ): string {
+	private static function image_url( string $file ): string {
 		return BLUEWORX_CLIENT_WSO_URL . 'assets/images/' . $file;
 	}
 
@@ -482,12 +517,18 @@ final class BlueWorx_Strategy_Page {
 	}
 
 	private function render_hero(): void {
+		$hero_image = BlueWorx_Page_Content::image(
+			self::PAGE_KEY,
+			'img_hero',
+			self::image_url( 'strategy-hero.jpg' ),
+			__( 'A WSO referee officiating a match', 'blueworx-client-wso' )
+		);
 		?>
 		<section class="bwstrat-hero" aria-labelledby="bwstrat-hero-title">
 			<img
 				class="bwstrat-hero__image"
-				src="<?php echo esc_url( $this->image_url( 'strategy-hero.jpg' ) ); ?>"
-				alt="<?php esc_attr_e( 'A WSO referee officiating a match', 'blueworx-client-wso' ); ?>"
+				src="<?php echo esc_url( $hero_image['url'] ); ?>"
+				alt="<?php echo esc_attr( $hero_image['alt'] ); ?>"
 				width="1920"
 				height="976"
 			>
@@ -640,14 +681,19 @@ final class BlueWorx_Strategy_Page {
 	 * The four strategic priorities, in the order they carry the plan, with
 	 * any admin overrides applied.
 	 *
-	 * @return list<array{image: string, title: string, body: string}>
+	 * @return list<array{image: array{url: string, alt: string}, title: string, body: string}>
 	 */
 	private function pillars(): array {
 		$pillars = array();
 		foreach ( self::pillar_defaults() as $index => $pillar ) {
 			$number    = $index + 1;
 			$pillars[] = array(
-				'image' => $pillar['image'],
+				'image' => BlueWorx_Page_Content::image(
+					self::PAGE_KEY,
+					"img_pillar_{$number}",
+					self::image_url( $pillar['image'] ),
+					''
+				),
 				'title' => BlueWorx_Page_Content::get( self::PAGE_KEY, "pillar_{$number}_title", $pillar['title'] ),
 				'body'  => BlueWorx_Page_Content::get( self::PAGE_KEY, "pillar_{$number}_body", $pillar['body'] ),
 			);
@@ -681,8 +727,8 @@ final class BlueWorx_Strategy_Page {
 						<li class="bwstrat-pillar">
 							<div class="bwstrat-pillar__media">
 								<img
-									src="<?php echo esc_url( $this->image_url( $pillar['image'] ) ); ?>"
-									alt=""
+									src="<?php echo esc_url( $pillar['image']['url'] ); ?>"
+									alt="<?php echo esc_attr( $pillar['image']['alt'] ); ?>"
 									width="584"
 									height="388"
 									loading="lazy"
@@ -792,7 +838,7 @@ final class BlueWorx_Strategy_Page {
 							<li class="bwstrat-timeline__item">
 								<img
 									class="bwstrat-timeline__marker"
-									src="<?php echo esc_url( $this->image_url( $item['accent'] ? 'strategy-tick-alt.svg' : 'strategy-tick.svg' ) ); ?>"
+									src="<?php echo esc_url( self::image_url( $item['accent'] ? 'strategy-tick-alt.svg' : 'strategy-tick.svg' ) ); ?>"
 									alt=""
 									width="26"
 									height="26"
@@ -832,9 +878,17 @@ final class BlueWorx_Strategy_Page {
 					</p>
 				</div>
 
+				<?php
+				$delivers_image = BlueWorx_Page_Content::image(
+					self::PAGE_KEY,
+					'img_delivers',
+					self::image_url( 'strategy-delivers.jpg' ),
+					''
+				);
+				?>
 				<div class="bwstrat-delivers__media" aria-hidden="true">
 					<img
-						src="<?php echo esc_url( $this->image_url( 'strategy-delivers.jpg' ) ); ?>"
+						src="<?php echo esc_url( $delivers_image['url'] ); ?>"
 						alt=""
 						width="1100"
 						height="1604"

@@ -243,7 +243,38 @@ final class BlueWorx_Content {
 						<label for="blueworx-field-<?php echo esc_attr( $field['id'] ); ?>">
 							<strong><?php echo esc_html( $field['label'] ); ?></strong>
 						</label><br>
-						<?php if ( $field['type'] === 'button' ) : ?>
+						<?php if ( $field['type'] === 'image' ) : ?>
+							<?php
+							// As with the button field, the box holds the raw
+							// stored attachment id — so an untouched save round-trips
+							// it unchanged — but the preview below shows the EFFECTIVE
+							// picture: the stored one if it still resolves, otherwise
+							// the shipped default. A deleted attachment must not look
+							// like a blank page.
+							$effective_image = BlueWorx_Page_Content::image(
+								$key,
+								$field['id'],
+								isset( $field['default_url'] ) ? (string) $field['default_url'] : '',
+								isset( $field['default_alt'] ) ? (string) $field['default_alt'] : ''
+							);
+							?>
+							<input
+								type="hidden"
+								id="blueworx-field-<?php echo esc_attr( $field['id'] ); ?>"
+								name="blueworx_content[<?php echo esc_attr( $field['id'] ); ?>]"
+								value="<?php echo esc_attr( $value ); ?>"
+							>
+							<button type="button" class="button blueworx-pick-image" data-field="<?php echo esc_attr( $field['id'] ); ?>">
+								<?php esc_html_e( 'Choose image', 'blueworx-client-wso' ); ?>
+							</button>
+							<button type="button" class="button-link blueworx-clear-image" data-field="<?php echo esc_attr( $field['id'] ); ?>">
+								<?php esc_html_e( 'Use the shipped image', 'blueworx-client-wso' ); ?>
+							</button>
+							<br>
+							<span class="blueworx-image-preview" id="blueworx-preview-<?php echo esc_attr( $field['id'] ); ?>">
+								<img src="<?php echo esc_url( $effective_image['url'] ); ?>" alt="" style="max-height:60px;vertical-align:middle">
+							</span>
+						<?php elseif ( $field['type'] === 'button' ) : ?>
 							<?php
 							// The effective value — stored override or shipped
 							// default — not the raw stored value. A never-touched
@@ -328,6 +359,15 @@ final class BlueWorx_Content {
 				continue;
 			}
 
+			if ( $field['type'] === 'image' ) {
+				$id = absint( $submitted[ $field['id'] ] );
+				if ( $id > 0 ) {
+					$clean[ $field['id'] ] = $id;
+				}
+
+				continue;
+			}
+
 			if ( $field['type'] === 'button' ) {
 				$raw_button = is_array( $submitted[ $field['id'] ] ) ? $submitted[ $field['id'] ] : array();
 				$label      = isset( $raw_button['label'] ) ? sanitize_text_field( (string) $raw_button['label'] ) : '';
@@ -393,6 +433,20 @@ final class BlueWorx_Content {
 
 	public function enqueue_settings_assets( string $hook ): void {
 		$this->enqueue_admin_settings_style( $hook, 'toplevel_page_' . self::MENU_SLUG );
+
+		// The sub-screen's hook is the parent slug plus '_page_' plus its own
+		// slug, since the parent is a custom top-level page rather than one of
+		// WordPress's built-in admin groups.
+		if ( $hook === self::MENU_SLUG . '_page_' . BlueWorx_Page_Content::MENU_SLUG ) {
+			wp_enqueue_media();
+			wp_enqueue_script(
+				'blueworx-content-editor',
+				BLUEWORX_CLIENT_WSO_URL . 'assets/admin-content-editor.js',
+				array( 'jquery' ),
+				BLUEWORX_CLIENT_WSO_VERSION,
+				true
+			);
+		}
 	}
 
 	public function handle_save(): void {
