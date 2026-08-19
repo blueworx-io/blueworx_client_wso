@@ -101,6 +101,29 @@ final class BlueWorx_Content {
 		flush_rewrite_rules( false );
 		update_option( self::ROUTES_STATE, $done, false );
 	}
+	/**
+	 * The menu icon: lucide's "file-text", the icon set this project already
+	 * standardises on, rather than one of WordPress's own dashicons.
+	 *
+	 * WordPress takes an inline SVG as a base64 data URI. It is drawn in the
+	 * admin menu's own grey and picks up the hover and current-page colours
+	 * from the scheme, which is why the colour is left as currentColor rather
+	 * than fixed here.
+	 *
+	 * Source: lucide.dev/icons/file-text (ISC licence).
+	 */
+	private static function menu_icon(): string {
+		$svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+			. '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/>'
+			. '<path d="M14 2v4a2 2 0 0 0 2 2h4"/>'
+			. '<path d="M10 9H8"/>'
+			. '<path d="M16 13H8"/>'
+			. '<path d="M16 17H8"/>'
+			. '</svg>';
+
+		return 'data:image/svg+xml;base64,' . base64_encode( $svg ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Not obfuscation: WordPress's own documented format for a custom admin menu icon.
+	}
+
 	public function add_admin_page(): void {
 		add_menu_page(
 			'Content',
@@ -108,7 +131,7 @@ final class BlueWorx_Content {
 			'manage_options',
 			self::MENU_SLUG,
 			array( $this, 'render_admin_page' ),
-			'dashicons-media-document',
+			self::menu_icon(),
 			57
 		);
 
