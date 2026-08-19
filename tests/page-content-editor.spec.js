@@ -239,9 +239,9 @@ test.describe('page content editor', () => {
 
     // Nothing renders an unknown id, so a front-end (or edit-screen) assertion
     // alone can't tell a real allowlist apart from a save that blindly copied
-    // $_POST — both would look identical from there. Reading the option back
-    // out of the harness's own database is what actually proves the allowlist
-    // ran: an undeclared key must never reach storage in the first place.
+    // $_POST — both would look identical from there. Reading the stored option
+    // back is what actually proves the allowlist ran: an undeclared key must
+    // never reach storage in the first place.
     const stored = readOption(STORAGE_OPTION);
     expect(stored).not.toContain('not_a_real_field');
     expect(stored).not.toContain('should never be stored');
