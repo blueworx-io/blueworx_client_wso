@@ -1,4 +1,10 @@
 const { test, expect } = require('@playwright/test');
+const { createPageWithShortcode, deletePageBySlug } = require('./helpers');
+
+// The design is measured on a WordPress page carrying the shortcode, because
+// that is now the only way the page reaches a visitor. The theme wraps it, so
+// these numbers are what a real visitor's browser lays out.
+const FIXTURE = 'strategy-geometry-fixture';
 
 // The page is a direct implementation of a Figma design, and the numbers below
 // are that design's own geometry at a 1440 viewport, read from the Figma node
@@ -61,11 +67,19 @@ const SECTIONS = [
 ];
 
 test.describe('WSO Strategy page matches the design at 1440', () => {
+  test.beforeAll(() => {
+    createPageWithShortcode(FIXTURE, 'Strategy geometry fixture', '[wso_strategy]');
+  });
+
+  test.afterAll(() => {
+    deletePageBySlug(FIXTURE);
+  });
+
   // The page is public, so none of these measurements need a sign-in — and the
   // login round trip was the slowest, least reliable part of this spec.
   test.beforeEach(async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/wso-strategy/');
+    await page.goto(`/${FIXTURE}/`);
     // Inter is loaded from Google Fonts; measuring before it lands reports the
     // fallback's metrics and every assertion below drifts.
     await page.evaluate(() => document.fonts.ready);
