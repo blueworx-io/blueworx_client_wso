@@ -250,22 +250,10 @@ test.describe('page content editor', () => {
     await expect(page.locator('body')).not.toContainText('should never be stored');
   });
 
-  // Clears cookies rather than signing in as a subscriber — that would test
-  // WordPress's own role system, not this plugin. What this proves is that a
-  // logged-out visitor never reaches the editor screen.
-  test('the editor is closed to a logged-out visitor', async ({ page, context }) => {
-    await context.clearCookies();
-    await page.goto(EDITOR);
-    await expect(page.locator('body')).not.toContainText('Save content');
-
-    // Restore the session the suite's afterEach hook expects — clearing
-    // cookies here would otherwise strand every later test logged out.
-    await loginAsAdmin(page);
-  });
-
-  // The test above only proves WordPress's own login wall answers before our
-  // code runs — it still passes even with current_user_can() deleted from
-  // handle_content_save(). This one exercises OUR guard directly: a save
+  // A signed-out visitor is turned away by WordPress's own login wall, before
+  // any of this plugin's code runs — so a test for that asserts nothing about
+  // us and passes with our own checks deleted. The one below exercises OUR
+  // guard instead: a save
   // request that reaches admin-post.php authenticated, but without a nonce
   // check_admin_referer() accepts, must be refused and must store nothing.
   test('a save request with an invalid nonce is refused and stores nothing', async ({ page }) => {
