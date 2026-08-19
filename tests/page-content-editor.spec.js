@@ -1,8 +1,11 @@
 const { test, expect } = require('@playwright/test');
-const { loginAsAdmin, readOption } = require('./helpers');
+const { loginAsAdmin, readOption, createPageWithShortcode, deletePageBySlug, wpEval } = require('./helpers');
 
 const EDITOR = '/wp-admin/admin.php?page=blueworx-content-edit&content_page=wso_strategy';
 const STORAGE_OPTION = 'blueworx_page_content_wso_strategy';
+// The page reaches a visitor only through a WordPress page carrying the
+// shortcode, so that is where these tests read the front end.
+const FRONT = 'strategy-editor-fixture';
 
 // Leaves the field as the test found it, so a failure here cannot leak into
 // the geometry suite, which measures the page as shipped.
@@ -15,6 +18,8 @@ async function setField(page, fieldId, value) {
 
 test.describe('page content editor', () => {
   test.beforeAll(async ({ browser }) => {
+    createPageWithShortcode(FRONT, 'Strategy editor fixture', '[wso_strategy]');
+
     const page = await browser.newPage();
     await loginAsAdmin(page);
     await page.goto('/wp-admin/media-new.php?browser-uploader');
@@ -24,6 +29,16 @@ test.describe('page content editor', () => {
     await page.setInputFiles('#async-upload', 'assets/images/strategy-pillar-02.jpg');
     await page.click('#html-upload');
     await page.close();
+  });
+
+  test.afterAll(() => {
+    deletePageBySlug(FRONT);
+
+    // Unconditionally, not through the editor screen: a test that fails part
+    // way through never reaches its own tidy-up, and the overrides it left
+    // behind used to leak into the geometry suite — which then reported the
+    // design as broken when it was only reading someone else's test copy.
+    wpEval("delete_option( 'blueworx_page_content_wso_strategy' );");
   });
 
   test.beforeEach(async ({ page }) => {
@@ -37,7 +52,7 @@ test.describe('page content editor', () => {
   test('an edited headline reaches the front end', async ({ page }) => {
     await setField(page, 'hero_title_line_1', 'Edited by the test.');
 
-    await page.goto('/wso-strategy/');
+    await page.goto(`/${FRONT}/`);
     await expect(page.locator('#bwstrat-hero-title')).toContainText('Edited by the test.');
     await expect(page.locator('#bwstrat-hero-title')).not.toContainText('For referees. For players.');
   });
@@ -46,7 +61,7 @@ test.describe('page content editor', () => {
     await setField(page, 'hero_title_line_1', 'Temporary.');
     await setField(page, 'hero_title_line_1', '');
 
-    await page.goto('/wso-strategy/');
+    await page.goto(`/${FRONT}/`);
     await expect(page.locator('#bwstrat-hero-title')).toContainText('For referees. For players.');
   });
 
@@ -62,7 +77,7 @@ test.describe('page content editor', () => {
       await setField(page, fieldId, value);
     }
 
-    await page.goto('/wso-strategy/');
+    await page.goto(`/${FRONT}/`);
     for (const [, value, selector] of edits) {
       await expect(page.locator(selector)).toContainText(value);
     }
@@ -90,7 +105,7 @@ test.describe('page content editor', () => {
   test('a button takes a new label and link', async ({ page }) => {
     await setButton(page, 'btn_hero_1', 'Read it now', 'https://example.org/strategy.pdf');
 
-    await page.goto('/wso-strategy/');
+    await page.goto(`/${FRONT}/`);
     const button = page.locator('.bwstrat-hero .bwstrat-btn').first();
     await expect(button).toHaveText('Read it now');
     await expect(button).toHaveAttribute('href', 'https://example.org/strategy.pdf');
@@ -101,7 +116,7 @@ test.describe('page content editor', () => {
   test('a button with no link stays greyed out rather than dead', async ({ page }) => {
     await setButton(page, 'btn_hero_1', 'No link yet', '');
 
-    await page.goto('/wso-strategy/');
+    await page.goto(`/${FRONT}/`);
     const button = page.locator('.bwstrat-hero .bwstrat-btn').first();
     await expect(button).toHaveText('No link yet');
     await expect(button).toHaveClass(/bwstrat-btn--disabled/);
@@ -128,7 +143,7 @@ test.describe('page content editor', () => {
     await page.click('#submit');
     await expect(page.locator('.notice-success')).toBeVisible();
 
-    await page.goto('/wso-strategy/');
+    await page.goto(`/${FRONT}/`);
     const button = page.locator('.bwstrat-hero .bwstrat-btn').first();
     await expect(button).toHaveText('New label only');
     await expect(button).toHaveAttribute('href', HERO_BTN1_DEFAULT_URL);
@@ -174,7 +189,7 @@ test.describe('page content editor', () => {
     await page.click('#submit');
     await expect(page.locator('.notice-success')).toBeVisible();
 
-    await page.goto('/wso-strategy/');
+    await page.goto(`/${FRONT}/`);
     const src = await page.locator('.bwstrat-pillar:nth-child(1) img').getAttribute('src');
     expect(src).not.toContain('strategy-pillar-01.jpg');
 
@@ -183,7 +198,7 @@ test.describe('page content editor', () => {
     await setHiddenImageField(page, 'img_pillar_1', '999999');
     await page.click('#submit');
 
-    await page.goto('/wso-strategy/');
+    await page.goto(`/${FRONT}/`);
     await expect(page.locator('.bwstrat-pillar:nth-child(1) img')).toHaveAttribute('src', /strategy-pillar-01\.jpg/);
 
     await page.goto(EDITOR);
@@ -246,7 +261,7 @@ test.describe('page content editor', () => {
     expect(stored).not.toContain('not_a_real_field');
     expect(stored).not.toContain('should never be stored');
 
-    await page.goto('/wso-strategy/');
+    await page.goto(`/${FRONT}/`);
     await expect(page.locator('body')).not.toContainText('should never be stored');
   });
 

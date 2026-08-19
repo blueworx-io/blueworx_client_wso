@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Entries up to 1.10.2 were carried over from `readme.txt`, which stays as the
 WordPress-facing copy of the same history.
 
+## 1.14.0
+
+- The strategy page is now placed with its shortcode only. The Content screen
+  shows the shortcode ready to copy, and the WordPress page you paste it into
+  decides the address and whether it is published.
+- The plugin no longer serves the page at its own /wso-strategy/ address, so
+  that address is free for a WordPress page to use.
+
 ## 1.13.0
 
 - The strategy page can now be placed on an ordinary WordPress page with the
