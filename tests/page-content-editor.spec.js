@@ -223,4 +223,33 @@ test.describe('page content editor', () => {
     // Leave the field as the test found it.
     await page.click('#submit');
   });
+
+  test('a field the page never declared is not stored', async ({ page }) => {
+    await page.goto(EDITOR);
+    await page.evaluate(() => {
+      const input = document.createElement('input');
+      input.type = 'hidden';
+      input.name = 'blueworx_content[not_a_real_field]';
+      input.value = 'should never be stored';
+      document.querySelector('form').appendChild(input);
+    });
+    await page.click('#submit');
+    await expect(page.locator('.notice-success')).toBeVisible();
+
+    await page.goto('/wso-strategy/');
+    await expect(page.locator('body')).not.toContainText('should never be stored');
+  });
+
+  // Clears cookies rather than signing in as a subscriber — that would test
+  // WordPress's own role system, not this plugin. What this proves is that a
+  // logged-out visitor never reaches the editor screen.
+  test('the editor is closed to a logged-out visitor', async ({ page, context }) => {
+    await context.clearCookies();
+    await page.goto(EDITOR);
+    await expect(page.locator('body')).not.toContainText('Save content');
+
+    // Restore the session the suite's afterEach hook expects — clearing
+    // cookies here would otherwise strand every later test logged out.
+    await loginAsAdmin(page);
+  });
 });
