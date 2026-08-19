@@ -46,6 +46,7 @@ final class BlueWorx_Content {
 		add_action( 'admin_menu', array( $this, 'add_admin_page' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_settings_assets' ) );
 		add_action( 'admin_post_' . self::SAVE_ACTION, array( $this, 'handle_save' ) );
+		add_action( 'admin_post_' . BlueWorx_Page_Content::SAVE_ACTION, array( $this, 'handle_content_save' ) );
 	}
 
 	/**
@@ -170,6 +171,141 @@ final class BlueWorx_Content {
 			'dashicons-media-document',
 			57
 		);
+
+		add_submenu_page(
+			self::MENU_SLUG,
+			'Edit content',
+			'Edit content',
+			'manage_options',
+			BlueWorx_Page_Content::MENU_SLUG,
+			array( $this, 'render_edit_page' )
+		);
+	}
+
+	/**
+	 * The page being edited, or null if the request names one this plugin does
+	 * not serve.
+	 */
+	private function requested_page_key(): ?string {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only; the save path checks its own nonce.
+		$key = isset( $_GET['content_page'] ) ? sanitize_key( wp_unslash( $_GET['content_page'] ) ) : '';
+
+		return in_array( $key, self::page_keys(), true ) ? $key : null;
+	}
+
+	public function render_edit_page(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		$key = $this->requested_page_key();
+		if ( $key === null ) {
+			echo '<div class="wrap"><p>' . esc_html__( 'Unknown page.', 'blueworx-client-wso' ) . '</p></div>';
+			return;
+		}
+
+		$page   = self::page( $key );
+		$fields = BlueWorx_Page_Content::fields( $key );
+		$stored = BlueWorx_Page_Content::all( $key );
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only notice flag.
+		$saved = isset( $_GET['blueworx-content'] ) && sanitize_key( wp_unslash( $_GET['blueworx-content'] ) ) === 'saved';
+		?>
+		<div class="wrap blueworx-settings">
+			<h1><?php echo esc_html( $page ? $page['label'] : '' ); ?></h1>
+			<p class="description">
+				<?php esc_html_e( 'Change the words and pictures on this page. Leave a field empty to use the wording this plugin shipped with.', 'blueworx-client-wso' ); ?>
+			</p>
+
+			<?php if ( $saved ) : ?>
+				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Content saved.', 'blueworx-client-wso' ); ?></p></div>
+			<?php endif; ?>
+
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="<?php echo esc_attr( BlueWorx_Page_Content::SAVE_ACTION ); ?>">
+				<input type="hidden" name="content_page" value="<?php echo esc_attr( $key ); ?>">
+				<?php wp_nonce_field( BlueWorx_Page_Content::SAVE_ACTION ); ?>
+
+				<?php
+				$section = '';
+				foreach ( $fields as $field ) :
+					if ( $field['section'] !== $section ) {
+						$section = $field['section'];
+						echo '<h2>' . esc_html( $section ) . '</h2>';
+					}
+					// A button stores an array, so this must not blindly cast —
+					// the button branch added in Task 3 reads $stored itself.
+					$value = isset( $stored[ $field['id'] ] ) && ! is_array( $stored[ $field['id'] ] )
+						? (string) $stored[ $field['id'] ]
+						: '';
+					?>
+					<p>
+						<label for="blueworx-field-<?php echo esc_attr( $field['id'] ); ?>">
+							<strong><?php echo esc_html( $field['label'] ); ?></strong>
+						</label><br>
+						<input
+							type="text"
+							class="large-text"
+							id="blueworx-field-<?php echo esc_attr( $field['id'] ); ?>"
+							name="blueworx_content[<?php echo esc_attr( $field['id'] ); ?>]"
+							value="<?php echo esc_attr( $value ); ?>"
+						>
+						<?php if ( $field['help'] !== '' ) : ?>
+							<span class="description"><?php echo esc_html( $field['help'] ); ?></span>
+						<?php endif; ?>
+					</p>
+					<?php
+				endforeach;
+				?>
+
+				<?php submit_button( __( 'Save content', 'blueworx-client-wso' ) ); ?>
+			</form>
+		</div>
+		<?php
+	}
+
+	public function handle_content_save(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You do not have permission to change content.', 'blueworx-client-wso' ) );
+		}
+		check_admin_referer( BlueWorx_Page_Content::SAVE_ACTION );
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- check_admin_referer() above.
+		$key = isset( $_POST['content_page'] ) ? sanitize_key( wp_unslash( $_POST['content_page'] ) ) : '';
+		if ( ! in_array( $key, self::page_keys(), true ) ) {
+			wp_die( esc_html__( 'Unknown page.', 'blueworx-client-wso' ) );
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- check_admin_referer() above; each value is sanitized below via sanitize_text_field() before use.
+		$submitted = isset( $_POST['blueworx_content'] ) ? (array) wp_unslash( $_POST['blueworx_content'] ) : array();
+
+		// Rebuilt from the page's own declaration, so a field the form invented
+		// is never stored — only ids this plugin declares.
+		$clean = array();
+		foreach ( BlueWorx_Page_Content::fields( $key ) as $field ) {
+			if ( ! isset( $submitted[ $field['id'] ] ) ) {
+				continue;
+			}
+
+			$value = sanitize_text_field( (string) $submitted[ $field['id'] ] );
+			if ( $value !== '' ) {
+				$clean[ $field['id'] ] = $value;
+			}
+		}
+
+		update_option( BlueWorx_Page_Content::option_name( $key ), $clean, false );
+
+		wp_safe_redirect(
+			add_query_arg(
+				array(
+					'page'             => BlueWorx_Page_Content::MENU_SLUG,
+					'content_page'     => $key,
+					'blueworx-content' => 'saved',
+				),
+				admin_url( 'admin.php' )
+			)
+		);
+		exit;
 	}
 
 	public function enqueue_settings_assets( string $hook ): void {
@@ -296,6 +432,20 @@ final class BlueWorx_Content {
 							<td>
 								<strong><?php echo esc_html( $page['label'] ); ?></strong><br>
 								<span class="description"><?php echo esc_html( $page['description'] ); ?></span>
+								<br>
+								<a href="
+								<?php
+								echo esc_url(
+									add_query_arg(
+										array(
+											'page'         => BlueWorx_Page_Content::MENU_SLUG,
+											'content_page' => $key,
+										),
+										admin_url( 'admin.php' )
+									)
+								);
+								?>
+								"><?php esc_html_e( 'Edit content', 'blueworx-client-wso' ); ?></a>
 							</td>
 							<td>
 								<label>

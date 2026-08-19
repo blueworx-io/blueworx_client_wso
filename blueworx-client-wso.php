@@ -58,6 +58,7 @@ require_once __DIR__ . '/includes/class-blueworx-federation-api.php';
 require_once __DIR__ . '/includes/class-blueworx-user-screen.php';
 require_once __DIR__ . '/includes/class-blueworx-frontend.php';
 require_once __DIR__ . '/includes/class-blueworx-reporting.php';
+require_once __DIR__ . '/includes/class-blueworx-page-content.php';
 require_once __DIR__ . '/includes/class-blueworx-content.php';
 require_once __DIR__ . '/includes/class-blueworx-strategy-page.php';
 

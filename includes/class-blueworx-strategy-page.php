@@ -34,6 +34,24 @@ final class BlueWorx_Strategy_Page {
 
 	private const PRIORITIES_ANCHOR = '#wso-strategy-priorities';
 
+	/**
+	 * What an administrator may change on this page. Order is the order the
+	 * editor screen shows them, which is the order they appear on the page.
+	 *
+	 * @return list<array{id: string, type: string, section: string, label: string, help: string}>
+	 */
+	public static function content_fields(): array {
+		return array(
+			array(
+				'id'      => 'hero_title_line_1',
+				'type'    => 'text',
+				'section' => 'Hero',
+				'label'   => 'Headline, first line',
+				'help'    => 'Two short sentences read best — the design sets this very large.',
+			),
+		);
+	}
+
 	public function __construct( bool $test_mode = false ) {
 		if ( $test_mode ) {
 			return;
@@ -217,7 +235,15 @@ final class BlueWorx_Strategy_Page {
 				</p>
 
 				<h1 class="bwstrat-hero__title" id="bwstrat-hero-title">
-					<?php esc_html_e( 'For referees. For players.', 'blueworx-client-wso' ); ?>
+					<?php
+					echo esc_html(
+						BlueWorx_Page_Content::get(
+							self::PAGE_KEY,
+							'hero_title_line_1',
+							__( 'For referees. For players.', 'blueworx-client-wso' )
+						)
+					);
+					?>
 					<span><?php esc_html_e( 'For national federations. For fans.', 'blueworx-client-wso' ); ?></span>
 				</h1>
 
