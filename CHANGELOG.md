@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Entries up to 1.10.2 were carried over from `readme.txt`, which stays as the
 WordPress-facing copy of the same history.
 
+## 1.13.0
+
+- The strategy page can now be placed on an ordinary WordPress page with the
+  shortcode `[wso_strategy]`, so it carries the site's own header, navigation
+  and footer. Its built-in address still works; switch that off under Content
+  once a WordPress page is carrying it, so the same content isn't at two
+  addresses.
+
 ## 1.12.0
 
 - The strategy page's words, photographs and buttons can now be edited in
