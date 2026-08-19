@@ -447,6 +447,15 @@ final class BlueWorx_Content {
 	public function enqueue_settings_assets( string $hook ): void {
 		$this->enqueue_admin_settings_style( $hook, 'toplevel_page_' . self::MENU_SLUG );
 
+		// The Edit content sub-screen also carries the "wrap blueworx-settings"
+		// markup, so it needs the same stylesheet. Compared against the hook
+		// add_submenu_page() actually returned rather than a rebuilt string —
+		// see the note on $edit_page_hook above for why a hand-built string is
+		// exactly what broke the media picker's own enqueue gate.
+		if ( $this->edit_page_hook !== '' ) {
+			$this->enqueue_admin_settings_style( $hook, $this->edit_page_hook );
+		}
+
 		// Compared against the hook add_submenu_page() actually returned, not
 		// a rebuilt string — WordPress derives a submenu's hook from the parent
 		// menu's TITLE, not its slug, so reconstructing it here previously drifted

@@ -1,7 +1,8 @@
 const { test, expect } = require('@playwright/test');
-const { loginAsAdmin } = require('./helpers');
+const { loginAsAdmin, readOption } = require('./helpers');
 
 const EDITOR = '/wp-admin/admin.php?page=blueworx-content-edit&content_page=wso_strategy';
+const STORAGE_OPTION = 'blueworx_page_content_wso_strategy';
 
 // Leaves the field as the test found it, so a failure here cannot leak into
 // the geometry suite, which measures the page as shipped.
@@ -236,6 +237,15 @@ test.describe('page content editor', () => {
     await page.click('#submit');
     await expect(page.locator('.notice-success')).toBeVisible();
 
+    // Nothing renders an unknown id, so a front-end (or edit-screen) assertion
+    // alone can't tell a real allowlist apart from a save that blindly copied
+    // $_POST — both would look identical from there. Reading the option back
+    // out of the harness's own database is what actually proves the allowlist
+    // ran: an undeclared key must never reach storage in the first place.
+    const stored = readOption(STORAGE_OPTION);
+    expect(stored).not.toContain('not_a_real_field');
+    expect(stored).not.toContain('should never be stored');
+
     await page.goto('/wso-strategy/');
     await expect(page.locator('body')).not.toContainText('should never be stored');
   });
@@ -251,5 +261,30 @@ test.describe('page content editor', () => {
     // Restore the session the suite's afterEach hook expects — clearing
     // cookies here would otherwise strand every later test logged out.
     await loginAsAdmin(page);
+  });
+
+  // The test above only proves WordPress's own login wall answers before our
+  // code runs — it still passes even with current_user_can() deleted from
+  // handle_content_save(). This one exercises OUR guard directly: a save
+  // request that reaches admin-post.php authenticated, but without a nonce
+  // check_admin_referer() accepts, must be refused and must store nothing.
+  test('a save request with an invalid nonce is refused and stores nothing', async ({ page }) => {
+    const before = readOption(STORAGE_OPTION);
+
+    const response = await page.request.post('/wp-admin/admin-post.php', {
+      form: {
+        action: 'blueworx_save_page_content',
+        content_page: 'wso_strategy',
+        _wpnonce: 'not-a-real-nonce',
+        'blueworx_content[hero_title_line_1]': 'Should never be saved.',
+      },
+    });
+
+    expect(response.status()).toBe(403);
+    expect(await response.text()).toContain('The link you followed has expired.');
+
+    const after = readOption(STORAGE_OPTION);
+    expect(after).toBe(before);
+    expect(after).not.toContain('Should never be saved.');
   });
 });

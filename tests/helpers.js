@@ -16,4 +16,27 @@ async function loginAsAdmin(page) {
   await page.waitForURL(/wp-admin/);
 }
 
-module.exports = { loginAsAdmin, ADMIN_USER, ADMIN_PASS };
+const path = require('path');
+const { DatabaseSync } = require('node:sqlite');
+
+// Reads a stored WordPress option straight out of the harness's own SQLite
+// file — the only place left to see what a save request actually persisted.
+// wp-admin/options.php is the core "read any option back" screen, but it
+// refuses to show a serialized array's real content (it prints "SERIALIZED
+// DATA" and disables the field), which is exactly the shape our plugin
+// options are, so it can't stand in for a real assertion here. The harness
+// is a disposable, file-backed SQLite WordPress (see playwright.config.js),
+// so its option table is a stable, direct source of truth for what got
+// stored — not an incidental implementation detail.
+function readOption(optionName) {
+  const dbPath = path.join(__dirname, '..', '.wp-test', 'wp', 'wp-content', 'database', '.ht.sqlite');
+  const db = new DatabaseSync(dbPath, { readOnly: true });
+  try {
+    const row = db.prepare('SELECT option_value FROM wp_options WHERE option_name = ?').get(optionName);
+    return row ? row.option_value : null;
+  } finally {
+    db.close();
+  }
+}
+
+module.exports = { loginAsAdmin, ADMIN_USER, ADMIN_PASS, readOption };
