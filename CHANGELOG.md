@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Entries up to 1.10.2 were carried over from `readme.txt`, which stays as the
 WordPress-facing copy of the same history.
 
+## 1.15.0
+
+- Every button on the strategy page can now be switched off in Content → Edit
+  content, without losing its wording or its link. A section where every button
+  is switched off closes up cleanly rather than leaving a gap.
+
 ## 1.14.0
 
 - The strategy page is now placed with its shortcode only. The Content screen

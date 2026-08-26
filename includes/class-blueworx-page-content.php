@@ -49,7 +49,7 @@ final class BlueWorx_Page_Content {
 	}
 
 	/**
-	 * A button's label and link.
+	 * A button's label, link, and whether the page shows it at all.
 	 *
 	 * The label and URL each carry their own override, stored only when they
 	 * genuinely differ from the shipped default (see BlueWorx_Content::handle_content_save()).
@@ -59,23 +59,29 @@ final class BlueWorx_Page_Content {
 	 * is therefore a button that is not ready yet, not a broken one: its URL
 	 * stays empty rather than silently falling back to the shipped link.
 	 *
-	 * @return array{label: string, url: string}
+	 * `visible` follows the same rule from the other side: only a button an
+	 * administrator has switched OFF is stored, as `hidden`. Every button
+	 * ships visible, so a page with nothing stored shows the full set.
+	 *
+	 * @return array{label: string, url: string, visible: bool}
 	 */
 	public static function button( string $page_key, string $field_id, string $default_label, string $default_url ): array {
 		$stored = self::all( $page_key );
 
 		if ( ! isset( $stored[ $field_id ] ) || ! is_array( $stored[ $field_id ] ) ) {
 			return array(
-				'label' => $default_label,
-				'url'   => $default_url,
+				'label'   => $default_label,
+				'url'     => $default_url,
+				'visible' => true,
 			);
 		}
 
 		$saved = $stored[ $field_id ];
 
 		return array(
-			'label' => array_key_exists( 'label', $saved ) ? (string) $saved['label'] : $default_label,
-			'url'   => array_key_exists( 'url', $saved ) ? (string) $saved['url'] : $default_url,
+			'label'   => array_key_exists( 'label', $saved ) ? (string) $saved['label'] : $default_label,
+			'url'     => array_key_exists( 'url', $saved ) ? (string) $saved['url'] : $default_url,
+			'visible' => empty( $saved['hidden'] ),
 		);
 	}
 

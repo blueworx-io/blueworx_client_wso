@@ -277,6 +277,28 @@ final class BlueWorx_Content {
 								value="<?php echo esc_attr( $effective_button['url'] ); ?>"
 								placeholder="<?php esc_attr_e( 'Link', 'blueworx-client-wso' ); ?>"
 							>
+							<?php
+							// An unticked checkbox sends nothing at all, so the
+							// hidden input ahead of it is what tells the save
+							// "switched off" apart from "this form never had the
+							// field". PHP keeps the last value for a repeated
+							// key, so a tick overrides the 0 sitting behind it.
+							?>
+							<label class="blueworx-field-toggle" for="blueworx-field-<?php echo esc_attr( $field['id'] ); ?>-visible">
+								<input
+									type="hidden"
+									name="blueworx_content[<?php echo esc_attr( $field['id'] ); ?>][visible]"
+									value="0"
+								>
+								<input
+									type="checkbox"
+									id="blueworx-field-<?php echo esc_attr( $field['id'] ); ?>-visible"
+									name="blueworx_content[<?php echo esc_attr( $field['id'] ); ?>][visible]"
+									value="1"
+									<?php checked( $effective_button['visible'] ); ?>
+								>
+								<?php esc_html_e( 'Show this button on the page', 'blueworx-client-wso' ); ?>
+							</label>
 						<?php elseif ( $field['type'] === 'textarea' ) : ?>
 							<textarea
 								class="large-text"
@@ -367,6 +389,12 @@ final class BlueWorx_Content {
 				}
 				if ( $url !== $default_url ) {
 					$entry['url'] = $url;
+				}
+				// Every button ships visible, so only a switched-off one is
+				// worth storing — and storing it is what keeps it off after a
+				// save that changes nothing else.
+				if ( ! isset( $raw_button['visible'] ) || (string) $raw_button['visible'] !== '1' ) {
+					$entry['hidden'] = true;
 				}
 
 				if ( $entry !== array() ) {
