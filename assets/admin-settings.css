@@ -306,3 +306,10 @@
     background: #eef4fb;
     color: #2271b1;
 }
+
+/* The show/hide switch that sits after a button's text and link boxes. */
+.blueworx-field-toggle {
+    display: inline-block;
+    margin-left: 12px;
+    white-space: nowrap;
+}

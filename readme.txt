@@ -4,7 +4,7 @@ Tags: blueworx, users, api
 Requires at least: 5.8
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.14.0
+Stable tag: 1.15.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,6 +24,9 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 4. Open **BlueWorx Labs** in the main admin menu to view WSO role protections and toggle features.
 
 == Changelog ==
+
+= 1.15.0 =
+Each button on the strategy page now has a "Show this button on the page" tick box under Content → Edit content. Untick it to take the button off the page while keeping its wording and link for later.
 
 = 1.12.0 =
 The strategy page's words, photographs and buttons can now be edited in wp-admin, under Content → Edit content. Leave a field empty to keep the wording the plugin shipped with.

@@ -162,6 +162,60 @@ test.describe('page content editor', () => {
     await setButton(page, 'btn_hero_1', HERO_BTN1_DEFAULT_LABEL, HERO_BTN1_DEFAULT_URL);
   });
 
+  async function setButtonVisible(page, fieldIds, visible) {
+    await page.goto(EDITOR);
+    for (const fieldId of fieldIds) {
+      await page.setChecked(`#blueworx-field-${fieldId}-visible`, visible);
+    }
+    await page.click('#submit');
+    await expect(page.locator('.notice-success')).toBeVisible();
+  }
+
+  test('a button switched off in the editor stops appearing on the page', async ({ page }) => {
+    await setButtonVisible(page, ['btn_delivers_1'], false);
+
+    await page.goto(`/${FRONT}/`);
+    await expect(page.locator('.bwstrat-delivers .bwstrat-btn')).toHaveCount(0);
+    // Only that button: the rest of the page is untouched.
+    await expect(page.locator('.bwstrat-closing .bwstrat-btn')).toHaveCount(2);
+
+    await setButtonVisible(page, ['btn_delivers_1'], true);
+
+    await page.goto(`/${FRONT}/`);
+    await expect(page.locator('.bwstrat-delivers .bwstrat-btn')).toHaveCount(1);
+  });
+
+  test('a row with every button switched off leaves no empty gap behind', async ({ page }) => {
+    // An empty <p class="bwstrat-actions"> would still carry the design's
+    // spacing, so the whole row has to go, not just the buttons inside it.
+    await setButtonVisible(page, ['btn_closing_1', 'btn_closing_2'], false);
+
+    await page.goto(`/${FRONT}/`);
+    await expect(page.locator('.bwstrat-closing .bwstrat-actions')).toHaveCount(0);
+
+    await setButtonVisible(page, ['btn_closing_1', 'btn_closing_2'], true);
+
+    await page.goto(`/${FRONT}/`);
+    await expect(page.locator('.bwstrat-closing .bwstrat-btn')).toHaveCount(2);
+  });
+
+  test('the switch shows the state actually in force when the screen reopens', async ({ page }) => {
+    await page.goto(EDITOR);
+    // Everything ships switched on, so a page nobody has edited shows every
+    // switch ticked — the state that matches what the front end renders.
+    await expect(page.locator('#blueworx-field-btn_hero_1-visible')).toBeChecked();
+
+    await setButtonVisible(page, ['btn_hero_1'], false);
+
+    await page.goto(EDITOR);
+    await expect(page.locator('#blueworx-field-btn_hero_1-visible')).not.toBeChecked();
+    // Switching a button off must not disturb its wording or its link.
+    await expect(page.locator('#blueworx-field-btn_hero_1-label')).toHaveValue(HERO_BTN1_DEFAULT_LABEL);
+    await expect(page.locator('#blueworx-field-btn_hero_1-url')).toHaveValue(HERO_BTN1_DEFAULT_URL);
+
+    await setButtonVisible(page, ['btn_hero_1'], true);
+  });
+
   // The picker writes the attachment id into a type="hidden" input, which
   // Playwright's fill() refuses to act on (hidden elements never pass its
   // visibility check). Setting the value directly on the DOM node is the

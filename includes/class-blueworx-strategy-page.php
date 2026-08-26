@@ -459,6 +459,38 @@ final class BlueWorx_Strategy_Page {
 		);
 	}
 
+	/**
+	 * One section's row of buttons, ready to echo.
+	 *
+	 * A button an administrator has switched off is left out entirely, and a
+	 * row where every button is off prints nothing at all — an empty paragraph
+	 * would still take up the design's spacing beneath the copy.
+	 *
+	 * Every part is escaped by button() as it renders, so the return value is
+	 * safe to echo.
+	 *
+	 * @param list<array{0: string, 1: string, 2: string, 3?: string}> $buttons Field id, shipped label, shipped link, and style.
+	 */
+	private function actions( array $buttons, string $classes = 'bwstrat-actions' ): string {
+		$markup = '';
+
+		foreach ( $buttons as $spec ) {
+			$button = BlueWorx_Page_Content::button( self::PAGE_KEY, $spec[0], $spec[1], $spec[2] );
+
+			if ( ! $button['visible'] ) {
+				continue;
+			}
+
+			$markup .= $this->button( $button['label'], $button['url'], $spec[3] ?? 'primary' );
+		}
+
+		if ( $markup === '' ) {
+			return '';
+		}
+
+		return '<p class="' . esc_attr( $classes ) . '">' . $markup . '</p>';
+	}
+
 	private static function contact_url(): string {
 		return 'mailto:' . self::CONTACT_EMAIL;
 	}
@@ -549,27 +581,16 @@ final class BlueWorx_Strategy_Page {
 					?>
 				</p>
 
-				<p class="bwstrat-actions">
-					<?php
-					$hero_primary = BlueWorx_Page_Content::button(
-						self::PAGE_KEY,
-						'btn_hero_1',
-						__( 'Read the strategy', 'blueworx-client-wso' ),
-						self::PRIORITIES_ANCHOR
-					);
-					// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- button() escapes every part it renders.
-					echo $this->button( $hero_primary['label'], $hero_primary['url'] );
-
-					$hero_secondary = BlueWorx_Page_Content::button(
-						self::PAGE_KEY,
-						'btn_hero_2',
-						__( 'Download summary', 'blueworx-client-wso' ),
-						self::SUMMARY_URL
-					);
-					// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- button() escapes every part it renders.
-					echo $this->button( $hero_secondary['label'], $hero_secondary['url'], 'yellow' );
-					?>
-				</p>
+				<?php
+				$actions = $this->actions(
+					array(
+						array( 'btn_hero_1', __( 'Read the strategy', 'blueworx-client-wso' ), self::PRIORITIES_ANCHOR ),
+						array( 'btn_hero_2', __( 'Download summary', 'blueworx-client-wso' ), self::SUMMARY_URL, 'yellow' ),
+					)
+				);
+				// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- actions() escapes every part it renders.
+				echo $actions;
+				?>
 			</div>
 		</section>
 		<?php
@@ -591,27 +612,17 @@ final class BlueWorx_Strategy_Page {
 					);
 					?>
 				</h2>
-				<p class="bwstrat-actions bwstrat-actions--centred">
-					<?php
-					$vision_primary = BlueWorx_Page_Content::button(
-						self::PAGE_KEY,
-						'btn_vision_1',
-						__( 'Our four pillars', 'blueworx-client-wso' ),
-						self::PRIORITIES_ANCHOR
-					);
-					// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- button() escapes every part it renders.
-					echo $this->button( $vision_primary['label'], $vision_primary['url'], 'blue' );
-
-					$vision_secondary = BlueWorx_Page_Content::button(
-						self::PAGE_KEY,
-						'btn_vision_2',
-						__( 'Partner with WSO', 'blueworx-client-wso' ),
-						self::contact_url()
-					);
-					// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- button() escapes every part it renders.
-					echo $this->button( $vision_secondary['label'], $vision_secondary['url'], 'yellow' );
-					?>
-				</p>
+				<?php
+				$actions = $this->actions(
+					array(
+						array( 'btn_vision_1', __( 'Our four pillars', 'blueworx-client-wso' ), self::PRIORITIES_ANCHOR, 'blue' ),
+						array( 'btn_vision_2', __( 'Partner with WSO', 'blueworx-client-wso' ), self::contact_url(), 'yellow' ),
+					),
+					'bwstrat-actions bwstrat-actions--centred'
+				);
+				// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- actions() escapes every part it renders.
+				echo $actions;
+				?>
 			</div>
 		</section>
 		<?php
@@ -835,18 +846,15 @@ final class BlueWorx_Strategy_Page {
 						?>
 					</p>
 
-					<p class="bwstrat-actions">
-						<?php
-						$delivers_button = BlueWorx_Page_Content::button(
-							self::PAGE_KEY,
-							'btn_delivers_1',
-							__( 'Read the full strategy', 'blueworx-client-wso' ),
-							self::FULL_STRATEGY_URL
-						);
-						// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- button() escapes every part it renders.
-						echo $this->button( $delivers_button['label'], $delivers_button['url'] );
-						?>
-					</p>
+					<?php
+					$actions = $this->actions(
+						array(
+							array( 'btn_delivers_1', __( 'Read the full strategy', 'blueworx-client-wso' ), self::FULL_STRATEGY_URL ),
+						)
+					);
+					// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- actions() escapes every part it renders.
+					echo $actions;
+					?>
 				</div>
 
 				<?php
@@ -897,27 +905,17 @@ final class BlueWorx_Strategy_Page {
 					);
 					?>
 				</p>
-				<p class="bwstrat-actions bwstrat-actions--centred">
-					<?php
-					$closing_primary = BlueWorx_Page_Content::button(
-						self::PAGE_KEY,
-						'btn_closing_1',
-						__( 'Download the strategy', 'blueworx-client-wso' ),
-						self::FULL_STRATEGY_URL
-					);
-					// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- button() escapes every part it renders.
-					echo $this->button( $closing_primary['label'], $closing_primary['url'] );
-
-					$closing_secondary = BlueWorx_Page_Content::button(
-						self::PAGE_KEY,
-						'btn_closing_2',
-						__( 'Contact the WSO team', 'blueworx-client-wso' ),
-						self::contact_url()
-					);
-					// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- button() escapes every part it renders.
-					echo $this->button( $closing_secondary['label'], $closing_secondary['url'], 'yellow' );
-					?>
-				</p>
+				<?php
+				$actions = $this->actions(
+					array(
+						array( 'btn_closing_1', __( 'Download the strategy', 'blueworx-client-wso' ), self::FULL_STRATEGY_URL ),
+						array( 'btn_closing_2', __( 'Contact the WSO team', 'blueworx-client-wso' ), self::contact_url(), 'yellow' ),
+					),
+					'bwstrat-actions bwstrat-actions--centred'
+				);
+				// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- actions() escapes every part it renders.
+				echo $actions;
+				?>
 			</div>
 		</section>
 		<?php
