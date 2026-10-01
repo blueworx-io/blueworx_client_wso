@@ -81,6 +81,88 @@ function deletePageBySlug(slug) {
   );
 }
 
+const ELEMENTOR_FILE = 'elementor/elementor.php';
+
+// Elementor is not part of the harness and never ships with the plugin, but
+// the live site still builds pages with it, so the widget specs need the real
+// thing. Fetched from wordpress.org through WordPress's own API — the same
+// download and unzip a site does — and only on the first run; later runs
+// reuse the copy already in .wp-test/.
+function activateElementor() {
+  const out = wpEval(
+    `require_once ABSPATH . 'wp-admin/includes/plugin.php';
+    require_once ABSPATH . 'wp-admin/includes/file.php';
+    if ( ! file_exists( WP_PLUGIN_DIR . '/${ELEMENTOR_FILE}' ) ) {
+      $zip = download_url( 'https://downloads.wordpress.org/plugin/elementor.latest-stable.zip', 300 );
+      if ( is_wp_error( $zip ) ) { echo 'download: ' . $zip->get_error_message(); return; }
+      WP_Filesystem();
+      $done = unzip_file( $zip, WP_PLUGIN_DIR );
+      @unlink( $zip );
+      if ( is_wp_error( $done ) ) { echo 'unzip: ' . $done->get_error_message(); return; }
+    }
+    $r = activate_plugin( '${ELEMENTOR_FILE}' );
+    if ( is_wp_error( $r ) ) { echo 'activate: ' . $r->get_error_message(); return; }
+    // Elementor sends the next wp-admin visit to its welcome screen, which
+    // would land on whichever admin spec happens to run next.
+    delete_transient( 'elementor_activation_redirect' );
+    echo 'ok';`
+  ).trim();
+
+  if (!out.endsWith('ok')) {
+    throw new Error(`Could not activate Elementor: ${out}`);
+  }
+}
+
+// Switched back off after the widget specs, so every other spec runs against
+// the site it was written for.
+function deactivateElementor() {
+  wpEval(
+    `require_once ABSPATH . 'wp-admin/includes/plugin.php';
+    deactivate_plugins( '${ELEMENTOR_FILE}' );`
+  );
+}
+
+// A published page built in Elementor holding one widget — the stored shape
+// the editor saves, written directly so the test does not drive Elementor's
+// editor UI. A section and column rather than a container, because those
+// render whether or not the site has Elementor's container feature switched on.
+function createElementorPage(slug, title, widgetType, settings) {
+  const data = JSON.stringify([
+    {
+      id: 'a1b2c3d',
+      elType: 'section',
+      settings: { layout: 'full_width' },
+      elements: [
+        {
+          id: 'b2c3d4e',
+          elType: 'column',
+          settings: { _column_size: 100 },
+          elements: [{ id: 'c3d4e5f', elType: 'widget', widgetType, settings, elements: [] }],
+        },
+      ],
+    },
+  ]);
+
+  const id = wpEval(
+    `$id = wp_insert_post( array(
+      'post_type'   => 'page',
+      'post_status' => 'publish',
+      'post_title'  => ${JSON.stringify(title)},
+      'post_name'   => ${JSON.stringify(slug)},
+    ) );
+    update_post_meta( $id, '_elementor_edit_mode', 'builder' );
+    update_post_meta( $id, '_elementor_version', ELEMENTOR_VERSION );
+    update_post_meta( $id, '_elementor_data', wp_slash( ${JSON.stringify(data)} ) );
+    echo (int) $id;`
+  ).trim();
+
+  if (id === '0' || id === '') {
+    throw new Error(`Could not create the Elementor test page "${slug}"`);
+  }
+
+  return Number(id);
+}
+
 module.exports = {
   loginAsAdmin,
   ADMIN_USER,
@@ -89,4 +171,7 @@ module.exports = {
   wpEval,
   createPageWithShortcode,
   deletePageBySlug,
+  activateElementor,
+  deactivateElementor,
+  createElementorPage,
 };

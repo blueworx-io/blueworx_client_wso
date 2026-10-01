@@ -1,0 +1,201 @@
+/**
+ * Home page hero (BlueWorx_Hero).
+ *
+ * Colours are the WSO design system's, as on the strategy page. Type is left
+ * to the theme so the hero matches the rest of the home page around it.
+ */
+
+.bwhero {
+	--bwhero-blue: #23aaff;
+	--bwhero-yellow: #f4e725;
+	--bwhero-ink: #080c23;
+
+	position: relative;
+	isolation: isolate;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	min-height: 100vh;
+	min-height: 100svh;
+	padding: 140px 24px 80px;
+	overflow: hidden;
+	background-color: var(--bwhero-ink);
+	background-position: center;
+	background-size: cover;
+	color: #fff;
+	text-align: center;
+}
+
+.bwhero *,
+.bwhero *::before,
+.bwhero *::after {
+	box-sizing: border-box;
+}
+
+.bwhero__video {
+	position: absolute;
+	inset: 0;
+	z-index: -2;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	pointer-events: none;
+}
+
+/* No play button, ever. Safari and Chrome on iOS draw one over a video that
+   has not started yet (Low Power Mode blocks autoplay) even without the
+   controls attribute; these are the only hooks that hide it. */
+.bwhero__video::-webkit-media-controls,
+.bwhero__video::-webkit-media-controls-panel,
+.bwhero__video::-webkit-media-controls-start-playback-button,
+.bwhero__video::-webkit-media-controls-overlay-play-button {
+	display: none !important;
+	-webkit-appearance: none;
+}
+
+.bwhero__overlay {
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	background: var(--bwhero-overlay, #1e1450);
+	opacity: var(--bwhero-overlay-opacity, 0.6);
+}
+
+.bwhero__inner {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 40px;
+	width: 100%;
+	max-width: 760px;
+}
+
+.bwhero .bwhero__title {
+	margin: 0;
+	color: inherit;
+	font-size: clamp(1.625rem, 1.1rem + 1.4vw, 2.25rem);
+	font-weight: 700;
+	line-height: 1.25;
+	text-wrap: balance;
+}
+
+.bwhero__actions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 16px 32px;
+}
+
+.bwhero .bwhero__btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 58px;
+	padding: 0 44px;
+	border: 3px solid currentColor;
+	border-radius: 999px;
+	color: #fff;
+	font-size: 16px;
+	font-weight: 500;
+	letter-spacing: 0.02em;
+	text-decoration: none;
+	text-transform: uppercase;
+	transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.bwhero .bwhero__btn--blue {
+	border-color: var(--bwhero-blue);
+}
+
+.bwhero .bwhero__btn--yellow {
+	border-color: var(--bwhero-yellow);
+}
+
+.bwhero .bwhero__btn--blue:hover,
+.bwhero .bwhero__btn--blue:focus-visible {
+	background: var(--bwhero-blue);
+	color: var(--bwhero-ink);
+}
+
+.bwhero .bwhero__btn--yellow:hover,
+.bwhero .bwhero__btn--yellow:focus-visible {
+	background: var(--bwhero-yellow);
+	color: var(--bwhero-ink);
+}
+
+.bwhero .bwhero__btn:focus-visible {
+	outline: 3px solid #fff;
+	outline-offset: 3px;
+}
+
+.bwhero__founders {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 20px;
+	margin-top: 64px;
+}
+
+.bwhero .bwhero__founders-label {
+	margin: 0;
+	color: inherit;
+	font-size: 18px;
+	font-weight: 700;
+	text-transform: uppercase;
+}
+
+.bwhero__logos {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: 24px 40px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.bwhero .bwhero__logo {
+	display: block;
+	width: auto;
+	max-width: 240px;
+	/* A fixed height, not a cap: an SVG logo with no size of its own would
+	   otherwise collapse to a few pixels. */
+	height: 64px;
+	object-fit: contain;
+}
+
+@media (max-width: 600px) {
+	.bwhero {
+		padding-top: 110px;
+	}
+
+	.bwhero__actions {
+		flex-direction: column;
+		width: 100%;
+	}
+
+	.bwhero .bwhero__btn {
+		padding: 0 24px;
+	}
+
+	.bwhero__founders {
+		margin-top: 32px;
+	}
+
+	.bwhero .bwhero__logo {
+		height: 48px;
+	}
+}
+
+/* The still image (the section's background) stands in for the video. */
+@media (prefers-reduced-motion: reduce) {
+	.bwhero__video {
+		display: none;
+	}
+
+	.bwhero .bwhero__btn {
+		transition: none;
+	}
+}
