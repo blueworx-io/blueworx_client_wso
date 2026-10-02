@@ -104,6 +104,67 @@ test.describe('WSO Hero Elementor widget', () => {
     expect(background).toContain('strategy-hero.jpg');
   });
 
+  test.describe('with a YouTube video', () => {
+    const YT_SLUG = 'elementor-hero-youtube-test';
+    const BAD_SLUG = 'elementor-hero-youtube-bad-test';
+    const YT_ID = 'AF6PPhQGOXM';
+
+    test.beforeAll(() => {
+      createElementorPage(YT_SLUG, 'Elementor hero YouTube test', 'wso-hero', {
+        ...SETTINGS,
+        video_source: 'youtube',
+        youtube_url: `https://www.youtube.com/watch?v=${YT_ID}`,
+      });
+      createElementorPage(BAD_SLUG, 'Elementor hero bad YouTube test', 'wso-hero', {
+        ...SETTINGS,
+        video_source: 'youtube',
+        youtube_url: 'https://example.com/not-youtube',
+      });
+    });
+
+    test.afterAll(() => {
+      deletePageBySlug(YT_SLUG);
+      deletePageBySlug(BAD_SLUG);
+    });
+
+    // domcontentloaded, not load: the test reads the markup, and waiting for
+    // YouTube's own player to finish loading would only make it slow and flaky.
+    test('plays the YouTube video muted, looping, with no controls', async ({ page }) => {
+      await page.goto(`/${YT_SLUG}/`, { waitUntil: 'domcontentloaded' });
+
+      await expect(page.locator('.bwhero video')).toHaveCount(0);
+
+      const src = await page.locator('.bwhero__youtube').getAttribute('src');
+      const url = new URL(src);
+      expect(url.origin + url.pathname).toBe(`https://www.youtube-nocookie.com/embed/${YT_ID}`);
+      expect(Object.fromEntries(url.searchParams)).toMatchObject({
+        autoplay: '1',
+        mute: '1',
+        loop: '1',
+        // YouTube only loops a single video when it is also its own playlist.
+        playlist: YT_ID,
+        controls: '0',
+        playsinline: '1',
+      });
+    });
+
+    test('a link that is not YouTube shows the still image rather than a broken player', async ({ page }) => {
+      await page.goto(`/${BAD_SLUG}/`, { waitUntil: 'domcontentloaded' });
+
+      await expect(page.locator('.bwhero')).toBeVisible();
+      await expect(page.locator('.bwhero__youtube')).toHaveCount(0);
+    });
+
+    test('hides the YouTube video when motion is reduced', async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.goto(`/${YT_SLUG}/`, { waitUntil: 'domcontentloaded' });
+
+      await expect(page.locator('.bwhero')).toBeVisible();
+      await expect(page.locator('.bwhero__youtube')).toHaveCount(1);
+      await expect(page.locator('.bwhero__youtube')).toBeHidden();
+    });
+  });
+
   test('does not scroll sideways on a phone', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/${SLUG}/`);

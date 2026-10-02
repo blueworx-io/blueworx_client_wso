@@ -13,7 +13,8 @@ if ( ! defined( 'ABSPATH' ) ) {
  * on Elementor: when the home page moves off the page builder, a shortcode can
  * hand render() the same settings.
  *
- * The video carries no controls and is muted (browsers refuse to autoplay
+ * The video comes from the media library or from YouTube. Either way it
+ * carries no controls and is muted (browsers refuse to autoplay
  * anything with sound), and a visitor who has asked their device for reduced
  * motion gets the still image instead of the moving one.
  */
@@ -54,7 +55,9 @@ final class BlueWorx_Hero {
 	 *                                       Elementor stores them.
 	 */
 	public static function render( array $settings ): string {
-		$video_url  = self::media_url( $settings['video'] ?? array() );
+		$is_youtube = ( $settings['video_source'] ?? '' ) === 'youtube';
+		$video_url  = $is_youtube ? '' : self::media_url( $settings['video'] ?? array() );
+		$youtube_id = $is_youtube ? self::youtube_id( (string) ( $settings['youtube_url'] ?? '' ) ) : '';
 		$poster_url = self::media_url( $settings['poster'] ?? array() );
 		$heading    = trim( (string) ( $settings['heading'] ?? '' ) );
 
@@ -91,6 +94,19 @@ final class BlueWorx_Hero {
 				>
 					<source src="<?php echo esc_url( $video_url ); ?>" type="<?php echo esc_attr( self::video_type( $settings['video'] ?? array() ) ); ?>">
 				</video>
+			<?php endif; ?>
+
+			<?php if ( $youtube_id !== '' ) : ?>
+				<div class="bwhero__youtube-wrap" aria-hidden="true">
+					<iframe
+						class="bwhero__youtube"
+						src="<?php echo esc_url( self::youtube_embed_url( $youtube_id ) ); ?>"
+						title="<?php esc_attr_e( 'Background video', 'blueworx-client-wso' ); ?>"
+						tabindex="-1"
+						allow="autoplay; encrypted-media"
+						referrerpolicy="strict-origin-when-cross-origin"
+					></iframe>
+				</div>
 			<?php endif; ?>
 
 			<div class="bwhero__overlay" aria-hidden="true"></div>
@@ -225,6 +241,56 @@ final class BlueWorx_Hero {
 		}
 
 		return trim( (string) ( $media['url'] ?? '' ) );
+	}
+
+	/**
+	 * The 11-character video id from any of the shapes a YouTube link is
+	 * shared in — watch?v=, youtu.be/, /embed/, /shorts/, /live/. Anything
+	 * that is not a YouTube link gives '', and the hero falls back to its still
+	 * image rather than embedding someone else's page.
+	 */
+	private static function youtube_id( string $url ): string {
+		$parts = wp_parse_url( trim( $url ) );
+		$host  = strtolower( (string) ( $parts['host'] ?? '' ) );
+		$path  = (string) ( $parts['path'] ?? '' );
+
+		if ( $host === 'youtu.be' ) {
+			$candidate = ltrim( $path, '/' );
+		} elseif ( preg_match( '/(^|\.)youtube(-nocookie)?\.com$/', $host ) ) {
+			parse_str( (string) ( $parts['query'] ?? '' ), $query );
+			$candidate = (string) ( $query['v'] ?? '' );
+
+			if ( $candidate === '' && preg_match( '#^/(embed|shorts|live)/([^/]+)#', $path, $m ) ) {
+				$candidate = $m[2];
+			}
+		} else {
+			return '';
+		}
+
+		return preg_match( '/^[A-Za-z0-9_-]{11}$/', $candidate ) ? $candidate : '';
+	}
+
+	/**
+	 * Muted, looping, controls off. The no-cookie host sets no tracking
+	 * cookies until a visitor interacts with the player — which, with clicks
+	 * passed through to the page, they never do.
+	 */
+	private static function youtube_embed_url( string $id ): string {
+		return add_query_arg(
+			array(
+				'autoplay'       => '1',
+				'mute'           => '1',
+				'loop'           => '1',
+				// YouTube only loops a single video when it is also its own playlist.
+				'playlist'       => $id,
+				'controls'       => '0',
+				'playsinline'    => '1',
+				'disablekb'      => '1',
+				'rel'            => '0',
+				'iv_load_policy' => '3',
+			),
+			'https://www.youtube-nocookie.com/embed/' . $id
+		);
 	}
 
 	/** @param mixed $media */
