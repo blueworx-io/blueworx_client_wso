@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Entries up to 1.10.2 were carried over from `readme.txt`, which stays as the
 WordPress-facing copy of the same history.
 
+## 1.17.0
+
+- The WSO Hero widget can now play its background video from YouTube. Choose
+  YouTube as the video source and paste the link; it plays muted, on a loop,
+  with YouTube's controls switched off. YouTube may briefly show its own
+  title bar while the video loads.
+
 ## 1.16.0
 
 - New "WSO Hero" Elementor widget for the home page hero. Pick the background

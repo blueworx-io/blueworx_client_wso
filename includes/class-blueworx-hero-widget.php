@@ -45,12 +45,38 @@ final class BlueWorx_Hero_Widget extends \Elementor\Widget_Base {
 		);
 
 		$this->add_control(
+			'video_source',
+			array(
+				'label'   => __( 'Video source', 'blueworx-client-wso' ),
+				'type'    => \Elementor\Controls_Manager::SELECT,
+				'default' => 'media',
+				'options' => array(
+					'media'   => __( 'Media library', 'blueworx-client-wso' ),
+					'youtube' => __( 'YouTube', 'blueworx-client-wso' ),
+				),
+			)
+		);
+
+		$this->add_control(
 			'video',
 			array(
 				'label'       => __( 'Video', 'blueworx-client-wso' ),
 				'type'        => \Elementor\Controls_Manager::MEDIA,
 				'media_types' => array( 'video' ),
 				'description' => __( 'Plays muted, on a loop, with no controls. An MP4 works in every browser.', 'blueworx-client-wso' ),
+				'condition'   => array( 'video_source' => 'media' ),
+			)
+		);
+
+		$this->add_control(
+			'youtube_url',
+			array(
+				'label'       => __( 'YouTube link', 'blueworx-client-wso' ),
+				'type'        => \Elementor\Controls_Manager::TEXT,
+				'placeholder' => 'https://www.youtube.com/watch?v=…',
+				'description' => __( 'Plays muted, on a loop, with YouTube\'s controls switched off. YouTube may briefly show its own title bar while it loads.', 'blueworx-client-wso' ),
+				'label_block' => true,
+				'condition'   => array( 'video_source' => 'youtube' ),
 			)
 		);
 

@@ -54,6 +54,30 @@
 	-webkit-appearance: none;
 }
 
+/* A YouTube player is a fixed 16:9 box, so it is sized to cover the hero the
+   way object-fit: cover would — whichever of width or height runs short is
+   made up by overflowing the other. The slight scale pushes YouTube's own
+   title bar and logo past the hero's edges. Clicks pass straight through, so
+   the video cannot be paused or opened. */
+.bwhero__youtube-wrap {
+	position: absolute;
+	inset: 0;
+	z-index: -2;
+	overflow: hidden;
+	container-type: size;
+	pointer-events: none;
+}
+
+.bwhero__youtube {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	width: max(100cqw, 177.78cqh);
+	height: max(100cqh, 56.25cqw);
+	border: 0;
+	transform: translate(-50%, -50%) scale(1.15);
+}
+
 .bwhero__overlay {
 	position: absolute;
 	inset: 0;
@@ -191,7 +215,8 @@
 
 /* The still image (the section's background) stands in for the video. */
 @media (prefers-reduced-motion: reduce) {
-	.bwhero__video {
+	.bwhero__video,
+	.bwhero__youtube-wrap {
 		display: none;
 	}
 
