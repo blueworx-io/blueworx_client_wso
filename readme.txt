@@ -4,7 +4,7 @@ Tags: blueworx, users, api
 Requires at least: 5.8
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.17.0
+Stable tag: 1.17.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,6 +24,9 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 4. Open **BlueWorx Labs** in the main admin menu to view WSO role protections and toggle features.
 
 == Changelog ==
+
+= 1.17.1 =
+The WSO Hero heading now keeps the capitals it was typed in, instead of the theme turning it all into capitals.
 
 = 1.17.0 =
 The WSO Hero widget can now play its background video from YouTube: choose YouTube as the video source and paste the link. It plays muted, on a loop, with YouTube's controls switched off.

@@ -101,6 +101,9 @@
 	font-size: clamp(1.625rem, 1.1rem + 1.4vw, 2.25rem);
 	font-weight: 700;
 	line-height: 1.25;
+	/* The theme uppercases every h1 from its typography settings; the hero
+	   heading keeps the capitals it was typed in. */
+	text-transform: none;
 	text-wrap: balance;
 }
 
