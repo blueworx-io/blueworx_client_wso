@@ -123,7 +123,12 @@ final class BlueWorx_Hero {
 	private static function actions( array $settings ): string {
 		$markup = '';
 
-		foreach ( array( 1 => 'blue', 2 => 'yellow' ) as $n => $style ) {
+		$styles = array(
+			1 => 'blue',
+			2 => 'yellow',
+		);
+
+		foreach ( $styles as $n => $style ) {
 			$label = trim( (string) ( $settings[ "button_{$n}_text" ] ?? '' ) );
 			$link  = $settings[ "button_{$n}_link" ] ?? array();
 			$url   = is_array( $link ) ? trim( (string) ( $link['url'] ?? '' ) ) : '';
@@ -241,7 +246,9 @@ final class BlueWorx_Hero {
 		return ( $value !== '' && preg_match( '/^[#a-zA-Z0-9(),.%\s-]+$/', $value ) ) ? $value : $fallback;
 	}
 
-	/** @param mixed $slider Elementor's slider value: array( 'size' => …, 'unit' => … ). */
+	/**
+	 * @param mixed $slider Elementor's slider value, with the number under 'size'.
+	 */
 	private static function opacity( $slider ): string {
 		$size = is_array( $slider ) && is_numeric( $slider['size'] ?? null ) ? (float) $slider['size'] : 0.6;
 
