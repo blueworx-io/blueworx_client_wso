@@ -4,7 +4,7 @@ Tags: blueworx, users, api
 Requires at least: 5.8
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.15.0
+Stable tag: 1.16.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,6 +24,9 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 4. Open **BlueWorx Labs** in the main admin menu to view WSO role protections and toggle features.
 
 == Changelog ==
+
+= 1.16.0 =
+New "WSO Hero" Elementor widget for the home page: a looping background video with no play button, a heading, two buttons and the founding partners' logos, all set in the Elementor panel.
 
 = 1.15.0 =
 Each button on the strategy page now has a "Show this button on the page" tick box under Content → Edit content. Untick it to take the button off the page while keeping its wording and link for later.

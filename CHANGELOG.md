@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Entries up to 1.10.2 were carried over from `readme.txt`, which stays as the
 WordPress-facing copy of the same history.
 
+## 1.16.0
+
+- New "WSO Hero" Elementor widget for the home page hero. Pick the background
+  video from the media library and it loops silently with no play button.
+  The heading, both buttons and the "Founded by" logos are set in the
+  Elementor panel. Visitors who ask their device for less motion see a still
+  image instead of the video.
+
 ## 1.15.0
 
 - Every button on the strategy page can now be switched off in Content → Edit
