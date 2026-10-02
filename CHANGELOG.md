@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Entries up to 1.10.2 were carried over from `readme.txt`, which stays as the
 WordPress-facing copy of the same history.
 
+## 1.17.1
+
+- The WSO Hero heading now keeps the capitals it was typed in, instead of the
+  theme turning it all into capitals.
+
 ## 1.17.0
 
 - The WSO Hero widget can now play its background video from YouTube. Choose

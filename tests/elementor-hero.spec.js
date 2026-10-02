@@ -60,6 +60,18 @@ test.describe('WSO Hero Elementor widget', () => {
     await expect(hero.getByRole('img', { name: 'World Squash' })).toBeVisible();
   });
 
+  test('keeps the heading in the capitals it was typed in, whatever the theme says', async ({ page }) => {
+    await page.goto(`/${SLUG}/`);
+    // The live site's theme (UiCore) sets every h1 to uppercase from its
+    // typography settings. The harness theme does not, so stand that rule in.
+    await page.addStyleTag({ content: 'h1 { text-transform: uppercase; }' });
+
+    const transform = await page
+      .locator('.bwhero__title')
+      .evaluate((el) => getComputedStyle(el).textTransform);
+    expect(transform).toBe('none');
+  });
+
   test('a button without a link is left out rather than shipped dead', async ({ page }) => {
     await page.goto(`/${SLUG}/`);
 
