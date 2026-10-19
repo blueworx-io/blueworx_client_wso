@@ -20,10 +20,19 @@ final class BlueWorx_User_Screen {
 	use BlueWorx_Acf_Reader;
 	use BlueWorx_User_Counts;
 
+	/** User field that unlocks Level 4 subscriptions — admin-set only. */
+	private const LEVEL_4_APPROVED_FIELD = 'level_4_approved';
+
 	public function __construct( bool $test_mode = false ) {
 		if ( $test_mode ) {
 			return;
 		}
+
+		// Level 4 Approved unlocks Level 4 subscriptions, so only admins may
+		// see or change it. Not behind a feature toggle: switching the
+		// front-end form off must not reopen it on the wp-admin profile screen.
+		add_filter( 'acf/prepare_field/name=' . self::LEVEL_4_APPROVED_FIELD, array( $this, 'hide_level_4_field_from_non_admins' ) );
+		add_filter( 'acf/update_value/name=' . self::LEVEL_4_APPROVED_FIELD, array( $this, 'lock_level_4_for_non_admins' ), 99, 3 );
 
 		// Task 2.1 — snippet 09: front-end ACF user profile form.
 		if ( BlueWorx_Feature_Registry::enabled( 'acf_profile_form' ) ) {
@@ -277,6 +286,42 @@ final class BlueWorx_User_Screen {
 		}
 
 		return $value;
+	}
+
+	/**
+	 * acf/prepare_field — drop the Level 4 Approved field from every form a
+	 * non-admin sees, front-end profile and wp-admin profile alike.
+	 *
+	 * @param array|false $field ACF field array.
+	 * @return array|false The field, or false to leave it out.
+	 */
+	public function hide_level_4_field_from_non_admins( $field ) {
+		return current_user_can( 'edit_users' ) ? $field : false;
+	}
+
+	/**
+	 * acf/update_value — keep the stored Level 4 Approved value when a
+	 * non-admin submits one. Hiding the field is not enough on its own: the
+	 * value can still be added to the form by hand.
+	 *
+	 * Returns the stored value rather than null, because ACF treats null as
+	 * "delete the value".
+	 *
+	 * @param mixed      $value   Incoming submitted value.
+	 * @param int|string $post_id ACF save target.
+	 * @param array      $field   ACF field array (unused).
+	 * @return mixed The value to store.
+	 */
+	public function lock_level_4_for_non_admins( $value, $post_id, $field ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- ACF passes the field array to every acf/update_value filter.
+		if ( current_user_can( 'edit_users' ) ) {
+			return $value;
+		}
+
+		if ( ! is_string( $post_id ) || strpos( $post_id, 'user_' ) !== 0 ) {
+			return $value;
+		}
+
+		return get_user_meta( (int) substr( $post_id, 5 ), self::LEVEL_4_APPROVED_FIELD, true );
 	}
 
 	// -------------------------------------------------------------------------
