@@ -81,45 +81,68 @@ function deletePageBySlug(slug) {
   );
 }
 
-const ELEMENTOR_FILE = 'elementor/elementor.php';
-
-// Elementor is not part of the harness and never ships with the plugin, but
-// the live site still builds pages with it, so the widget specs need the real
-// thing. Fetched from wordpress.org through WordPress's own API — the same
+// Plugins the live site runs but the harness does not ship (Elementor, ACF)
+// are fetched from wordpress.org through WordPress's own API — the same
 // download and unzip a site does — and only on the first run; later runs
-// reuse the copy already in .wp-test/.
-function activateElementor() {
+// reuse the copy already in .wp-test/. `afterActivate` is PHP run once the
+// plugin is on, for plugins that need settling before the next spec.
+function activateWpOrgPlugin(slug, file, afterActivate = '') {
   const out = wpEval(
     `require_once ABSPATH . 'wp-admin/includes/plugin.php';
     require_once ABSPATH . 'wp-admin/includes/file.php';
-    if ( ! file_exists( WP_PLUGIN_DIR . '/${ELEMENTOR_FILE}' ) ) {
-      $zip = download_url( 'https://downloads.wordpress.org/plugin/elementor.latest-stable.zip', 300 );
+    if ( ! file_exists( WP_PLUGIN_DIR . '/${file}' ) ) {
+      $zip = download_url( 'https://downloads.wordpress.org/plugin/${slug}.latest-stable.zip', 300 );
       if ( is_wp_error( $zip ) ) { echo 'download: ' . $zip->get_error_message(); return; }
       WP_Filesystem();
       $done = unzip_file( $zip, WP_PLUGIN_DIR );
       @unlink( $zip );
       if ( is_wp_error( $done ) ) { echo 'unzip: ' . $done->get_error_message(); return; }
     }
-    $r = activate_plugin( '${ELEMENTOR_FILE}' );
+    $r = activate_plugin( '${file}' );
     if ( is_wp_error( $r ) ) { echo 'activate: ' . $r->get_error_message(); return; }
-    // Elementor sends the next wp-admin visit to its welcome screen, which
-    // would land on whichever admin spec happens to run next.
-    delete_transient( 'elementor_activation_redirect' );
+    ${afterActivate}
     echo 'ok';`
   ).trim();
 
   if (!out.endsWith('ok')) {
-    throw new Error(`Could not activate Elementor: ${out}`);
+    throw new Error(`Could not activate ${slug}: ${out}`);
   }
+}
+
+function deactivateWpOrgPlugin(file) {
+  wpEval(
+    `require_once ABSPATH . 'wp-admin/includes/plugin.php';
+    deactivate_plugins( '${file}' );`
+  );
+}
+
+const ELEMENTOR_FILE = 'elementor/elementor.php';
+
+// Elementor is not part of the harness and never ships with the plugin, but
+// the live site still builds pages with it, so the widget specs need the real
+// thing.
+function activateElementor() {
+  // Elementor sends the next wp-admin visit to its welcome screen, which
+  // would land on whichever admin spec happens to run next.
+  activateWpOrgPlugin('elementor', ELEMENTOR_FILE, `delete_transient( 'elementor_activation_redirect' );`);
+}
+
+const ACF_FILE = 'advanced-custom-fields/acf.php';
+
+// The referee profile form is still drawn by ACF on the live site, so the
+// specs that cover it need the real plugin.
+function activateAcf() {
+  activateWpOrgPlugin('advanced-custom-fields', ACF_FILE);
+}
+
+function deactivateAcf() {
+  deactivateWpOrgPlugin(ACF_FILE);
 }
 
 // Switched back off after the widget specs, so every other spec runs against
 // the site it was written for.
 function deactivateElementor() {
-  wpEval(
-    `require_once ABSPATH . 'wp-admin/includes/plugin.php';
-    deactivate_plugins( '${ELEMENTOR_FILE}' );`
-  );
+  deactivateWpOrgPlugin(ELEMENTOR_FILE);
 }
 
 // A published page built in Elementor holding one widget — the stored shape
@@ -174,4 +197,6 @@ module.exports = {
   activateElementor,
   deactivateElementor,
   createElementorPage,
+  activateAcf,
+  deactivateAcf,
 };

@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Entries up to 1.10.2 were carried over from `readme.txt`, which stays as the
 WordPress-facing copy of the same history.
 
+## 1.17.2
+
+- Referees no longer see the Level 4 Approved box on their profile, and can no
+  longer approve themselves. Only admins can set it, on the user's page in
+  wp-admin.
+
 ## 1.17.1
 
 - The WSO Hero heading now keeps the capitals it was typed in, instead of the
