@@ -29,7 +29,7 @@ final class BlueWorx_User_Screen {
 		}
 
 		// Level 4 Approved unlocks Level 4 subscriptions, so only admins may
-		// see or change it. Not behind a feature toggle: switching the
+		// see or change it, and only in wp-admin. Not behind a feature toggle: switching the
 		// front-end form off must not reopen it on the wp-admin profile screen.
 		add_filter( 'acf/prepare_field/name=' . self::LEVEL_4_APPROVED_FIELD, array( $this, 'hide_level_4_field_from_non_admins' ) );
 		add_filter( 'acf/update_value/name=' . self::LEVEL_4_APPROVED_FIELD, array( $this, 'lock_level_4_for_non_admins' ), 99, 3 );
@@ -289,14 +289,15 @@ final class BlueWorx_User_Screen {
 	}
 
 	/**
-	 * acf/prepare_field — drop the Level 4 Approved field from every form a
-	 * non-admin sees, front-end profile and wp-admin profile alike.
+	 * acf/prepare_field — show the Level 4 Approved field only on wp-admin
+	 * screens, and only to users who can edit other users. It never appears
+	 * on the front-end profile form, whoever is viewing it.
 	 *
 	 * @param array|false $field ACF field array.
 	 * @return array|false The field, or false to leave it out.
 	 */
 	public function hide_level_4_field_from_non_admins( $field ) {
-		return current_user_can( 'edit_users' ) ? $field : false;
+		return is_admin() && current_user_can( 'edit_users' ) ? $field : false;
 	}
 
 	/**
