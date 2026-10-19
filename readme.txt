@@ -4,7 +4,7 @@ Tags: blueworx, users, api
 Requires at least: 5.8
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.17.2
+Stable tag: 1.17.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,6 +24,9 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 4. Open **BlueWorx Labs** in the main admin menu to view WSO role protections and toggle features.
 
 == Changelog ==
+
+= 1.17.3 =
+The Level 4 Approved box is now gone from the profile form for everyone, admins included. It is only on the user's page in wp-admin.
 
 = 1.17.2 =
 Referees no longer see the Level 4 Approved box on their profile, and can no longer approve themselves. Only admins can set it, on the user's page in wp-admin.

@@ -101,6 +101,15 @@ test.describe('Level 4 Approved field', () => {
     await expect(page.getByText('Level 4 Approved')).toHaveCount(0);
   });
 
+  test('admins do not see it on the profile form either', async ({ page }) => {
+    await loginAsAdmin(page);
+    await page.goto(`/${SLUG}/`);
+
+    await expect(page.locator('.acf-form')).toBeVisible();
+    await expect(page.getByText('Country', { exact: true })).toBeVisible();
+    await expect(page.getByText('Level 4 Approved')).toHaveCount(0);
+  });
+
   test('a referee cannot approve themselves by sending the field anyway', async ({ page }) => {
     await loginAsReferee(page);
     await page.goto(`/${SLUG}/`);
