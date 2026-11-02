@@ -50,6 +50,13 @@ final class BlueWorx_Feature_Registry {
 						'default'     => '1',
 						'lock'        => false,
 					),
+					array(
+						'slug'        => 'course_reset',
+						'name'        => 'Course reset panel',
+						'description' => 'Provides [wso_course_reset] so referees can reset a course they have passed and take it again.',
+						'default'     => '1',
+						'lock'        => false,
+					),
 				),
 			),
 			array(

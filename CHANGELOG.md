@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Entries up to 1.10.2 were carried over from `readme.txt`, which stays as the
 WordPress-facing copy of the same history.
 
+## 1.18.0
+
+- Referees can now reset a course they have passed, so they can take it again
+  and get a certificate with the new date. Add `[wso_course_reset]` to the
+  Referee Profile page to show the panel.
+
 ## 1.17.3
 
 - The Level 4 Approved box is now gone from the profile form for everyone,

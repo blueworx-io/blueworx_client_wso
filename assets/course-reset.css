@@ -1,0 +1,30 @@
+/* Course reset panel — layout only; type and button colours come from the theme. */
+.bw-course-reset__list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.bw-course-reset__item {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem 1rem;
+	padding: 0.75rem 0;
+	border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+.bw-course-reset__name {
+	flex: 1 1 14rem;
+	font-weight: 600;
+}
+
+.bw-course-reset__item form {
+	margin: 0;
+}
+
+.bw-course-reset__notice {
+	padding: 0.75rem 1rem;
+	border-left: 4px solid currentColor;
+	background: rgba(0, 0, 0, 0.04);
+}
