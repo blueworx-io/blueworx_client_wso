@@ -115,3 +115,10 @@
 		clip-path: none;
 	}
 }
+
+/* Phones: a shorter photograph under the text. */
+@media (max-width: 782px) {
+	.wso-proof__media {
+		height: var(--photo-height-mobile);
+	}
+}

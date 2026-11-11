@@ -4,7 +4,7 @@ Tags: blueworx, users, api
 Requires at least: 5.8
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.18.0
+Stable tag: 1.19.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,6 +24,9 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 4. Open **BlueWorx Labs** in the main admin menu to view WSO role protections and toggle features.
 
 == Changelog ==
+
+= 1.19.0 =
+New page sections for the block editor, and ready-made Event Management and Appraisals pages built from them. The wording on each section can be changed in the editor; the layout stays fixed.
 
 = 1.18.0 =
 Referees can now reset a course they have passed, so they can take it again and get a certificate with the new date. Add [wso_course_reset] to the Referee Profile page to show the panel.

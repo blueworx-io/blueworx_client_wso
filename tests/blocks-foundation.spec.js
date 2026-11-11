@@ -53,5 +53,8 @@ test.describe('Section block foundation', () => {
     expect(entries).toContain('blueworx-client-wso/blocks/tokens.css');
     expect(entries).toContain('blueworx-client-wso/blocks/shared/section.css');
     expect(entries).toContain('blueworx-client-wso/blocks/shared/editor.js');
+    expect(entries).toContain('blueworx-client-wso/blocks/patterns/event-management.php');
+    expect(entries).toContain('blueworx-client-wso/blocks/section-options/option.php');
+    expect(entries).toContain('blueworx-client-wso/assets/images/products/hero.jpg');
   });
 });

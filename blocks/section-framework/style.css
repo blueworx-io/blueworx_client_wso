@@ -113,10 +113,10 @@
 	}
 
 	.wso-framework__heading {
-		font-size: calc(var(--text-heading-lg) * 0.7);
+		font-size: var(--text-heading-lg-mobile);
 	}
 
 	.wso-framework__stat-value {
-		font-size: calc(var(--text-display) * 0.75);
+		font-size: var(--text-display-mobile);
 	}
 }

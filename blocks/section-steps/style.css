@@ -147,7 +147,7 @@
 	}
 
 	.wso-steps__heading {
-		font-size: calc(var(--text-heading) * 0.64);
+		font-size: var(--text-heading-mobile);
 	}
 
 	.wso-steps__step {
@@ -170,5 +170,12 @@
 
 	.wso-steps__image {
 		clip-path: none;
+	}
+}
+
+/* Phones: a shorter photograph under the steps. */
+@media (max-width: 782px) {
+	.wso-steps__media {
+		height: var(--photo-height-mobile);
 	}
 }

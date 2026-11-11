@@ -99,6 +99,6 @@
 	}
 
 	.wso-cta__heading {
-		font-size: calc(var(--text-heading) * 0.64);
+		font-size: var(--text-heading-mobile);
 	}
 }

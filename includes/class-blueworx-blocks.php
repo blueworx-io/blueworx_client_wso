@@ -59,6 +59,61 @@ class BlueWorx_Blocks {
 				register_block_type( $dir );
 			}
 		}
+
+		$this->register_patterns();
+	}
+
+	/**
+	 * Offers the two whole pages in the editor's pattern inserter.
+	 */
+	private function register_patterns(): void {
+		if ( ! function_exists( 'register_block_pattern' ) ) {
+			return;
+		}
+
+		register_block_pattern_category(
+			'wso-pages',
+			array( 'label' => __( 'WSO pages', 'blueworx-client-wso' ) )
+		);
+
+		$pages = array(
+			'wso/page-event-management' => array( 'event-management', __( 'Event Management page', 'blueworx-client-wso' ) ),
+			'wso/page-appraisals'       => array( 'appraisals', __( 'Appraisals page', 'blueworx-client-wso' ) ),
+		);
+
+		foreach ( $pages as $name => $page ) {
+			$file = BLUEWORX_CLIENT_WSO_DIR . 'blocks/patterns/' . $page[0] . '.php';
+			if ( ! is_readable( $file ) ) {
+				continue;
+			}
+			register_block_pattern(
+				$name,
+				array(
+					'title'      => $page[1],
+					'categories' => array( 'wso-pages' ),
+					'blockTypes' => array(),
+					'content'    => include $file,
+				)
+			);
+		}
+	}
+
+	/**
+	 * A block as saved in a page: its name and attributes, escaped the way core saves them.
+	 *
+	 * @param string $name       Block name.
+	 * @param array  $attributes Attribute values.
+	 * @return string
+	 */
+	public static function block_markup( string $name, array $attributes ): string {
+		if ( function_exists( 'serialize_block_attributes' ) ) {
+			$json = serialize_block_attributes( $attributes );
+		} else {
+			$json = preg_replace( '/--/', '\\u002d\\u002d', (string) wp_json_encode( $attributes, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) );
+			$json = str_replace( array( '<', '>', '&', '\\"' ), array( '\\u003c', '\\u003e', '\\u0026', '\\u0022' ), (string) $json );
+		}
+
+		return '<!-- wp:' . $name . ' ' . $json . ' /-->';
 	}
 
 	/**

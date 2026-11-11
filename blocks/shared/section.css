@@ -58,3 +58,19 @@
 	color: var(--color-on-primary);
 	text-decoration: underline;
 }
+
+/* Phones: tighter vertical space, and buttons big enough to tap without filling the width. */
+@media (max-width: 782px) {
+	.wso-section.wso-section {
+		padding-block: var(--space-8);
+	}
+
+	.wso-button {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		max-width: 100%;
+		min-height: var(--tap-target);
+		text-align: center;
+	}
+}

@@ -37,6 +37,11 @@
 	--text-stat-label: 24px;
 	--text-title: 32px;
 	--text-price: 36px;
+	--text-hero-mobile: 34px;
+	--text-heading-mobile: 28px;
+	--text-heading-lg-mobile: 34px;
+	--text-display-mobile: 72px;
+	--text-title-mobile: 26px;
 
 	--space-1: 4px;
 	--space-2: 8px;
@@ -53,6 +58,8 @@
 	--shell-proof: 1250px;
 	--hero-height: 560px;
 	--proof-height: 600px;
+	--photo-height-mobile: 320px;
+	--tap-target: 44px;
 	--proof-text-width: 590px;
 	--steps-width: 760px;
 	--step-number-width: 96px;

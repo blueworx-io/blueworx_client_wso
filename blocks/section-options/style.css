@@ -41,7 +41,8 @@
 .wso-options__columns {
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: var(--space-8);
+	/* No row gap: the groups inside each option carry their own spacing, and subgrid rows would add the gap on top. */
+	gap: 0 var(--space-8);
 	counter-reset: wso-option;
 }
 
@@ -287,7 +288,7 @@
 
 @media (max-width: 782px) {
 	.wso-options__heading {
-		font-size: calc(var(--text-heading) * 0.64);
+		font-size: var(--text-heading-mobile);
 	}
 
 	.wso-options__media {
@@ -304,6 +305,6 @@
 	}
 
 	.wso-options__title {
-		font-size: calc(var(--text-title) * 0.8);
+		font-size: var(--text-title-mobile);
 	}
 }

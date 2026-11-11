@@ -64,7 +64,7 @@
 
 @media (max-width: 782px) {
 	.wso-statement__heading {
-		font-size: calc(var(--text-heading) * 0.64);
+		font-size: var(--text-heading-mobile);
 	}
 
 	.wso-statement__columns,
