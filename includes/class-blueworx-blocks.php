@@ -62,6 +62,30 @@ class BlueWorx_Blocks {
 	}
 
 	/**
+	 * Limits rich-text attributes to inline markup, so a heading or paragraph never holds blocks.
+	 *
+	 * @param string $html Markup typed into a rich-text field.
+	 * @return string
+	 */
+	public static function inline_html( string $html ): string {
+		return wp_kses(
+			$html,
+			array(
+				'em'     => array(),
+				'strong' => array(),
+				'i'      => array(),
+				'b'      => array(),
+				'br'     => array(),
+				'a'      => array(
+					'href'   => true,
+					'target' => true,
+					'rel'    => true,
+				),
+			)
+		);
+	}
+
+	/**
 	 * Puts the shared styles ahead of each section block's own, on the page and in the editor.
 	 *
 	 * @param array  $args       Block arguments.

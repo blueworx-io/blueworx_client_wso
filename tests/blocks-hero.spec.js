@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { ADMIN_USER, ADMIN_PASS, createPageWithBlocks, blockMarkup, deletePageBySlug, wpEval } = require('./helpers');
+const { createPageWithBlocks, blockMarkup, deletePageBySlug, wpEval, pageIdBySlug, openEditor } = require('./helpers');
 
 const SLUG = 'blocks-hero-test';
 const BLANK_SLUG = 'blocks-hero-blank';
@@ -22,10 +22,6 @@ const IMAGE = {
   imageAlt: 'A referee at work',
 };
 
-function pageId(slug) {
-  return Number(wpEval(`$p = get_page_by_path( ${JSON.stringify(slug)}, OBJECT, 'page' ); echo $p ? $p->ID : 0;`).trim());
-}
-
 test.describe('Hero section block', () => {
   test.beforeAll(() => {
     createPageWithBlocks(SLUG, 'Hero test', blockMarkup('wso/section-hero', WORDS));
@@ -44,9 +40,9 @@ test.describe('Hero section block', () => {
     createPageWithBlocks(IMAGE_SLUG, 'Hero image', blockMarkup('wso/section-hero', { ...WORDS, ...IMAGE }));
 
     createPageWithBlocks(PARENT_SLUG, 'Products', '');
-    const parentId = pageId(PARENT_SLUG);
+    const parentId = pageIdBySlug(PARENT_SLUG);
     createPageWithBlocks(CHILD_SLUG, 'Event Management', blockMarkup('wso/section-hero', { heading: 'Child hero' }));
-    const childId = pageId(CHILD_SLUG);
+    const childId = pageIdBySlug(CHILD_SLUG);
     wpEval(`wp_update_post( array( 'ID' => ${childId}, 'post_parent' => ${parentId} ) );`);
   });
 
@@ -114,25 +110,29 @@ test.describe('Hero section block', () => {
     await expect(crumbs.nth(2)).toHaveAttribute('aria-current', 'page');
   });
 
-  test.describe('in the editor', () => {
-    async function openEditor(page, slug) {
-      // Not loginAsAdmin: that waits for the dashboard to finish loading, which can stall on a second sign-in.
-      await page.goto('/wp-login.php');
-      await page.fill('#user_login', ADMIN_USER);
-      await page.fill('#user_pass', ADMIN_PASS);
-      await page.click('#wp-submit');
-      await page.waitForURL(/wp-admin/, { waitUntil: 'commit' });
-      await page.goto(`/wp-admin/post.php?post=${pageId(slug)}&action=edit`);
-      await page.waitForFunction(() => window.wp && wp.data && wp.data.select('core/block-editor').getBlocks().length > 0);
-      await page.evaluate(() => {
-        wp.data.dispatch('core/preferences').set('core/edit-post', 'welcomeGuide', false);
-        wp.data.dispatch('core/preferences').set('core/edit-post', 'fullscreenMode', false);
-      });
-    }
+  test('text starts 60px from the left edge at 1440px wide', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/${SLUG}/`);
+    const box = await page.locator('.wp-block-wso-section-hero h1').boundingBox();
+    expect(Math.abs(box.x - 60)).toBeLessThanOrEqual(1);
+  });
 
+  test('block-level markup in the heading is not drawn', async ({ page }) => {
+    const slug = 'blocks-hero-blocklevel';
+    createPageWithBlocks(slug, 'Block level', blockMarkup('wso/section-hero', { heading: '<div>x</div><img src="/a.png">' }));
+    try {
+      await page.goto(`/${slug}/`);
+      const h1 = page.locator('.wp-block-wso-section-hero h1');
+      await expect(h1).toContainText('x');
+      await expect(h1.locator('div, img')).toHaveCount(0);
+    } finally {
+      deletePageBySlug(slug);
+    }
+  });
+
+  test.describe('in the editor', () => {
     test('appears in the editor without an error', async ({ page }) => {
-      await openEditor(page, SLUG);
-      const canvas = page.frameLocator('iframe[name="editor-canvas"]');
+      const canvas = await openEditor(page, SLUG);
       await expect(canvas.locator('.wp-block-wso-section-hero')).toBeVisible();
       await expect(canvas.locator('.block-editor-warning')).toHaveCount(0);
     });

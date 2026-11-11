@@ -92,6 +92,32 @@ function blockMarkup(name, attributes = {}) {
   return `<!-- wp:${name} ${json} /-->`;
 }
 
+// The ID of the page with this slug (or path), 0 when there is none.
+function pageIdBySlug(slug) {
+  return Number(
+    wpEval(`$p = get_page_by_path( ${JSON.stringify(slug)}, OBJECT, 'page' ); echo $p ? $p->ID : 0;`).trim()
+  );
+}
+
+// Signs in as admin, opens the page in the block editor, dismisses the welcome
+// guide, and returns the editor canvas frame locator. It does not use
+// loginAsAdmin: that waits for the dashboard to finish loading, which can stall
+// on a second sign-in.
+async function openEditor(page, slug) {
+  await page.goto('/wp-login.php');
+  await page.fill('#user_login', ADMIN_USER);
+  await page.fill('#user_pass', ADMIN_PASS);
+  await page.click('#wp-submit');
+  await page.waitForURL(/wp-admin/, { waitUntil: 'commit' });
+  await page.goto(`/wp-admin/post.php?post=${pageIdBySlug(slug)}&action=edit`);
+  await page.waitForFunction(() => window.wp && wp.data && wp.data.select('core/block-editor').getBlocks().length > 0);
+  await page.evaluate(() => {
+    wp.data.dispatch('core/preferences').set('core/edit-post', 'welcomeGuide', false);
+    wp.data.dispatch('core/preferences').set('core/edit-post', 'fullscreenMode', false);
+  });
+  return page.frameLocator('iframe[name="editor-canvas"]');
+}
+
 function deletePageBySlug(slug) {
   wpEval(
     `$p = get_page_by_path( ${JSON.stringify(slug)}, OBJECT, 'page' );
@@ -214,6 +240,8 @@ module.exports = {
   createPageWithBlocks,
   blockMarkup,
   deletePageBySlug,
+  pageIdBySlug,
+  openEditor,
   activateElementor,
   deactivateElementor,
   createElementorPage,

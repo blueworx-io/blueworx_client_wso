@@ -46,7 +46,7 @@ if ( is_page() ) {
 		<img class="wso-hero__image" src="<?php echo esc_url( $wso_image_url ); ?>" alt="<?php echo esc_attr( $wso_image_alt ); ?>">
 	<?php endif; ?>
 	<span class="wso-hero__edge" aria-hidden="true"></span>
-	<div class="wso-section__inner wso-hero__inner">
+	<div class="wso-section__inner wso-section__inner--wide wso-hero__inner">
 		<?php if ( $wso_crumbs ) : ?>
 			<nav class="wso-hero__breadcrumb" aria-label="<?php esc_attr_e( 'Breadcrumb', 'blueworx-client-wso' ); ?>">
 				<ol>
@@ -64,10 +64,10 @@ if ( is_page() ) {
 			<p class="wso-eyebrow wso-hero__eyebrow"><?php echo esc_html( $wso_eyebrow ); ?></p>
 		<?php endif; ?>
 		<?php if ( '' !== $wso_heading ) : ?>
-			<h1 class="wso-hero__heading"><?php echo wp_kses_post( $wso_heading ); ?></h1>
+			<h1 class="wso-hero__heading"><?php echo BlueWorx_Blocks::inline_html( $wso_heading ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Filtered by wp_kses. ?></h1>
 		<?php endif; ?>
 		<?php if ( '' !== $wso_text ) : ?>
-			<p class="wso-hero__text"><?php echo wp_kses_post( $wso_text ); ?></p>
+			<p class="wso-hero__text"><?php echo BlueWorx_Blocks::inline_html( $wso_text ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Filtered by wp_kses. ?></p>
 		<?php endif; ?>
 		<?php if ( '' !== $wso_label && '' !== $wso_url ) : ?>
 			<a class="wso-button wso-hero__button" href="<?php echo esc_url( $wso_url ); ?>"><?php echo esc_html( $wso_label ); ?></a>

@@ -72,7 +72,7 @@
 						allowedFormats: [ 'core/bold', 'core/italic', 'core/link' ],
 						onChange: function ( v ) { set( { text: v } ); },
 					} ),
-					a.buttonLabel
+					a.buttonLabel && a.buttonUrl
 						? el( 'span', { className: 'wso-button wso-hero__button' }, a.buttonLabel )
 						: null
 				)

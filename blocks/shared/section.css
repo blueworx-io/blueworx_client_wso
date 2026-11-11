@@ -27,6 +27,10 @@
 	margin-inline: auto;
 }
 
+.wso-section__inner--wide {
+	max-width: var(--shell-wide);
+}
+
 .wso-eyebrow {
 	margin: 0 0 var(--space-4);
 	color: var(--color-primary);
