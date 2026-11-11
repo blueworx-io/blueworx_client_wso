@@ -29,11 +29,28 @@ class BlueWorx_Blocks {
 	);
 
 	/**
+	 * The brand typeface. The same handle and address as the strategy page uses, so a page holding
+	 * both asks for the font once.
+	 *
+	 * @var string
+	 */
+	const INTER_HANDLE = 'blueworx-inter';
+
+	/**
+	 * Where Inter is loaded from (Google Fonts; there are no local font files).
+	 *
+	 * @var string
+	 */
+	const INTER_URL = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap';
+
+	/**
 	 * Hooks registration.
 	 */
 	public function __construct() {
 		add_action( 'init', array( $this, 'register' ) );
 		add_filter( 'register_block_type_args', array( $this, 'add_shared_styles' ), 10, 2 );
+		add_action( 'wp_enqueue_scripts', array( $this, 'drop_unused_styles' ), 100 );
+		add_filter( 'hello_elementor_page_title', array( $this, 'hide_theme_page_title' ) );
 	}
 
 	/**
@@ -43,7 +60,15 @@ class BlueWorx_Blocks {
 		$url = BLUEWORX_CLIENT_WSO_URL . 'blocks/';
 		$ver = BLUEWORX_CLIENT_WSO_VERSION;
 
-		wp_register_style( 'wso-block-tokens', $url . 'tokens.css', array(), $ver );
+		if ( ! wp_style_is( self::INTER_HANDLE, 'registered' ) ) {
+			wp_register_style(
+				self::INTER_HANDLE,
+				self::INTER_URL,
+				array(),
+				null // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion -- Deliberately unversioned: Google serves its own cache headers and a ?ver= would only bust them.
+			);
+		}
+		wp_register_style( 'wso-block-tokens', $url . 'tokens.css', array( self::INTER_HANDLE ), $ver );
 		wp_register_style( 'wso-block-section', $url . 'shared/section.css', array( 'wso-block-tokens' ), $ver );
 		wp_register_script(
 			'wso-blocks-editor',
@@ -218,5 +243,86 @@ class BlueWorx_Blocks {
 		}
 
 		return $args;
+	}
+
+	/**
+	 * On a site that loads every block's styles on every page (a classic theme on WordPress before
+	 * 6.8, or a site that opts out of loading them on demand), takes the sections' styles and font
+	 * off pages that do not hold a section. Never in wp-admin or the editor.
+	 *
+	 * A section drawn from somewhere other than the page's own content still gets its styles:
+	 * WordPress asks for a block's styles again when it draws the block.
+	 */
+	public function drop_unused_styles(): void {
+		if ( is_admin() || self::styles_load_on_demand() || self::page_has_sections() ) {
+			return;
+		}
+
+		foreach ( self::style_handles() as $handle ) {
+			wp_dequeue_style( $handle );
+		}
+	}
+
+	/**
+	 * Hello Elementor prints the page's title as a heading above the content. A page that opens
+	 * with a hero already has its h1 there, so the theme's title is switched off for it.
+	 *
+	 * @param mixed $show Whether the theme shows the title.
+	 * @return mixed
+	 */
+	public function hide_theme_page_title( $show ) {
+		if ( ! $show || ! is_singular() ) {
+			return $show;
+		}
+
+		$post = get_queried_object();
+		if ( $post instanceof WP_Post && has_block( 'wso/section-hero', $post ) ) {
+			return false;
+		}
+
+		return $show;
+	}
+
+	/**
+	 * Whether WordPress loads block styles only for the blocks a page draws.
+	 *
+	 * @return bool
+	 */
+	private static function styles_load_on_demand(): bool {
+		if ( function_exists( 'wp_should_load_block_assets_on_demand' ) ) {
+			return wp_should_load_block_assets_on_demand();
+		}
+
+		return wp_should_load_separate_core_block_assets();
+	}
+
+	/**
+	 * Whether the page being viewed holds a section block in its content.
+	 *
+	 * @return bool
+	 */
+	private static function page_has_sections(): bool {
+		if ( ! is_singular() ) {
+			return false;
+		}
+
+		$post = get_queried_object();
+		return $post instanceof WP_Post && false !== strpos( (string) $post->post_content, '<!-- wp:wso/section-' );
+	}
+
+	/**
+	 * Every stylesheet the section blocks load, as WordPress registered them.
+	 *
+	 * @return string[]
+	 */
+	private static function style_handles(): array {
+		$handles = array( 'wso-block-tokens', 'wso-block-section' );
+		foreach ( WP_Block_Type_Registry::get_instance()->get_all_registered() as $name => $block_type ) {
+			if ( 0 === strpos( $name, 'wso/section-' ) ) {
+				$handles = array_merge( $handles, (array) $block_type->style_handles );
+			}
+		}
+
+		return array_values( array_unique( $handles ) );
 	}
 }
