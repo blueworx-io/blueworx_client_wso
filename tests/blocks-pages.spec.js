@@ -248,3 +248,98 @@ test.describe('page specifics', () => {
     expect(focusable).toBe(true);
   });
 });
+
+// Rules a host theme typically carries, with no !important, at ordinary theme specificity.
+const HOSTILE_THEME = `
+  body { font-weight: 300; color: rgb(120,120,120); font-family: serif; letter-spacing: 2px; text-transform: uppercase; font-style: italic; }
+  p { margin: 40px 0; color: rgb(120,120,120); }
+  h1, h2, h3 { font-family: serif; font-weight: 300; color: rgb(120,120,120); letter-spacing: 2px; margin: 40px 0; }
+  li { margin: 20px 0; }
+  a { text-decoration: none; }
+  :where(.is-layout-flow) > * + * { margin-block-start: 40px; }
+  .is-layout-flow > * + *, .entry-content > * + *, .wp-site-blocks > * + * { margin-block-start: 40px; margin-block-end: 40px; }
+`;
+
+const SECTION_PAGES = [
+  { slug: 'blocks-page-style-em', pattern: 'wso/page-event-management' },
+  { slug: 'blocks-page-style-ap', pattern: 'wso/page-appraisals' },
+];
+
+test.describe('theme independence', () => {
+  test.beforeAll(() => {
+    for (const p of SECTION_PAGES) {
+      deletePageBySlug(p.slug);
+      createPageWithBlocks(p.slug, p.slug, patternContent(p.pattern));
+    }
+  });
+  test.afterAll(() => SECTION_PAGES.forEach((p) => deletePageBySlug(p.slug)));
+
+  const read = (page, sel) =>
+    page.evaluate((s) => {
+      const el = document.querySelector(s);
+      const cs = getComputedStyle(el);
+      return {
+        color: cs.color,
+        weight: cs.fontWeight,
+        spacing: cs.letterSpacing,
+        transform: cs.textTransform,
+        family: cs.fontFamily.split(',')[0].replace(/["']/g, '').trim(),
+        marginTop: cs.marginTop,
+      };
+    }, sel);
+
+  test('sections keep their own text style whatever the theme does', async ({ page }) => {
+    await page.goto(`/${SECTION_PAGES[0].slug}/`);
+    await page.addStyleTag({ content: HOSTILE_THEME });
+    const checks = [
+      ['.wso-statement__text', { color: 'rgb(74, 74, 74)', weight: '400', transform: 'none' }],
+      ['.wso-statement__heading', { color: 'rgb(1, 29, 62)', weight: '700', transform: 'none' }],
+      ['.wso-steps__text', { color: 'rgb(230, 230, 230)', weight: '400', transform: 'none' }],
+      ['.wso-steps__heading', { color: 'rgb(255, 255, 255)', weight: '700', transform: 'uppercase' }],
+      ['.wso-cta__text', { color: 'rgb(230, 230, 230)', weight: '400', transform: 'none' }],
+      ['.wso-cta__heading', { color: 'rgb(255, 255, 255)', weight: '700', transform: 'uppercase' }],
+    ];
+    for (const [sel, want] of checks) {
+      const got = await read(page, sel);
+      expect(got, sel).toMatchObject({ ...want, spacing: 'normal', family: 'Inter' });
+    }
+    // The link inside the appraisal aside is still recognisably a link.
+    await page.goto(`/${SECTION_PAGES[1].slug}/`);
+    await page.addStyleTag({ content: HOSTILE_THEME });
+    const deco = await page.evaluate(() => getComputedStyle(document.querySelector('.wso-options__aside-text a')).textDecorationLine);
+    expect(deco).toBe('underline');
+  });
+
+  for (const hostile of [false, true]) {
+    for (const p of SECTION_PAGES) {
+      test(`sections sit flush against each other (${p.pattern}${hostile ? ', hostile theme' : ''})`, async ({ page }) => {
+        await page.goto(`/${p.slug}/`);
+        if (hostile) {
+          await page.addStyleTag({ content: HOSTILE_THEME });
+        }
+        const edges = await page.evaluate(() =>
+          [...document.querySelectorAll('[class*="wp-block-wso-section-"]')].map((el) => {
+            const r = el.getBoundingClientRect();
+            return { top: r.top + window.scrollY, bottom: r.bottom + window.scrollY };
+          })
+        );
+        expect(edges).toHaveLength(6);
+        for (let i = 1; i < edges.length; i++) {
+          expect(Math.abs(edges[i].top - edges[i - 1].bottom)).toBeLessThanOrEqual(1);
+        }
+      });
+    }
+  }
+
+  test('the call to action factors stand out from the paragraph above them', async ({ page }) => {
+    await page.goto(`/${SECTION_PAGES[0].slug}/`);
+    const r = await page.evaluate(() => {
+      const f = getComputedStyle(document.querySelector('.wso-cta__factors li'));
+      const p = getComputedStyle(document.querySelector('.wso-cta__text'));
+      return { factor: parseFloat(f.fontSize), para: parseFloat(p.fontSize), weight: Number(f.fontWeight), color: f.color };
+    });
+    expect(r.factor).toBeGreaterThan(r.para);
+    expect(r.weight).toBeGreaterThanOrEqual(700);
+    expect(r.color).toBe('rgb(255, 255, 255)');
+  });
+});
