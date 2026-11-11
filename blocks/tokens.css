@@ -24,7 +24,9 @@
 	--text-base: 15px;
 	--text-md: 16px;
 	--text-lg: 17px;
+	--text-intro: 18px;
 	--text-xl: 26px;
+	--text-stat: 64px;
 	--text-2xl: 28px;
 	--text-heading: 44px;
 	--text-hero: 56px;
@@ -41,7 +43,14 @@
 
 	--shell: 1200px;
 	--shell-wide: 1320px;
+	--shell-proof: 1250px;
 	--hero-height: 560px;
+	--proof-height: 600px;
+	--steps-width: 760px;
+	--step-number-width: 96px;
+	--photo-share-proof: 44%;
+	--photo-share-steps: 38%;
 	--rule: 2px;
+	--hairline: 1px;
 	--radius-pill: 999px;
 }

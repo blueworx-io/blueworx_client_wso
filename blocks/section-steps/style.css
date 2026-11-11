@@ -1,0 +1,164 @@
+/* The steps section: a dark band with numbered steps on the left and a tall photograph with a slanted blue edge on the right. */
+
+.wso-steps.wso-steps {
+	padding-block: calc(var(--space-9) + var(--space-6));
+	overflow: hidden;
+	border-bottom: var(--space-1) solid var(--color-primary);
+	background: var(--color-dark);
+	color: var(--color-on-primary);
+}
+
+.wso-steps__inner {
+	position: relative;
+	z-index: 1;
+}
+
+.wso-steps .wso-steps__eyebrow {
+	color: var(--color-accent);
+}
+
+.wso-steps__heading {
+	margin: 0 0 var(--space-5);
+	color: var(--color-on-primary);
+	font-family: var(--font-heading);
+	font-size: var(--text-heading);
+	font-weight: 700;
+	line-height: 1.1;
+	text-transform: uppercase;
+}
+
+.wso-steps__text {
+	max-width: 28em;
+	margin: 0 0 var(--space-7);
+	color: var(--color-on-dark);
+	font-size: var(--text-intro);
+	line-height: 1.6;
+}
+
+/* The numbers 01, 02 ... are counted by CSS, so reordering steps renumbers them. */
+.wso-steps__list {
+	max-width: var(--steps-width);
+	margin: 0;
+	padding: 0;
+	border-top: var(--hairline) solid color-mix(in srgb, var(--color-on-primary) 20%, transparent);
+	list-style: none;
+	counter-reset: wso-step;
+}
+
+.wso-steps__step {
+	display: grid;
+	grid-template-columns: var(--step-number-width) minmax(0, 1fr);
+	margin: 0;
+	padding-block: var(--space-5);
+	border-bottom: var(--hairline) solid color-mix(in srgb, var(--color-on-primary) 20%, transparent);
+	counter-increment: wso-step;
+}
+
+.wso-steps__step::before {
+	content: counter(wso-step, decimal-leading-zero);
+	grid-row: 1 / span 3;
+	color: var(--color-primary);
+	font-family: var(--font-heading);
+	font-size: var(--text-2xl);
+	font-weight: 700;
+	line-height: 1.2;
+}
+
+.wso-steps__step > * {
+	grid-column: 2;
+}
+
+.wso-steps__title {
+	margin: 0 0 var(--space-2);
+	color: var(--color-on-primary);
+	font-family: var(--font-heading);
+	font-size: var(--text-xl);
+	font-weight: 700;
+	line-height: 1.2;
+}
+
+.wso-steps__step-text {
+	margin: 0;
+	color: var(--color-on-dark-soft);
+	font-size: var(--text-md);
+	line-height: 1.6;
+}
+
+.wso-steps__ticks {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-2) var(--space-5);
+	margin: var(--space-3) 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.wso-steps__ticks li {
+	margin: 0;
+	color: var(--color-on-primary);
+	font-size: var(--text-md);
+	font-weight: 700;
+}
+
+.wso-steps__ticks li::before {
+	content: "\2713";
+	margin-right: var(--space-2);
+	color: var(--color-accent);
+}
+
+/* The photograph fills the right of the band, edged in blue along its slanted left side. */
+.wso-steps__media {
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	width: var(--photo-share-steps);
+}
+
+.wso-steps__media::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background: var(--color-primary);
+	clip-path: polygon(18% 0, 100% 0, 100% 100%, 0 100%);
+}
+
+.wso-steps__image {
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	width: 100%;
+	height: 100%;
+	max-width: none;
+	object-fit: cover;
+	clip-path: polygon(20.5% 0, 100% 0, 100% 100%, 2.5% 100%);
+}
+
+@media (max-width: 782px) {
+	.wso-steps.wso-steps {
+		padding-block: var(--space-8);
+	}
+
+	.wso-steps__heading {
+		font-size: calc(var(--text-heading) * 0.64);
+	}
+
+	.wso-steps__step {
+		grid-template-columns: var(--space-8) minmax(0, 1fr);
+	}
+
+	.wso-steps__media {
+		position: relative;
+		width: 100%;
+		height: var(--hero-height);
+		margin-top: var(--space-7);
+	}
+
+	.wso-steps__media::before {
+		display: none;
+	}
+
+	.wso-steps__image {
+		clip-path: none;
+	}
+}
