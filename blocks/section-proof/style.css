@@ -13,8 +13,12 @@
 	max-width: var(--shell-proof);
 }
 
+/* Everything in the text column stays beside the photograph, never under it. */
+.wso-proof__inner > * {
+	max-width: var(--proof-text-width);
+}
+
 .wso-proof__heading {
-	max-width: 21em;
 	margin: 0 0 var(--space-6);
 	color: var(--color-text);
 	font-family: var(--font-heading);
@@ -47,6 +51,7 @@
 /* The photograph fills the right of the band. The edge is three slanted layers: blue, yellow, then the photo. */
 .wso-proof__media {
 	position: absolute;
+	z-index: 0;
 	top: 0;
 	right: 0;
 	bottom: 0;
@@ -90,7 +95,10 @@
 		flex-wrap: wrap;
 		gap: var(--space-3);
 	}
+}
 
+/* Beside the text only where there is room for both; narrower than this the photograph sits under the text. */
+@media (max-width: 1200px) {
 	.wso-proof__media {
 		position: relative;
 		width: 100%;

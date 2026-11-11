@@ -14,11 +14,18 @@
 	var be = wp.blockEditor;
 	var D = 'blueworx-client-wso';
 
+	// Any line ending PHP's line-ending match knows: CRLF, LF, CR, vertical tab, form feed, NEL, line and paragraph separators.
+	var LINE_ENDINGS = new RegExp( '\r\n|[\n\r\v\f' + String.fromCharCode( 0x85, 0x2028, 0x2029 ) + ']' );
+
 	function ticksOf( value ) {
-		return String( value || '' )
-			.split( /\r?\n/ )
+		// Same as BlueWorx_Blocks::lines(): any line ending, trimmed, blanks dropped, "0" kept.
+		if ( typeof value !== 'string' ) {
+			return [];
+		}
+		return value
+			.split( LINE_ENDINGS )
 			.map( function ( t ) { return t.trim(); } )
-			.filter( Boolean );
+			.filter( function ( t ) { return t !== ''; } );
 	}
 
 	function Edit( props ) {
@@ -88,7 +95,7 @@
 					steps.length
 						? el(
 							'ol',
-							{ className: 'wso-steps__list' },
+							{ className: 'wso-steps__list', role: 'list' },
 							steps.map( function ( s, i ) {
 								var ticks = ticksOf( s.ticks );
 								return el(
@@ -99,7 +106,7 @@
 									ticks.length
 										? el(
 											'ul',
-											{ className: 'wso-steps__ticks' },
+											{ className: 'wso-steps__ticks', role: 'list' },
 											ticks.map( function ( t, j ) { return el( 'li', { key: j }, t ); } )
 										)
 										: null

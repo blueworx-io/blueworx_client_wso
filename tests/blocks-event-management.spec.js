@@ -9,6 +9,8 @@ const STEPS = 'blocks-steps-test';
 const STEPS_BLANK = 'blocks-steps-blank';
 const STEPS_EVIL = 'blocks-steps-evil';
 const STEPS_IMAGE = 'blocks-steps-image';
+const STEPS_LINES = 'blocks-steps-lines';
+const PROOF_ALT_ONLY = 'blocks-proof-altonly';
 
 const PROOF_WORDS = {
   eyebrow: 'A requirement at major events',
@@ -33,6 +35,25 @@ const IMAGE = {
   imageUrl: '/wp-includes/images/w-logo-blue.png',
   imageAlt: 'A referee at work',
 };
+
+// Does the text column (the union of these elements) overlap the image? Returns both boxes.
+async function overlapOf(page, textSelectors, imgSelector) {
+  return page.evaluate(
+    ([texts, img]) => {
+      const boxes = texts.map((sel) => document.querySelector(sel).getBoundingClientRect());
+      const text = {
+        left: Math.min(...boxes.map((b) => b.left)),
+        right: Math.max(...boxes.map((b) => b.right)),
+        top: Math.min(...boxes.map((b) => b.top)),
+        bottom: Math.max(...boxes.map((b) => b.bottom)),
+      };
+      const i = document.querySelector(img).getBoundingClientRect();
+      const overlaps = text.left < i.right && i.left < text.right && text.top < i.bottom && i.top < text.bottom;
+      return { overlaps, text, img: { left: i.left, right: i.right, top: i.top, bottom: i.bottom } };
+    },
+    [textSelectors, imgSelector]
+  );
+}
 
 const EVIL = '<script>window.x=1</script>';
 
@@ -69,10 +90,16 @@ test.describe('Event Management section blocks', () => {
       })
     );
     createPageWithBlocks(STEPS_IMAGE, 'Steps image', blockMarkup('wso/section-steps', { ...STEPS_WORDS, ...IMAGE }));
+    createPageWithBlocks(
+      STEPS_LINES,
+      'Steps lines',
+      blockMarkup('wso/section-steps', { steps: [{ title: 'Ticks', text: '', ticks: 'A\r\n\r\n  \nB\n0' }] })
+    );
+    createPageWithBlocks(PROOF_ALT_ONLY, 'Proof alt only', blockMarkup('wso/section-proof', { imageAlt: 'Just a description' }));
   });
 
   test.afterAll(() => {
-    [PROOF, PROOF_BLANK, PROOF_EVIL, PROOF_IMAGE, STEPS, STEPS_BLANK, STEPS_EVIL, STEPS_IMAGE].forEach(deletePageBySlug);
+    [PROOF, PROOF_BLANK, PROOF_EVIL, PROOF_IMAGE, STEPS, STEPS_BLANK, STEPS_EVIL, STEPS_IMAGE, STEPS_LINES, PROOF_ALT_ONLY].forEach(deletePageBySlug);
   });
 
   test.describe('proof', () => {
@@ -129,6 +156,31 @@ test.describe('Event Management section blocks', () => {
       expect(overflow).toBeLessThanOrEqual(0);
     });
 
+    test('a description with no image draws nothing', async ({ page }) => {
+      await page.goto(`/${PROOF_ALT_ONLY}/`);
+      await expect(page.locator('.wp-block-wso-section-proof')).toHaveCount(0);
+      await expect(page.locator('.wso-proof')).toHaveCount(0);
+    });
+
+    for (const [width, height] of [[1024, 768], [1280, 800]]) {
+      test(`text and photograph do not overlap on a small laptop (${width}px)`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        await page.goto(`/${PROOF_IMAGE}/`);
+        const r = await overlapOf(
+          page,
+          ['.wso-proof .wso-eyebrow', '.wso-proof__heading', '.wso-proof__stat-value', '.wso-proof__stat-label'],
+          '.wso-proof__image'
+        );
+        expect(r.overlaps, JSON.stringify(r)).toBe(false);
+      });
+    }
+
+    test('no sideways scrolling at 1024px', async ({ page }) => {
+      await page.setViewportSize({ width: 1024, height: 768 });
+      await page.goto(`/${PROOF_IMAGE}/`);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    });
+
     test('appears in the editor without an error', async ({ page }) => {
       const canvas = await openEditor(page, PROOF);
       await expect(canvas.locator('.wp-block-wso-section-proof')).toBeVisible();
@@ -155,6 +207,19 @@ test.describe('Event Management section blocks', () => {
       await expect(items.nth(1).locator('h3')).toHaveText('One fee covers the officiating');
       // The numbers are drawn by CSS, so they are not in the words.
       await expect(items.first()).not.toContainText('01');
+      // The browser reports the counter expression rather than its result, so check the counter itself:
+      // it is started on the list, counted on every step, shown by each step's ::before, and the steps stack in order.
+      const counter = await items.evaluateAll((lis) => ({
+        reset: getComputedStyle(lis[0].parentElement).counterReset,
+        increments: lis.map((li) => getComputedStyle(li).counterIncrement),
+        shown: lis.map((li) => getComputedStyle(li, '::before').content),
+        tops: lis.map((li) => li.getBoundingClientRect().top),
+      }));
+      expect(counter.reset).toBe('wso-step 0');
+      expect(counter.increments).toEqual(['wso-step 1', 'wso-step 1', 'wso-step 1']);
+      expect(counter.shown).toEqual(Array(3).fill('counter(wso-step, decimal-leading-zero)'));
+      expect(counter.tops[1]).toBeGreaterThan(counter.tops[0]);
+      expect(counter.tops[2]).toBeGreaterThan(counter.tops[1]);
     });
 
     test("a step's ticks become a list, one per line", async ({ page }) => {
@@ -226,6 +291,36 @@ test.describe('Event Management section blocks', () => {
       await page.goto(`/${STEPS_IMAGE}/`);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(overflow).toBeLessThanOrEqual(0);
+    });
+
+    test('ticks are read one per line whatever the line endings', async ({ page }) => {
+      await page.goto(`/${STEPS_LINES}/`);
+      await expect(page.locator('.wp-block-wso-section-steps .wso-steps__ticks li')).toHaveText(['A', 'B', '0']);
+    });
+
+    for (const [width, height] of [[1024, 768], [1280, 800]]) {
+      test(`text and photograph do not overlap on a small laptop (${width}px)`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        await page.goto(`/${STEPS_IMAGE}/`);
+        const r = await overlapOf(
+          page,
+          ['.wso-steps .wso-eyebrow', '.wso-steps__heading', '.wso-steps__text', '.wso-steps__list'],
+          '.wso-steps__image'
+        );
+        expect(r.overlaps, JSON.stringify(r)).toBe(false);
+      });
+    }
+
+    test('no sideways scrolling at 1024px', async ({ page }) => {
+      await page.setViewportSize({ width: 1024, height: 768 });
+      await page.goto(`/${STEPS_IMAGE}/`);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    });
+
+    test('the lists keep their meaning for screen readers', async ({ page }) => {
+      await page.goto(`/${STEPS}/`);
+      await expect(page.locator('.wp-block-wso-section-steps ol.wso-steps__list')).toHaveAttribute('role', 'list');
+      await expect(page.locator('.wp-block-wso-section-steps ul.wso-steps__ticks')).toHaveAttribute('role', 'list');
     });
 
     test('appears in the editor without an error', async ({ page }) => {

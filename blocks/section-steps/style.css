@@ -13,6 +13,11 @@
 	z-index: 1;
 }
 
+/* Everything in the text column stays beside the photograph, never under it. */
+.wso-steps__inner > * {
+	max-width: var(--steps-width);
+}
+
 .wso-steps .wso-steps__eyebrow {
 	color: var(--color-accent);
 }
@@ -37,7 +42,6 @@
 
 /* The numbers 01, 02 ... are counted by CSS, so reordering steps renumbers them. */
 .wso-steps__list {
-	max-width: var(--steps-width);
 	margin: 0;
 	padding: 0;
 	border-top: var(--hairline) solid color-mix(in srgb, var(--color-on-primary) 20%, transparent);
@@ -102,6 +106,8 @@
 
 .wso-steps__ticks li::before {
 	content: "\2713";
+	/* Read out as nothing, not "check mark", where the browser supports alt text for content. */
+	content: "\2713" / "";
 	margin-right: var(--space-2);
 	color: var(--color-accent);
 }
@@ -109,6 +115,7 @@
 /* The photograph fills the right of the band, edged in blue along its slanted left side. */
 .wso-steps__media {
 	position: absolute;
+	z-index: 0;
 	top: 0;
 	right: 0;
 	bottom: 0;
@@ -146,7 +153,10 @@
 	.wso-steps__step {
 		grid-template-columns: var(--space-8) minmax(0, 1fr);
 	}
+}
 
+/* Beside the text only where there is room for both; narrower than this the photograph sits under the text. */
+@media (max-width: 1300px) {
 	.wso-steps__media {
 		position: relative;
 		width: 100%;

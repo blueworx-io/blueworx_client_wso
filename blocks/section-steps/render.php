@@ -18,7 +18,8 @@ $wso_image_alt = BlueWorx_Blocks::text_value( $attributes['imageAlt'] ?? '' );
 // Only steps that have something to say.
 $wso_steps = BlueWorx_Blocks::list_items( $attributes['steps'] ?? array(), array( 'title', 'text', 'ticks' ) );
 
-if ( '' === $wso_eyebrow . $wso_heading . $wso_text . $wso_image_url . $wso_image_alt && ! $wso_steps ) {
+// A description with no image is not content.
+if ( '' === $wso_eyebrow . $wso_heading . $wso_text . $wso_image_url && ! $wso_steps ) {
 	return;
 }
 
@@ -35,11 +36,11 @@ if ( '' === $wso_eyebrow . $wso_heading . $wso_text . $wso_image_url . $wso_imag
 			<p class="wso-steps__text"><?php echo BlueWorx_Blocks::inline_html( $wso_text ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Filtered by wp_kses. ?></p>
 		<?php endif; ?>
 		<?php if ( $wso_steps ) : ?>
-			<ol class="wso-steps__list">
+			<ol class="wso-steps__list" role="list">
 				<?php foreach ( $wso_steps as $wso_step ) : ?>
 					<?php
 					// One tick per line; blank lines are skipped.
-					$wso_ticks = array_filter( array_map( 'trim', preg_split( '/\R/', $wso_step['ticks'] ) ) );
+					$wso_ticks = BlueWorx_Blocks::lines( $wso_step['ticks'] );
 					?>
 					<li class="wso-steps__step">
 						<?php if ( '' !== $wso_step['title'] ) : ?>
@@ -49,7 +50,7 @@ if ( '' === $wso_eyebrow . $wso_heading . $wso_text . $wso_image_url . $wso_imag
 							<p class="wso-steps__step-text"><?php echo esc_html( $wso_step['text'] ); ?></p>
 						<?php endif; ?>
 						<?php if ( $wso_ticks ) : ?>
-							<ul class="wso-steps__ticks">
+							<ul class="wso-steps__ticks" role="list">
 								<?php foreach ( $wso_ticks as $wso_tick ) : ?>
 									<li><?php echo esc_html( $wso_tick ); ?></li>
 								<?php endforeach; ?>

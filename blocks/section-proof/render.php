@@ -16,7 +16,8 @@ $wso_stat_label  = BlueWorx_Blocks::text_value( $attributes['statLabel'] ?? '' )
 $wso_image_url   = BlueWorx_Blocks::text_value( $attributes['imageUrl'] ?? '' );
 $wso_image_alt   = BlueWorx_Blocks::text_value( $attributes['imageAlt'] ?? '' );
 
-if ( '' === $wso_eyebrow . $wso_heading . $wso_stat_value . $wso_stat_label . $wso_image_url . $wso_image_alt ) {
+// A description with no image is not content.
+if ( '' === $wso_eyebrow . $wso_heading . $wso_stat_value . $wso_stat_label . $wso_image_url ) {
 	return;
 }
 

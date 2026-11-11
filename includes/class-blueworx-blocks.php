@@ -72,6 +72,32 @@ class BlueWorx_Blocks {
 	}
 
 	/**
+	 * A multi-line string as a list of lines: split on any line ending, each trimmed, blank lines dropped.
+	 * Anything that is not a string gives an empty list. A line that is just "0" is kept.
+	 *
+	 * @param mixed $value A string with one item per line.
+	 * @return string[]
+	 */
+	public static function lines( $value ): array {
+		if ( ! is_string( $value ) ) {
+			return array();
+		}
+		$lines = preg_split( '/\R/u', $value );
+		if ( false === $lines ) {
+			$lines = preg_split( '/\R/', $value );
+		}
+		$lines = array_map( 'trim', (array) $lines );
+		return array_values(
+			array_filter(
+				$lines,
+				static function ( $line ) {
+					return '' !== $line;
+				}
+			)
+		);
+	}
+
+	/**
 	 * Cleans a list attribute: a list of arrays holding exactly the given keys, each a trimmed string.
 	 * Skips anything that is not an array and items whose every field is empty.
 	 *
