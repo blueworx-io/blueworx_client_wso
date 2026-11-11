@@ -75,7 +75,8 @@
 		);
 	}
 
-	// Picks an image from the media library; reports { imageId, imageUrl, imageAlt }.
+	// imageControl( { label, id, url, alt, onChange } ): id is optional (default 0). Picks an image from the media library;
+	// reports { imageId, imageUrl, imageAlt }. Editing only the alt text keeps the current id and url.
 	function imageControl( o ) {
 		return el(
 			c.PanelBody,

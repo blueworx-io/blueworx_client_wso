@@ -31,7 +31,7 @@
 	margin: 0 0 var(--space-4);
 	color: var(--color-primary);
 	font-family: var(--font-body);
-	font-size: 14px;
+	font-size: var(--text-sm);
 	font-weight: 700;
 	line-height: 1.4;
 }
@@ -41,9 +41,9 @@
 	padding: var(--space-3) var(--space-6);
 	border-radius: var(--radius-pill);
 	background: var(--color-primary);
-	color: #fff;
+	color: var(--color-on-primary);
 	font-family: var(--font-body);
-	font-size: 15px;
+	font-size: var(--text-base);
 	line-height: 1.4;
 	text-decoration: none;
 	text-transform: uppercase;
@@ -51,6 +51,6 @@
 
 .wso-button:hover,
 .wso-button:focus {
-	color: #fff;
+	color: var(--color-on-primary);
 	text-decoration: underline;
 }

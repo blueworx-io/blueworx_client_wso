@@ -12,9 +12,13 @@
 	--color-surface: #f0f3f8;
 	--color-dark: #011d3e;
 	--color-on-dark: #e6e6e6;
+	--color-on-primary: #fff;
 
 	--font-heading: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 	--font-body: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+
+	--text-sm: 14px;
+	--text-base: 15px;
 
 	--space-1: 4px;
 	--space-2: 8px;
