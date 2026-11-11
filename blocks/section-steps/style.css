@@ -8,13 +8,13 @@
 	color: var(--color-on-primary);
 }
 
-.wso-steps__inner {
+.wso-section .wso-steps__inner {
 	position: relative;
 	z-index: 1;
 }
 
 /* Everything in the text column stays beside the photograph, never under it. */
-.wso-steps__inner > * {
+.wso-section .wso-steps__inner > * {
 	max-width: var(--steps-width);
 }
 
@@ -22,7 +22,7 @@
 	color: var(--color-accent);
 }
 
-.wso-steps__heading {
+.wso-section .wso-steps__heading {
 	margin: 0 0 var(--space-5);
 	color: var(--color-on-primary);
 	font-family: var(--font-heading);
@@ -32,7 +32,7 @@
 	text-transform: uppercase;
 }
 
-.wso-steps__text {
+.wso-section .wso-steps__text {
 	max-width: 28em;
 	margin: 0 0 var(--space-7);
 	color: var(--color-on-dark);
@@ -41,7 +41,7 @@
 }
 
 /* The numbers 01, 02 ... are counted by CSS, so reordering steps renumbers them. */
-.wso-steps__list {
+.wso-section .wso-steps__list {
 	margin: 0;
 	padding: 0;
 	border-top: var(--hairline) solid color-mix(in srgb, var(--color-on-primary) 20%, transparent);
@@ -49,7 +49,7 @@
 	counter-reset: wso-step;
 }
 
-.wso-steps__step {
+.wso-section .wso-steps__step {
 	display: grid;
 	grid-template-columns: var(--step-number-width) minmax(0, 1fr);
 	margin: 0;
@@ -58,7 +58,7 @@
 	counter-increment: wso-step;
 }
 
-.wso-steps__step::before {
+.wso-section .wso-steps__step::before {
 	content: counter(wso-step, decimal-leading-zero);
 	grid-row: 1 / span 3;
 	color: var(--color-primary);
@@ -68,11 +68,11 @@
 	line-height: 1.2;
 }
 
-.wso-steps__step > * {
+.wso-section .wso-steps__step > * {
 	grid-column: 2;
 }
 
-.wso-steps__title {
+.wso-section .wso-steps__title {
 	margin: 0 0 var(--space-2);
 	color: var(--color-on-primary);
 	font-family: var(--font-heading);
@@ -81,14 +81,14 @@
 	line-height: 1.2;
 }
 
-.wso-steps__step-text {
+.wso-section .wso-steps__step-text {
 	margin: 0;
 	color: var(--color-on-dark-soft);
 	font-size: var(--text-md);
 	line-height: 1.6;
 }
 
-.wso-steps__ticks {
+.wso-section .wso-steps__ticks {
 	display: flex;
 	flex-wrap: wrap;
 	gap: var(--space-2) var(--space-5);
@@ -97,14 +97,14 @@
 	list-style: none;
 }
 
-.wso-steps__ticks li {
+.wso-section .wso-steps__ticks li {
 	margin: 0;
 	color: var(--color-on-primary);
 	font-size: var(--text-md);
 	font-weight: 700;
 }
 
-.wso-steps__ticks li::before {
+.wso-section .wso-steps__ticks li::before {
 	content: "\2713";
 	/* Read out as nothing, not "check mark", where the browser supports alt text for content. */
 	content: "\2713" / "";
@@ -113,7 +113,7 @@
 }
 
 /* The photograph fills the right of the band, edged in blue along its slanted left side. */
-.wso-steps__media {
+.wso-section .wso-steps__media {
 	position: absolute;
 	z-index: 0;
 	top: 0;
@@ -122,7 +122,7 @@
 	width: var(--photo-share-steps);
 }
 
-.wso-steps__media::before {
+.wso-section .wso-steps__media::before {
 	content: "";
 	position: absolute;
 	inset: 0;
@@ -130,7 +130,7 @@
 	clip-path: polygon(18% 0, 100% 0, 100% 100%, 0 100%);
 }
 
-.wso-steps__image {
+.wso-section .wso-steps__image {
 	position: absolute;
 	inset: 0;
 	z-index: 1;
@@ -146,36 +146,36 @@
 		padding-block: var(--space-8);
 	}
 
-	.wso-steps__heading {
+	.wso-section .wso-steps__heading {
 		font-size: var(--text-heading-mobile);
 	}
 
-	.wso-steps__step {
+	.wso-section .wso-steps__step {
 		grid-template-columns: var(--space-8) minmax(0, 1fr);
 	}
 }
 
 /* Beside the text only where there is room for both; narrower than this the photograph sits under the text. */
 @media (max-width: 1300px) {
-	.wso-steps__media {
+	.wso-section .wso-steps__media {
 		position: relative;
 		width: 100%;
 		height: var(--hero-height);
 		margin-top: var(--space-7);
 	}
 
-	.wso-steps__media::before {
+	.wso-section .wso-steps__media::before {
 		display: none;
 	}
 
-	.wso-steps__image {
+	.wso-section .wso-steps__image {
 		clip-path: none;
 	}
 }
 
 /* Phones: a shorter photograph under the steps. */
 @media (max-width: 782px) {
-	.wso-steps__media {
+	.wso-section .wso-steps__media {
 		height: var(--photo-height-mobile);
 	}
 }

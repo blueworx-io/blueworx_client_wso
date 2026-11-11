@@ -4,13 +4,13 @@
 	background: var(--color-accent);
 }
 
-.wso-framework__inner {
+.wso-section .wso-framework__inner {
 	display: grid;
 	grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
 	align-items: start;
 }
 
-.wso-framework__lead {
+.wso-section .wso-framework__lead {
 	padding-right: var(--space-7);
 }
 
@@ -20,7 +20,7 @@
 	text-transform: uppercase;
 }
 
-.wso-framework__heading {
+.wso-section .wso-framework__heading {
 	margin: 0 0 var(--space-5);
 	color: var(--color-text);
 	font-family: var(--font-heading);
@@ -31,16 +31,16 @@
 }
 
 /* The plus sits at the end of the first line; the second half starts a new line. */
-.wso-framework__and + .wso-framework__line {
+.wso-section .wso-framework__and + .wso-framework__line {
 	display: block;
 }
 
-.wso-framework__plus {
+.wso-section .wso-framework__plus {
 	color: var(--color-plus);
 }
 
 /* "and" is for screen readers only. */
-.wso-framework__and {
+.wso-section .wso-framework__and {
 	position: absolute;
 	width: 1px;
 	height: 1px;
@@ -49,13 +49,13 @@
 	white-space: nowrap;
 }
 
-.wso-framework__stat {
+.wso-section .wso-framework__stat {
 	display: flex;
 	align-items: flex-end;
 	gap: var(--space-3);
 }
 
-.wso-framework__stat-value {
+.wso-section .wso-framework__stat-value {
 	color: var(--color-text);
 	font-family: var(--font-heading);
 	font-size: var(--text-display);
@@ -63,7 +63,7 @@
 	line-height: 1;
 }
 
-.wso-framework__stat-label {
+.wso-section .wso-framework__stat-label {
 	max-width: 5em;
 	padding-bottom: var(--space-2);
 	color: var(--color-text);
@@ -72,20 +72,20 @@
 	line-height: 1.2;
 }
 
-.wso-framework__text {
+.wso-section .wso-framework__text {
 	margin: 0 0 var(--space-6);
 	color: var(--color-text);
 	font-size: var(--text-lg);
 	line-height: 1.7;
 }
 
-.wso-framework__note {
+.wso-section .wso-framework__note {
 	margin-top: var(--space-5);
 	padding-top: var(--space-5);
 	border-top: var(--rule) solid var(--color-text);
 }
 
-.wso-framework__note-label {
+.wso-section .wso-framework__note-label {
 	margin: 0 0 var(--space-2);
 	color: var(--color-text);
 	font-family: var(--font-body);
@@ -95,7 +95,7 @@
 	text-transform: uppercase;
 }
 
-.wso-framework__note-text {
+.wso-section .wso-framework__note-text {
 	margin: 0;
 	color: var(--color-note);
 	font-size: var(--text-base);
@@ -103,20 +103,20 @@
 }
 
 @media (max-width: 782px) {
-	.wso-framework__inner {
+	.wso-section .wso-framework__inner {
 		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-7);
 	}
 
-	.wso-framework__lead {
+	.wso-section .wso-framework__lead {
 		padding-right: 0;
 	}
 
-	.wso-framework__heading {
+	.wso-section .wso-framework__heading {
 		font-size: var(--text-heading-lg-mobile);
 	}
 
-	.wso-framework__stat-value {
+	.wso-section .wso-framework__stat-value {
 		font-size: var(--text-display-mobile);
 	}
 }

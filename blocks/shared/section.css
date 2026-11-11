@@ -1,5 +1,12 @@
 /* Shared look for every section block: breakout, content width, eyebrow, button. */
 
+/*
+ * Every rule here and in the blocks' own stylesheets is at least two classes strong, so a site's
+ * theme or page builder rules (an Elementor kit's ".elementor-kit-1 h2", a theme's ".entry-content a")
+ * cannot outweigh them. Between these shared rules and a block's own, file order decides: each
+ * block's stylesheet loads after this one, so the block wins.
+ */
+
 /* Runs the full width of the screen whatever container holds it, with or without alignfull. */
 .wso-section.wso-section {
 	box-sizing: border-box;
@@ -32,12 +39,14 @@
  * The text inside a section sets its own basics, so a theme's rules for headings, paragraphs,
  * lists and links do not change how a section looks. Each block's own rules come later and win.
  */
-.wso-section :where(h1, h2, h3, h4, p, ul, ol, li) {
+.wso-section.wso-section :where(h1, h2, h3, h4, p, ul, ol, li) {
 	margin: 0;
 	color: inherit;
 	font-family: inherit;
+	font-size: inherit;
 	font-style: normal;
 	font-weight: var(--weight-normal);
+	line-height: inherit;
 	text-transform: none;
 }
 
@@ -46,30 +55,32 @@
 }
 
 /* A list takes its weight from the section or block around it. */
-.wso-section :where(ul, ol, li) {
+.wso-section.wso-section :where(ul, ol, li) {
 	font-weight: inherit;
 }
 
-.wso-section :where(a) {
+/* Links keep the colour of the words around them, in every state, whatever the theme does to links. */
+.wso-section.wso-section :where(a),
+.wso-section.wso-section :where(a):is(:link, :visited, :hover, :focus, :active) {
 	color: inherit;
 	text-decoration: underline;
 }
 
-.wso-section :where(strong, b) {
+.wso-section.wso-section :where(strong, b) {
 	font-weight: var(--weight-bold);
 }
 
-.wso-section__inner {
+.wso-section .wso-section__inner {
 	width: 100%;
 	max-width: var(--shell);
 	margin-inline: auto;
 }
 
-.wso-section__inner--wide {
+.wso-section .wso-section__inner--wide {
 	max-width: var(--shell-wide);
 }
 
-.wso-eyebrow {
+.wso-section .wso-eyebrow {
 	margin: 0 0 var(--space-4);
 	color: var(--color-primary);
 	font-family: var(--font-body);
@@ -78,21 +89,25 @@
 	line-height: 1.4;
 }
 
-.wso-button {
+.wso-section .wso-button {
 	display: inline-block;
 	padding: var(--space-3) var(--space-6);
 	border-radius: var(--radius-pill);
 	background: var(--color-primary);
-	color: var(--color-on-primary);
 	font-family: var(--font-body);
 	font-size: var(--text-base);
 	line-height: 1.4;
-	text-decoration: none;
 	text-transform: uppercase;
 }
 
-.wso-button:hover,
-.wso-button:focus {
+/* The white label stays white in every state; hovering or focusing underlines it. */
+.wso-section .wso-button,
+.wso-section .wso-button:is(:link, :visited, :active) {
+	color: var(--color-on-primary);
+	text-decoration: none;
+}
+
+.wso-section .wso-button:is(:hover, :focus) {
 	color: var(--color-on-primary);
 	text-decoration: underline;
 }
@@ -103,7 +118,7 @@
 		padding-block: var(--space-8);
 	}
 
-	.wso-button {
+	.wso-section .wso-button {
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
