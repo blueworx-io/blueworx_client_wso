@@ -62,6 +62,7 @@ require_once __DIR__ . '/includes/class-blueworx-page-content.php';
 require_once __DIR__ . '/includes/class-blueworx-content.php';
 require_once __DIR__ . '/includes/class-blueworx-strategy-page.php';
 require_once __DIR__ . '/includes/class-blueworx-hero.php';
+require_once __DIR__ . '/includes/class-blueworx-blocks.php';
 
 new BlueWorx_DataTalks_Sync();
 new BlueWorx_WSO_Enhancements();
@@ -75,4 +76,5 @@ new BlueWorx_Banners();
 new BlueWorx_Content();
 new BlueWorx_Strategy_Page();
 new BlueWorx_Hero();
+new BlueWorx_Blocks();
 register_activation_hook( BLUEWORX_CLIENT_WSO_FILE, array( 'BlueWorx_Reporting', 'activate' ) );

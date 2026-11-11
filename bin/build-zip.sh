@@ -45,6 +45,7 @@ INCLUDE=(
 	"CHANGELOG.md"
 	"includes"
 	"assets"
+	"blocks"
 )
 
 # Belt and braces. The allowlist alone already excludes these, so a hit here

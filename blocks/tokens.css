@@ -1,0 +1,31 @@
+/*
+ * Named styles for the section blocks. Scoped to the blocks themselves (and
+ * :where keeps specificity at zero) so nothing reaches the rest of the site.
+ * Values come from the WSO product page designs in Figma (file IaM3evRwHu0FvMJJq6J4OI).
+ */
+:where([class*="wp-block-wso-section-"]) {
+	--color-primary: #23aaff;
+	--color-accent: #f4e725;
+	--color-text: #011d3e;
+	--color-muted: #4a4a4a;
+	--color-background: #fff;
+	--color-surface: #f0f3f8;
+	--color-dark: #011d3e;
+	--color-on-dark: #e6e6e6;
+
+	--font-heading: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+	--font-body: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+
+	--space-1: 4px;
+	--space-2: 8px;
+	--space-3: 12px;
+	--space-4: 16px;
+	--space-5: 24px;
+	--space-6: 32px;
+	--space-7: 48px;
+	--space-8: 64px;
+	--space-9: 96px;
+
+	--shell: 1240px;
+	--radius-pill: 999px;
+}

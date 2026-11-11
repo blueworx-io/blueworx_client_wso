@@ -74,6 +74,16 @@ function createPageWithShortcode(slug, title, shortcode) {
   return Number(id);
 }
 
+// Same as above, for a page whose content is block markup.
+function createPageWithBlocks(slug, title, blockMarkupString) {
+  return createPageWithShortcode(slug, title, blockMarkupString);
+}
+
+// The saved form of a server-rendered block: just its name and attributes.
+function blockMarkup(name, attributes = {}) {
+  return `<!-- wp:${name} ${JSON.stringify(attributes)} /-->`;
+}
+
 function deletePageBySlug(slug) {
   wpEval(
     `$p = get_page_by_path( ${JSON.stringify(slug)}, OBJECT, 'page' );
@@ -193,6 +203,8 @@ module.exports = {
   readOption,
   wpEval,
   createPageWithShortcode,
+  createPageWithBlocks,
+  blockMarkup,
   deletePageBySlug,
   activateElementor,
   deactivateElementor,
