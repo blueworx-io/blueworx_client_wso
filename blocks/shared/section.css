@@ -7,6 +7,20 @@
  * block's stylesheet loads after this one, so the block wins.
  */
 
+/*
+ * 100vw includes a desktop scrollbar, so a full-width section is a scrollbar wider than the page and
+ * would let it scroll sideways by that sliver. Only pages holding a section are affected. The section
+ * stays centred on its container, so its content stays centred on what can be seen.
+ *
+ * The rule is on body as well as html: on html alone the browser hands it to the window, which only
+ * hides the scrollbar and leaves the page still able to shift sideways. Clipping, unlike hidden,
+ * keeps sticky headers working.
+ */
+html:has(.wso-section),
+html:has(.wso-section) body {
+	overflow-x: clip;
+}
+
 /* Runs the full width of the screen whatever container holds it, with or without alignfull. */
 .wso-section.wso-section {
 	box-sizing: border-box;
@@ -27,6 +41,16 @@
 	letter-spacing: normal;
 	line-height: 1.6;
 	text-transform: none;
+}
+
+/*
+ * The breakout itself, one class stronger again: a theme's own full-width rule (such as
+ * ".has-global-padding > .alignfull", which pulls the section out by the page's padding instead)
+ * must not replace it, or the section would sit off-centre by half a scrollbar.
+ */
+.wso-section.wso-section.wso-section {
+	margin-left: calc(50% - 50vw);
+	margin-right: 0;
 }
 
 .wso-section *,
