@@ -57,12 +57,14 @@ function wpEval(phpBody) {
 // does not depend on the block editor's UI.
 function createPageWithShortcode(slug, title, shortcode) {
   const id = wpEval(
-    `$id = wp_insert_post( array(
+    `// An administrator saves pages, so block attributes are stored as typed.
+    wp_set_current_user( 1 );
+    $id = wp_insert_post( array(
       'post_type'    => 'page',
       'post_status'  => 'publish',
       'post_title'   => ${JSON.stringify(title)},
       'post_name'    => ${JSON.stringify(slug)},
-      'post_content' => ${JSON.stringify(shortcode)},
+      'post_content' => wp_slash( ${JSON.stringify(shortcode)} ),
     ) );
     echo (int) $id;`
   ).trim();
@@ -80,8 +82,14 @@ function createPageWithBlocks(slug, title, blockMarkupString) {
 }
 
 // The saved form of a server-rendered block: just its name and attributes.
+// Written the way WordPress itself saves them, with < > & escaped, so markup
+// typed into a field survives the page being stored.
 function blockMarkup(name, attributes = {}) {
-  return `<!-- wp:${name} ${JSON.stringify(attributes)} /-->`;
+  const json = JSON.stringify(attributes)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026');
+  return `<!-- wp:${name} ${json} /-->`;
 }
 
 function deletePageBySlug(slug) {

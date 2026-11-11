@@ -13,12 +13,17 @@
 	--color-dark: #011d3e;
 	--color-on-dark: #e6e6e6;
 	--color-on-primary: #fff;
+	--color-on-dark-soft: #cfd3e2;
+	--color-on-dark-faint: #9aa3c4;
 
 	--font-heading: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 	--font-body: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 
+	--text-xs: 13px;
 	--text-sm: 14px;
 	--text-base: 15px;
+	--text-md: 16px;
+	--text-hero: 56px;
 
 	--space-1: 4px;
 	--space-2: 8px;
@@ -31,5 +36,6 @@
 	--space-9: 96px;
 
 	--shell: 1240px;
+	--hero-height: 560px;
 	--radius-pill: 999px;
 }
