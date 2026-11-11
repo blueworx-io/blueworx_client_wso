@@ -158,19 +158,22 @@ for (const pg of PAGES) {
       expect(invalid).toBe(0);
     });
 
-    test('the pattern is offered in the editor', async ({ page }) => {
-      // The editor fills its pattern inserter from this same list. (The harness's inserter
-      // panel stays empty for every pattern, core ones included, so the list is asked for directly.)
-      await openEditor(page, pg.slug);
-      const offered = await page.evaluate(async (name) => {
-        const all = await wp.apiFetch({ path: "/wp/v2/block-patterns/patterns" });
-        const cats = await wp.apiFetch({ path: "/wp/v2/block-patterns/categories" });
-        const found = all.find((p) => p.name === name);
-        return { title: found ? found.title : null, categories: found ? found.categories : [], hasCategory: cats.some((c) => c.name === "wso-pages" && c.label === "WSO pages") };
-      }, pg.pattern);
-      expect(offered.title).toBe(`${pg.search} page`);
-      expect(offered.categories).toEqual(["wso-pages"]);
-      expect(offered.hasCategory).toBe(true);
+    test('each page pattern is registered in the WSO pages category', () => {
+      // Read straight from WordPress's pattern registries: the editor's inserter is filled from them.
+      const registered = JSON.parse(
+        wpEval(
+          `$p = WP_Block_Patterns_Registry::get_instance()->get_registered( ${JSON.stringify(pg.pattern)} );
+          $c = WP_Block_Pattern_Categories_Registry::get_instance()->get_registered( 'wso-pages' );
+          echo wp_json_encode( array(
+            'title'      => $p ? $p['title'] : null,
+            'categories' => $p ? $p['categories'] : array(),
+            'category'   => $c ? $c['label'] : null,
+          ) );`
+        ).trim()
+      );
+      expect(registered.title).toBe(`${pg.search} page`);
+      expect(registered.categories).toEqual(['wso-pages']);
+      expect(registered.category).toBe('WSO pages');
     });
   });
 }
@@ -246,6 +249,78 @@ test.describe('page specifics', () => {
       [...document.querySelectorAll('[class*="wp-block-wso-section-"] a[href]')].every((a) => a.tabIndex >= 0)
     );
     expect(focusable).toBe(true);
+  });
+
+  test('a call to action factor that wraps starts at the left edge, never with a "/"', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto(`/${EM}/`);
+    const r = await page.evaluate(() => {
+      const list = document.querySelector('.wso-cta__factors');
+      const left = list.getBoundingClientRect().left;
+      const items = [...list.querySelectorAll('li')];
+      const firstTop = items[0].getBoundingClientRect().top;
+      return items.map((li) => {
+        const box = li.getBoundingClientRect();
+        return {
+          after: getComputedStyle(li, '::after').content,
+          before: getComputedStyle(li, '::before').content,
+          lines: box.height / parseFloat(getComputedStyle(li).lineHeight),
+          wrapped: box.top > firstTop + 1,
+          offset: Math.round(box.left - left),
+        };
+      });
+    });
+    expect(r).toHaveLength(3);
+    r.forEach((f, i) => {
+      if (i < r.length - 1) {
+        expect(f.after).toMatch(/^"\/"/);
+      } else {
+        expect(f.after).toBe('none');
+      }
+      expect(f.before).toBe('none');
+      expect(f.lines).toBeLessThan(1.5);
+      if (f.wrapped) {
+        expect(f.offset).toBe(0);
+      }
+    });
+    // At 375px the three factors do not fit on one line, so the wrapping case is really exercised.
+    expect(r.some((f) => f.wrapped)).toBe(true);
+  });
+
+  test('photographs below the fold load lazily; the hero photograph loads first', async ({ page }) => {
+    for (const slug of [EM, AP]) {
+      await page.goto(`/${slug}/`);
+      const imgs = await page.evaluate(() =>
+        [...document.querySelectorAll('[class*="wp-block-wso-section-"] img')].map((i) => ({
+          section: i.closest('[class*="wp-block-wso-section-"]').className.match(/wp-block-wso-section-\w+/)[0],
+          loading: i.getAttribute('loading'),
+          decoding: i.getAttribute('decoding'),
+          priority: i.getAttribute('fetchpriority'),
+        }))
+      );
+      expect(imgs.length).toBeGreaterThan(1);
+      for (const img of imgs) {
+        expect(img.decoding, img.section).toBe('async');
+        if (img.section === 'wp-block-wso-section-hero') {
+          expect(img.loading, img.section).toBeNull();
+          expect(img.priority, img.section).toBe('high');
+        } else {
+          expect(img.loading, img.section).toBe('lazy');
+        }
+      }
+    }
+  });
+
+  test('the related links are headed by their own h2, which still looks like a small label', async ({ page }) => {
+    await page.goto(`/${EM}/`);
+    const label = page.locator('.wp-block-wso-section-related .wso-related__label');
+    await expect(label).toHaveText('Also from WSO');
+    const r = await label.evaluate((el) => {
+      const cs = getComputedStyle(el);
+      const title = el.closest('section').querySelector('.wso-related__title');
+      return { tag: el.tagName, size: cs.fontSize, color: cs.color, weight: cs.fontWeight, titleTag: title.tagName };
+    });
+    expect(r).toEqual({ tag: 'H2', size: '14px', color: 'rgb(35, 170, 255)', weight: '700', titleTag: 'H3' });
   });
 });
 
@@ -331,6 +406,92 @@ test.describe('theme independence', () => {
     }
   }
 
+  // Rules an Elementor site kit writes (one class plus an element), which beat a single-class block rule.
+  const ELEMENTOR_KIT = `
+    .elementor-kit-1 :is(h1,h2,h3,h4,p,li){color:red;font:10px serif;text-transform:lowercase;margin:40px 0;line-height:3}
+    .elementor-kit-1 a{color:red;text-decoration:none}
+    .elementor-kit-1 a:hover{color:red}
+    .entry-content h2{letter-spacing:4px}
+  `;
+
+  // The text that shows whether a section kept its own look: each section's heading, its first
+  // paragraph and eyebrow, the buttons, a related title, the factors and the appraisal aside link.
+  const STYLED = [
+    '[class*="wp-block-wso-section-"] :is(h1,h2):first-of-type',
+    '[class*="wp-block-wso-section-"] p:not(.wso-eyebrow)',
+    '.wso-eyebrow',
+    '.wso-button',
+    '.wso-related__title',
+    '.wso-cta__factors li',
+    '.wso-steps__title',
+    '.wso-options__aside-text a',
+  ];
+
+  const snapshot = (page) =>
+    page.evaluate((selectors) => {
+      const out = {};
+      for (const sel of selectors) {
+        // One per section, so every section is covered without reading every paragraph.
+        const seen = new Set();
+        document.querySelectorAll(sel).forEach((el) => {
+          const section = el.closest('[class*="wp-block-wso-section-"]');
+          if (seen.has(section)) {
+            return;
+          }
+          seen.add(section);
+          const cs = getComputedStyle(el);
+          out[`${sel} @ ${section.className.match(/wp-block-wso-section-\w+/)[0]}`] = {
+            color: cs.color,
+            size: cs.fontSize,
+            family: cs.fontFamily.split(',')[0].replace(/["']/g, '').trim(),
+            weight: cs.fontWeight,
+            transform: cs.textTransform,
+            decoration: cs.textDecorationLine,
+            spacing: cs.letterSpacing,
+            margin: [cs.marginTop, cs.marginRight, cs.marginBottom, cs.marginLeft].join(' '),
+            lineHeight: cs.lineHeight,
+          };
+        });
+      }
+      return out;
+    }, STYLED);
+
+  const hovered = async (page, sel) => {
+    const el = page.locator(sel).first();
+    await el.scrollIntoViewIfNeeded();
+    await el.hover();
+    const got = await el.evaluate((n) => {
+      const cs = getComputedStyle(n);
+      return { color: cs.color, decoration: cs.textDecorationLine };
+    });
+    await page.mouse.move(0, 0);
+    return got;
+  };
+
+  for (const p of SECTION_PAGES) {
+    test(`an Elementor site kit does not change how the sections look (${p.pattern})`, async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto(`/${p.slug}/`);
+      await page.evaluate(() => document.body.classList.add('elementor-kit-1'));
+
+      const links = ['.wso-button', '.wso-options__aside-text a'];
+      const before = await snapshot(page);
+      const beforeHover = {};
+      for (const sel of links) {
+        if ((await page.locator(sel).count()) > 0) {
+          beforeHover[sel] = await hovered(page, sel);
+        }
+      }
+      expect(Object.keys(before).length).toBeGreaterThan(10);
+
+      await page.addStyleTag({ content: ELEMENTOR_KIT });
+      expect(await snapshot(page)).toEqual(before);
+      for (const sel of Object.keys(beforeHover)) {
+        expect(await hovered(page, sel), `${sel} while hovered`).toEqual(beforeHover[sel]);
+      }
+    });
+  }
+
   test('the call to action factors stand out from the paragraph above them', async ({ page }) => {
     await page.goto(`/${SECTION_PAGES[0].slug}/`);
     const r = await page.evaluate(() => {
@@ -341,5 +502,90 @@ test.describe('theme independence', () => {
     expect(r.factor).toBeGreaterThan(r.para);
     expect(r.weight).toBeGreaterThanOrEqual(700);
     expect(r.color).toBe('rgb(255, 255, 255)');
+  });
+});
+
+// The live site runs a classic theme, where WordPress (before 6.8, or when a site opts out of loading
+// block styles on demand) loads every block's styles on every page. A test-only option, read by the
+// mu-plugin tests/global-setup.js writes into the test site, switches the harness to that behaviour.
+function loadEveryBlockStyle(on) {
+  wpEval(on ? `update_option( 'wso_test_load_all_block_assets', 1 );` : `delete_option( 'wso_test_load_all_block_assets' );`);
+}
+
+test.describe('the sections on a live site', () => {
+  const PLAIN = 'blocks-page-plain';
+  const WITH = 'blocks-page-with-sections';
+  test.beforeAll(() => {
+    deletePageBySlug(PLAIN);
+    deletePageBySlug(WITH);
+    createPageWithBlocks(PLAIN, 'Plain page', '<!-- wp:paragraph --><p>Just words.</p><!-- /wp:paragraph -->');
+    createPageWithBlocks(WITH, 'Page with sections', patternContent('wso/page-event-management'));
+  });
+  test.afterAll(() => {
+    loadEveryBlockStyle(false);
+    deletePageBySlug(PLAIN);
+    deletePageBySlug(WITH);
+  });
+
+  // The plugin's own stylesheets on the page: linked, or printed inline by WordPress.
+  const sheets = (page) =>
+    page.evaluate(() => ({
+      links: [...document.querySelectorAll('link[rel="stylesheet"]')]
+        .map((l) => l.href)
+        .filter((h) => /\/blueworx[-_]client[-_]wso\/blocks\//.test(h)),
+      handles: [
+        'wso-block-tokens',
+        'wso-block-section',
+        'wso-section-hero-style',
+        'wso-section-related-style',
+        'wso-section-options-style',
+        'blueworx-inter',
+      ].filter((h) => document.getElementById(`${h}-css`) || document.getElementById(`${h}-inline-css`)),
+      inter: [...document.querySelectorAll('link[rel="stylesheet"]')].filter((l) => l.href.includes('fonts.googleapis.com/css2?family=Inter')).length,
+    }));
+
+  for (const loadAll of [true, false]) {
+    test(`styles and font load only on pages holding the sections (${loadAll ? 'every block style loaded everywhere, as on a classic theme' : 'block styles loaded on demand'})`, async ({ page }) => {
+      loadEveryBlockStyle(loadAll);
+      try {
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.goto(`/${PLAIN}/`);
+        expect(await sheets(page)).toEqual({ links: [], handles: [], inter: 0 });
+
+        await page.goto(`/${WITH}/`);
+        const got = await sheets(page);
+        expect(got.handles).toEqual(
+          expect.arrayContaining(['wso-block-tokens', 'wso-block-section', 'wso-section-hero-style', 'wso-section-related-style', 'blueworx-inter'])
+        );
+        // The Event Management page has no options section. Loading every block's styles brings that
+        // block's too (which shows this mode is really in force); loading on demand leaves it out.
+        expect(got.handles.includes('wso-section-options-style')).toBe(loadAll);
+        expect(got.inter).toBe(1);
+        // And the page is drawn with them.
+        const hero = await page.evaluate(() => {
+          const cs = getComputedStyle(document.querySelector('.wso-hero__heading'));
+          return { size: cs.fontSize, family: cs.fontFamily.split(',')[0].replace(/["']/g, '').trim() };
+        });
+        expect(hero).toEqual({ size: '56px', family: 'Inter' });
+      } finally {
+        loadEveryBlockStyle(false);
+      }
+    });
+  }
+
+  test('the Inter font loads in the editor canvas too', async ({ page }) => {
+    const canvas = await openEditor(page, WITH);
+    await expect(canvas.locator('link[href*="fonts.googleapis.com/css2?family=Inter"]')).toHaveCount(1);
+  });
+
+  test("the theme's own page title is hidden on a page that starts with a hero", () => {
+    const title = (slug) =>
+      wpEval(
+        `$GLOBALS['wp_query'] = new WP_Query( array( 'pagename' => ${JSON.stringify(slug)} ) );
+        $GLOBALS['wp_the_query'] = $GLOBALS['wp_query'];
+        var_export( apply_filters( 'hello_elementor_page_title', true ) );`
+      ).trim();
+    expect(title(WITH)).toBe('false');
+    expect(title(PLAIN)).toBe('true');
   });
 });

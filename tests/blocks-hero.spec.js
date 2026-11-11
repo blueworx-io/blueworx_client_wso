@@ -81,6 +81,21 @@ test.describe('Hero section block', () => {
     await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toHaveCount(0);
   });
 
+  test('draws nothing when every field holds only spaces', async ({ page }) => {
+    const slug = 'blocks-hero-spaces';
+    createPageWithBlocks(
+      slug,
+      'Hero spaces',
+      blockMarkup('wso/section-hero', { eyebrow: '  ', heading: ' ', text: '   ', buttonLabel: ' ', buttonUrl: ' ', imageUrl: ' ', imageAlt: ' ' })
+    );
+    try {
+      await page.goto(`/${slug}/`);
+      await expect(page.locator('.wso-hero')).toHaveCount(0);
+    } finally {
+      deletePageBySlug(slug);
+    }
+  });
+
   test('draws an image with its description only when one is chosen', async ({ page }) => {
     await page.goto(`/${IMAGE_SLUG}/`);
     const img = page.locator('.wp-block-wso-section-hero img.wso-hero__image');
@@ -135,6 +150,45 @@ test.describe('Hero section block', () => {
       const canvas = await openEditor(page, SLUG);
       await expect(canvas.locator('.wp-block-wso-section-hero')).toBeVisible();
       await expect(canvas.locator('.block-editor-warning')).toHaveCount(0);
+    });
+
+    test('a line break cannot be typed into the eyebrow', async ({ page }) => {
+      const canvas = await openEditor(page, SLUG);
+      const eyebrow = canvas.locator('.wso-hero__eyebrow');
+      await eyebrow.click();
+      await page.keyboard.press('End');
+      await page.keyboard.type(' first');
+      await page.keyboard.press('Shift+Enter');
+      await page.keyboard.type('second');
+      const stored = await page.evaluate(() => wp.data.select('core/block-editor').getBlocks()[0].attributes.eyebrow);
+      const text = String(stored);
+      expect(text).toContain('first');
+      expect(text).toContain('second');
+      expect(text).not.toContain('<br');
+      expect(text).not.toMatch(/[\r\n]/);
+    });
+
+    test('choosing a new image without a description does not keep the old description', async ({ page }) => {
+      await openEditor(page, IMAGE_SLUG);
+      const got = await page.evaluate(() => {
+        let reported = null;
+        const panel = wsoBlocks.imageControl({
+          label: 'Image',
+          id: 123,
+          url: '/old.png',
+          alt: 'The old photograph',
+          onChange: (v) => { reported = v; },
+        });
+        // PanelBody > MediaUploadCheck > MediaUpload: the picker hands its choice to onSelect.
+        const kids = [].concat(panel.props.children);
+        const upload = kids[0].props.children;
+        upload.props.onSelect({ id: 456, url: '/new.png' });
+        const withoutAlt = reported;
+        upload.props.onSelect({ id: 789, url: '/other.png', alt: 'The new photograph' });
+        return { withoutAlt, withAlt: reported };
+      });
+      expect(got.withoutAlt).toEqual({ imageId: 456, imageUrl: '/new.png', imageAlt: '' });
+      expect(got.withAlt).toEqual({ imageId: 789, imageUrl: '/other.png', imageAlt: 'The new photograph' });
     });
 
     test('editing the image description keeps the chosen image', async ({ page }) => {
