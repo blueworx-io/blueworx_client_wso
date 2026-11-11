@@ -51,10 +51,15 @@
 		return ( doc.body.textContent || '' ).trim();
 	}
 
+	// Only a plain object is spread when editing; a string or list stored by mistake starts again from nothing.
+	function plainObject( value ) {
+		return value && typeof value === 'object' && ! Array.isArray( value ) ? value : {};
+	}
+
 	// One option as the editor reads it: an object, every field trimmed text.
 	function readOption( raw ) {
 		var out = {};
-		raw = raw && typeof raw === 'object' && ! Array.isArray( raw ) ? raw : {};
+		raw = plainObject( raw );
 		FIELDS.forEach( function ( key ) {
 			var v = raw[ key ];
 			out[ key ] = typeof v === 'string' || typeof v === 'number' ? String( v ).trim() : '';
@@ -70,7 +75,7 @@
 				label: label,
 				value: option[ key ],
 				onChange: function ( v ) {
-					var next = Object.assign( {}, props.value );
+					var next = Object.assign( {}, plainObject( props.value ) );
 					next[ key ] = v;
 					props.onChange( next );
 				},
@@ -84,7 +89,7 @@
 				rows: 4,
 				value: option[ key ],
 				onChange: function ( v ) {
-					var next = Object.assign( {}, props.value );
+					var next = Object.assign( {}, plainObject( props.value ) );
 					next[ key ] = v;
 					props.onChange( next );
 				},
@@ -121,15 +126,25 @@
 		return el(
 			'article',
 			{ className: 'wso-options__option' },
-			el( 'h3', { className: 'wso-options__title' }, o.title ),
-			o.intro ? el( 'p', { className: 'wso-options__intro' }, o.intro ) : null,
-			o.detail ? el( 'p', { className: 'wso-options__detail' }, o.detail ) : null,
-			o.stepsHeading ? el( 'h4', { className: 'wso-options__subheading' }, o.stepsHeading ) : null,
-			steps.length
+			el(
+				'div',
+				{ className: 'wso-options__head' },
+				el( 'h3', { className: 'wso-options__title' }, o.title ),
+				o.intro ? el( 'p', { className: 'wso-options__intro' }, o.intro ) : null,
+				o.detail ? el( 'p', { className: 'wso-options__detail' }, o.detail ) : null
+			),
+			o.stepsHeading || steps.length
 				? el(
-					'ol',
-					{ className: 'wso-options__steps', role: 'list' },
-					steps.map( function ( s, i ) { return el( 'li', { key: i, className: 'wso-options__step' }, s ); } )
+					'div',
+					{ className: 'wso-options__how' },
+					o.stepsHeading ? el( 'h4', { className: 'wso-options__subheading' }, o.stepsHeading ) : null,
+					steps.length
+						? el(
+							'ol',
+							{ className: 'wso-options__steps', role: 'list' },
+							steps.map( function ( s, i ) { return el( 'li', { key: i, className: 'wso-options__step' }, s ); } )
+						)
+						: null
 				)
 				: null,
 			hasCost

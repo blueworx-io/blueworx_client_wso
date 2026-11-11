@@ -274,7 +274,9 @@ test.describe('Appraisals section blocks', () => {
       }));
       expect(counter.reset).toBe('wso-option-step 0');
       expect(counter.increments).toEqual(Array(3).fill('wso-option-step 1'));
-      expect(counter.shown).toEqual(Array(3).fill('counter(wso-option-step, decimal-leading-zero)'));
+      for (const c of counter.shown) {
+        expect(c).toContain('counter(wso-option-step, decimal-leading-zero)');
+      }
     });
 
     test('one price line draws one price with no tier label', async ({ page }) => {
@@ -412,6 +414,20 @@ test.describe('Appraisals section blocks', () => {
       [one, two] = await boxes();
       expect(two.top).toBeGreaterThanOrEqual(one.bottom);
       expect(Math.abs(one.left - two.left)).toBeLessThanOrEqual(2);
+    });
+
+    test("the two options' cost areas start at the same height on a wide screen", async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto(`/${OP}/`);
+      const tops = async (selector) =>
+        page.locator(`.wp-block-wso-section-options ${selector}`).evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
+      // The two options differ in length above the cost (intros, a detail paragraph, two and three steps).
+      const steps = await page.locator('.wp-block-wso-section-options .wso-options__option').evaluateAll((els) => els.map((el) => el.querySelectorAll('ol li').length));
+      expect(steps[0]).not.toBe(steps[1]);
+      for (const selector of ['.wso-options__cost', '.wso-options__subheading']) {
+        const [one, two] = await tops(selector);
+        expect(Math.abs(one - two), `${selector}: ${one} vs ${two}`).toBeLessThanOrEqual(1);
+      }
     });
 
     test('does not scroll sideways on a phone', async ({ page }) => {

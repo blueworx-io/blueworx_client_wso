@@ -17,26 +17,33 @@ foreach ( $wso_option['prices'] as $wso_price ) {
 	}
 }
 
+$wso_has_how   = '' !== $wso_option['stepsHeading'] || $wso_option['steps'];
 $wso_has_cost  = '' !== $wso_option['costLabel'] . $wso_option['costNote'] . $wso_option['costText'] || $wso_option['prices'];
 $wso_has_aside = '' !== $wso_option['asideHeading'] . $wso_option['asideText'];
 ?>
 <article class="wso-options__option">
-	<h3 class="wso-options__title"><?php echo esc_html( $wso_option['title'] ); ?></h3>
-	<?php if ( '' !== $wso_option['intro'] ) : ?>
-		<p class="wso-options__intro"><?php echo esc_html( $wso_option['intro'] ); ?></p>
-	<?php endif; ?>
-	<?php if ( '' !== $wso_option['detail'] ) : ?>
-		<p class="wso-options__detail"><?php echo esc_html( $wso_option['detail'] ); ?></p>
-	<?php endif; ?>
-	<?php if ( '' !== $wso_option['stepsHeading'] ) : ?>
-		<h4 class="wso-options__subheading"><?php echo esc_html( $wso_option['stepsHeading'] ); ?></h4>
-	<?php endif; ?>
-	<?php if ( $wso_option['steps'] ) : ?>
-		<ol class="wso-options__steps" role="list">
-			<?php foreach ( $wso_option['steps'] as $wso_step ) : ?>
-				<li class="wso-options__step"><?php echo esc_html( $wso_step ); ?></li>
-			<?php endforeach; ?>
-		</ol>
+	<div class="wso-options__head">
+		<h3 class="wso-options__title"><?php echo esc_html( $wso_option['title'] ); ?></h3>
+		<?php if ( '' !== $wso_option['intro'] ) : ?>
+			<p class="wso-options__intro"><?php echo esc_html( $wso_option['intro'] ); ?></p>
+		<?php endif; ?>
+		<?php if ( '' !== $wso_option['detail'] ) : ?>
+			<p class="wso-options__detail"><?php echo esc_html( $wso_option['detail'] ); ?></p>
+		<?php endif; ?>
+	</div>
+	<?php if ( $wso_has_how ) : ?>
+		<div class="wso-options__how">
+			<?php if ( '' !== $wso_option['stepsHeading'] ) : ?>
+				<h4 class="wso-options__subheading"><?php echo esc_html( $wso_option['stepsHeading'] ); ?></h4>
+			<?php endif; ?>
+			<?php if ( $wso_option['steps'] ) : ?>
+				<ol class="wso-options__steps" role="list">
+					<?php foreach ( $wso_option['steps'] as $wso_step ) : ?>
+						<li class="wso-options__step"><?php echo esc_html( $wso_step ); ?></li>
+					<?php endforeach; ?>
+				</ol>
+			<?php endif; ?>
+		</div>
 	<?php endif; ?>
 	<?php if ( $wso_has_cost ) : ?>
 		<div class="wso-options__cost<?php echo $wso_has_tiers ? ' wso-options__cost--tiers' : ''; ?>">

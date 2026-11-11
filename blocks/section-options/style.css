@@ -90,8 +90,12 @@
 	line-height: 1.7;
 }
 
+.wso-options__how {
+	margin-top: var(--space-7);
+}
+
 .wso-options__subheading {
-	margin: var(--space-7) 0 0;
+	margin: 0;
 	padding-bottom: var(--space-3);
 	border-bottom: var(--rule) solid var(--color-text);
 	color: var(--color-text);
@@ -123,6 +127,8 @@
 
 .wso-options__step::before {
 	content: counter(wso-option-step, decimal-leading-zero);
+	/* Read out as nothing, so a screen reader does not say "01" and then the list position. */
+	content: counter(wso-option-step, decimal-leading-zero) / "";
 	color: var(--color-primary);
 	font-size: var(--text-base);
 	font-weight: 700;
@@ -241,6 +247,42 @@
 
 .wso-options__aside-text a {
 	color: var(--color-primary);
+}
+
+/*
+ * Side by side, the parts of the two options share rows (heading and intro, steps, cost, note),
+ * so the cost rules and the "How it works" headings line up. Where subgrid is not supported
+ * each option simply flows on its own.
+ */
+@media (min-width: 783px) {
+	@supports (grid-template-rows: subgrid) {
+		.wso-options__columns:not(.wso-options__columns--single) {
+			grid-template-rows: repeat(4, auto);
+		}
+
+		.wso-options__columns:not(.wso-options__columns--single) .wso-options__option {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr);
+			grid-template-rows: subgrid;
+			grid-row: span 4;
+		}
+
+		.wso-options__head {
+			grid-row: 1;
+		}
+
+		.wso-options__how {
+			grid-row: 2;
+		}
+
+		.wso-options__cost {
+			grid-row: 3;
+		}
+
+		.wso-options__aside {
+			grid-row: 4;
+		}
+	}
 }
 
 @media (max-width: 782px) {
