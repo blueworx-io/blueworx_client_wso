@@ -9,13 +9,13 @@
 
 defined( 'ABSPATH' ) || exit;
 
-$wso_eyebrow   = isset( $attributes['eyebrow'] ) ? (string) $attributes['eyebrow'] : '';
-$wso_heading   = isset( $attributes['heading'] ) ? (string) $attributes['heading'] : '';
-$wso_text      = isset( $attributes['text'] ) ? (string) $attributes['text'] : '';
-$wso_label     = isset( $attributes['buttonLabel'] ) ? (string) $attributes['buttonLabel'] : '';
-$wso_url       = isset( $attributes['buttonUrl'] ) ? (string) $attributes['buttonUrl'] : '';
-$wso_image_url = isset( $attributes['imageUrl'] ) ? (string) $attributes['imageUrl'] : '';
-$wso_image_alt = isset( $attributes['imageAlt'] ) ? (string) $attributes['imageAlt'] : '';
+$wso_eyebrow   = BlueWorx_Blocks::text_value( $attributes['eyebrow'] ?? '' );
+$wso_heading   = BlueWorx_Blocks::text_value( $attributes['heading'] ?? '' );
+$wso_text      = BlueWorx_Blocks::text_value( $attributes['text'] ?? '' );
+$wso_label     = BlueWorx_Blocks::text_value( $attributes['buttonLabel'] ?? '' );
+$wso_url       = BlueWorx_Blocks::text_value( $attributes['buttonUrl'] ?? '' );
+$wso_image_url = BlueWorx_Blocks::text_value( $attributes['imageUrl'] ?? '' );
+$wso_image_alt = BlueWorx_Blocks::text_value( $attributes['imageAlt'] ?? '' );
 
 if ( '' === $wso_eyebrow . $wso_heading . $wso_text . $wso_label . $wso_url . $wso_image_url . $wso_image_alt ) {
 	return;
@@ -43,7 +43,7 @@ if ( is_page() ) {
 ?>
 <section <?php echo get_block_wrapper_attributes( array( 'class' => 'wso-section wso-hero' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by core. ?>>
 	<?php if ( '' !== $wso_image_url ) : ?>
-		<img class="wso-hero__image" src="<?php echo esc_url( $wso_image_url ); ?>" alt="<?php echo esc_attr( $wso_image_alt ); ?>">
+		<img class="wso-hero__image" src="<?php echo esc_url( $wso_image_url ); ?>" alt="<?php echo esc_attr( $wso_image_alt ); ?>" fetchpriority="high" decoding="async">
 	<?php endif; ?>
 	<span class="wso-hero__edge" aria-hidden="true"></span>
 	<div class="wso-section__inner wso-section__inner--wide wso-hero__inner">

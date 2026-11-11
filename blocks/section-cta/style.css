@@ -14,6 +14,8 @@
 	position: absolute;
 	inset: 0;
 	z-index: 0;
+	/* Where color-mix() is not supported. */
+	background: linear-gradient(to bottom, var(--color-note), var(--color-dark));
 	background: linear-gradient(to bottom, color-mix(in srgb, var(--color-primary) 30%, var(--color-dark)), var(--color-dark));
 	clip-path: polygon(82% 0, 100% 0, 100% 100%, 66% 100%);
 	pointer-events: none;
@@ -68,11 +70,14 @@
 
 .wso-section .wso-cta__factors li {
 	margin: 0;
+	white-space: nowrap;
 }
 
-/* The separators are drawn by the page, not typed. */
-.wso-section .wso-cta__factors li + li::before {
+/* The separators are drawn by the page, not typed: after each factor, so a wrapped line never starts with one. */
+.wso-section .wso-cta__factors li:not(:last-child)::after {
 	content: "/";
+	/* Read out as nothing, where the browser supports alt text for content. */
+	content: "/" / "";
 	margin-inline: var(--space-4);
 	color: var(--color-primary);
 }
@@ -102,5 +107,9 @@
 
 	.wso-section .wso-cta__heading {
 		font-size: var(--text-heading-mobile);
+	}
+
+	.wso-section .wso-cta__factors li:not(:last-child)::after {
+		margin-inline: var(--space-2);
 	}
 }

@@ -44,6 +44,8 @@
 .wso-section .wso-steps__list {
 	margin: 0;
 	padding: 0;
+	/* Where color-mix() is not supported. */
+	border-top: var(--hairline) solid var(--color-note);
 	border-top: var(--hairline) solid color-mix(in srgb, var(--color-on-primary) 20%, transparent);
 	list-style: none;
 	counter-reset: wso-step;
@@ -54,6 +56,8 @@
 	grid-template-columns: var(--step-number-width) minmax(0, 1fr);
 	margin: 0;
 	padding-block: var(--space-5);
+	/* Where color-mix() is not supported. */
+	border-bottom: var(--hairline) solid var(--color-note);
 	border-bottom: var(--hairline) solid color-mix(in srgb, var(--color-on-primary) 20%, transparent);
 	counter-increment: wso-step;
 }

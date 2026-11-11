@@ -54,6 +54,8 @@
 						placeholder: __( 'Eyebrow', D ),
 						value: a.eyebrow,
 						allowedFormats: [],
+						// Drawn as plain text on the page, so a line break would show there as a literal <br>.
+						disableLineBreaks: true,
 						onChange: function ( v ) { set( { eyebrow: v } ); },
 					} ),
 					el( be.RichText, {

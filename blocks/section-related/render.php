@@ -26,7 +26,7 @@ if ( '' === $wso_label && ! $wso_items ) {
 <section <?php echo get_block_wrapper_attributes( array( 'class' => 'wso-section wso-related' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by core. ?>>
 	<div class="wso-section__inner wso-related__inner">
 		<?php if ( '' !== $wso_label ) : ?>
-			<p class="wso-eyebrow wso-related__label"><?php echo esc_html( $wso_label ); ?></p>
+			<h2 class="wso-eyebrow wso-related__label"><?php echo esc_html( $wso_label ); ?></h2>
 		<?php endif; ?>
 		<?php if ( $wso_items ) : ?>
 			<ul class="wso-related__list">

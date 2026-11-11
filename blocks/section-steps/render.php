@@ -63,7 +63,7 @@ if ( '' === $wso_eyebrow . $wso_heading . $wso_text . $wso_image_url && ! $wso_s
 	</div>
 	<?php if ( '' !== $wso_image_url ) : ?>
 		<div class="wso-steps__media">
-			<img class="wso-steps__image" src="<?php echo esc_url( $wso_image_url ); ?>" alt="<?php echo esc_attr( $wso_image_alt ); ?>">
+			<img class="wso-steps__image" src="<?php echo esc_url( $wso_image_url ); ?>" alt="<?php echo esc_attr( $wso_image_alt ); ?>" loading="lazy" decoding="async">
 		</div>
 	<?php endif; ?>
 </section>

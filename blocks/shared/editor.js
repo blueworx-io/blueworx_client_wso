@@ -76,7 +76,8 @@
 	}
 
 	// imageControl( { label, id, url, alt, onChange } ): id is optional (default 0). Picks an image from the media library;
-	// reports { imageId, imageUrl, imageAlt }. Editing only the alt text keeps the current id and url.
+	// reports { imageId, imageUrl, imageAlt }. A newly chosen image brings its own description, or none (never
+	// the old image's). Editing only the alt text keeps the current id and url.
 	function imageControl( o ) {
 		return el(
 			c.PanelBody,
@@ -85,7 +86,7 @@
 				el( be.MediaUpload, {
 					allowedTypes: [ 'image' ],
 					onSelect: function ( m ) {
-						o.onChange( { imageId: m.id, imageUrl: m.url, imageAlt: m.alt || o.alt || '' } );
+						o.onChange( { imageId: m.id, imageUrl: m.url, imageAlt: m.alt || '' } );
 					},
 					render: function ( p ) {
 						return el( c.Button, { variant: 'secondary', onClick: p.open }, o.url ? __( 'Change image', D ) : __( 'Choose image', D ) );

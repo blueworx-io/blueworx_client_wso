@@ -51,6 +51,8 @@
 							placeholder: __( 'Eyebrow', D ),
 							value: a.eyebrow,
 							allowedFormats: [],
+							// Drawn as plain text on the page, so a line break would show there as a literal <br>.
+							disableLineBreaks: true,
 							onChange: function ( v ) { set( { eyebrow: v } ); },
 						} ),
 						// The two halves are one heading; the page draws a plus between them.
@@ -84,6 +86,8 @@
 								placeholder: __( 'Number', D ),
 								value: a.statValue,
 								allowedFormats: [],
+								// Drawn as plain text on the page, so a line break would show there as a literal <br>.
+								disableLineBreaks: true,
 								onChange: function ( v ) { set( { statValue: v } ); },
 							} ),
 							el( be.RichText, {
@@ -92,6 +96,8 @@
 								placeholder: __( 'What it counts', D ),
 								value: a.statLabel,
 								allowedFormats: [],
+								// Drawn as plain text on the page, so a line break would show there as a literal <br>.
+								disableLineBreaks: true,
 								onChange: function ( v ) { set( { statLabel: v } ); },
 							} )
 						)

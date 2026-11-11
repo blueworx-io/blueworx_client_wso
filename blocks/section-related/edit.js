@@ -44,11 +44,13 @@
 					'div',
 					{ className: 'wso-section__inner wso-related__inner' },
 					el( be.RichText, {
-						tagName: 'p',
+						tagName: 'h2',
 						className: 'wso-eyebrow wso-related__label',
 						placeholder: __( 'Label', D ),
 						value: a.label,
 						allowedFormats: [],
+						// Drawn as plain text on the page, so a line break would show there as a literal <br>.
+						disableLineBreaks: true,
 						onChange: function ( v ) { set( { label: v } ); },
 					} ),
 					items.length
