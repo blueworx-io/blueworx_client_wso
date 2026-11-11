@@ -1,0 +1,87 @@
+/* Related links: a pale band, a label on the left and a row of link cards, each under a rule with an arrow. */
+
+.wso-related.wso-related {
+	border-bottom: var(--space-1) solid var(--color-primary);
+	background: var(--color-surface);
+}
+
+.wso-related__inner {
+	display: grid;
+	grid-template-columns: minmax(0, 23fr) minmax(0, 77fr);
+	align-items: center;
+}
+
+.wso-related .wso-related__label {
+	margin: 0;
+}
+
+/* With only one side, it takes the whole width. */
+.wso-related__inner > :only-child {
+	grid-column: 1 / -1;
+}
+
+.wso-related__list {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--space-7);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.wso-related__list li {
+	margin: 0;
+}
+
+.wso-related__item {
+	display: block;
+	position: relative;
+	padding: var(--space-5) var(--space-8) 0 0;
+	border-top: var(--rule) solid var(--color-text);
+	color: var(--color-text);
+	text-decoration: none;
+}
+
+/* The arrow is drawn by the page, not typed. */
+.wso-related__item--link::after {
+	content: "\2192";
+	position: absolute;
+	right: 0;
+	top: 50%;
+	color: var(--color-primary);
+	font-size: var(--text-2xl);
+	line-height: 1;
+}
+
+.wso-related__title {
+	margin: 0;
+	color: var(--color-text);
+	font-family: var(--font-heading);
+	font-size: var(--text-xl);
+	font-weight: 700;
+	line-height: 1.3;
+}
+
+.wso-related__text {
+	margin: var(--space-1) 0 0;
+	color: var(--color-muted);
+	font-size: var(--text-base);
+	line-height: 1.6;
+}
+
+.wso-related__item--link:hover .wso-related__title,
+.wso-related__item--link:focus .wso-related__title {
+	text-decoration: underline;
+}
+
+@media (max-width: 782px) {
+	.wso-related__inner {
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-5);
+	}
+
+	.wso-related__list {
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-5);
+	}
+}

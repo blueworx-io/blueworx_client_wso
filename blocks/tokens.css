@@ -23,6 +23,10 @@
 	--text-sm: 14px;
 	--text-base: 15px;
 	--text-md: 16px;
+	--text-lg: 17px;
+	--text-xl: 26px;
+	--text-2xl: 28px;
+	--text-heading: 44px;
 	--text-hero: 56px;
 
 	--space-1: 4px;
@@ -35,8 +39,9 @@
 	--space-8: 64px;
 	--space-9: 96px;
 
-	--shell: 1240px;
+	--shell: 1200px;
 	--shell-wide: 1320px;
 	--hero-height: 560px;
+	--rule: 2px;
 	--radius-pill: 999px;
 }

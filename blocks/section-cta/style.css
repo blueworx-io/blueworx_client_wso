@@ -1,0 +1,85 @@
+/* The call to action: a dark band, words on the left, a yellow rule then a line of text and a button on the right. */
+
+.wso-cta.wso-cta {
+	border-bottom: var(--space-1) solid var(--color-primary);
+	background: var(--color-dark);
+	color: var(--color-on-primary);
+}
+
+.wso-cta__inner {
+	display: grid;
+	grid-template-columns: 8fr 7fr;
+	align-items: center;
+}
+
+/* With only one side, it takes the whole width. */
+.wso-cta__inner > :only-child {
+	grid-column: 1 / -1;
+}
+
+.wso-cta .wso-cta__eyebrow {
+	color: var(--color-accent);
+}
+
+.wso-cta__heading {
+	margin: 0 0 var(--space-4);
+	color: var(--color-on-primary);
+	font-family: var(--font-heading);
+	font-size: var(--text-heading);
+	font-weight: 700;
+	line-height: 1.2;
+	text-transform: uppercase;
+}
+
+.wso-cta__text {
+	max-width: 36em;
+	margin: 0 0 var(--space-4);
+	color: var(--color-on-dark);
+	font-size: var(--text-lg);
+	line-height: 1.8;
+}
+
+.wso-cta__factors {
+	display: flex;
+	flex-wrap: wrap;
+	margin: 0;
+	padding: 0;
+	color: var(--color-on-dark-soft);
+	font-size: var(--text-base);
+	list-style: none;
+}
+
+.wso-cta__factors li {
+	margin: 0;
+}
+
+/* The separators are drawn by the page, not typed. */
+.wso-cta__factors li + li::before {
+	content: "/";
+	margin-inline: var(--space-3);
+	color: var(--color-accent);
+}
+
+.wso-cta__aside {
+	padding-left: var(--space-6);
+	border-left: var(--space-1) solid var(--color-accent);
+}
+
+.wso-cta__side-text {
+	max-width: 30em;
+	margin: 0 0 var(--space-5);
+	color: var(--color-on-dark);
+	font-size: var(--text-lg);
+	line-height: 1.8;
+}
+
+@media (max-width: 782px) {
+	.wso-cta__inner {
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-7);
+	}
+
+	.wso-cta__heading {
+		font-size: calc(var(--text-heading) * 0.64);
+	}
+}
