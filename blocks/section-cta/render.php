@@ -9,23 +9,15 @@
 
 defined( 'ABSPATH' ) || exit;
 
-$wso_eyebrow   = isset( $attributes['eyebrow'] ) ? (string) $attributes['eyebrow'] : '';
-$wso_heading   = isset( $attributes['heading'] ) ? (string) $attributes['heading'] : '';
-$wso_text      = isset( $attributes['text'] ) ? (string) $attributes['text'] : '';
-$wso_side_text = isset( $attributes['sideText'] ) ? (string) $attributes['sideText'] : '';
-$wso_label     = isset( $attributes['buttonLabel'] ) ? (string) $attributes['buttonLabel'] : '';
-$wso_url       = isset( $attributes['buttonUrl'] ) ? (string) $attributes['buttonUrl'] : '';
+$wso_eyebrow   = BlueWorx_Blocks::text_value( $attributes['eyebrow'] ?? '' );
+$wso_heading   = BlueWorx_Blocks::text_value( $attributes['heading'] ?? '' );
+$wso_text      = BlueWorx_Blocks::text_value( $attributes['text'] ?? '' );
+$wso_side_text = BlueWorx_Blocks::text_value( $attributes['sideText'] ?? '' );
+$wso_label     = BlueWorx_Blocks::text_value( $attributes['buttonLabel'] ?? '' );
+$wso_url       = BlueWorx_Blocks::text_value( $attributes['buttonUrl'] ?? '' );
 
 // Only factors that have words.
-$wso_factors = array();
-if ( isset( $attributes['factors'] ) && is_array( $attributes['factors'] ) ) {
-	foreach ( $attributes['factors'] as $wso_factor ) {
-		$wso_factor_label = is_array( $wso_factor ) && isset( $wso_factor['label'] ) ? (string) $wso_factor['label'] : '';
-		if ( '' !== $wso_factor_label ) {
-			$wso_factors[] = $wso_factor_label;
-		}
-	}
-}
+$wso_factors = array_column( BlueWorx_Blocks::list_items( $attributes['factors'] ?? array(), array( 'label' ) ), 'label' );
 
 $wso_has_button = '' !== $wso_label && '' !== $wso_url;
 $wso_has_main   = '' !== $wso_eyebrow . $wso_heading . $wso_text || $wso_factors;

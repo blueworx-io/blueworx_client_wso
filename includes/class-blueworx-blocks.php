@@ -62,6 +62,44 @@ class BlueWorx_Blocks {
 	}
 
 	/**
+	 * A text attribute as trimmed text: anything that is not a string or number is empty.
+	 *
+	 * @param mixed $value Attribute value.
+	 * @return string
+	 */
+	public static function text_value( $value ): string {
+		return is_string( $value ) || is_numeric( $value ) ? trim( (string) $value ) : '';
+	}
+
+	/**
+	 * Cleans a list attribute: a list of arrays holding exactly the given keys, each a trimmed string.
+	 * Skips anything that is not an array and items whose every field is empty.
+	 *
+	 * @param mixed    $value List attribute value.
+	 * @param string[] $keys  The fields each item holds.
+	 * @return array[]
+	 */
+	public static function list_items( $value, array $keys ): array {
+		$items = array();
+		if ( ! is_array( $value ) ) {
+			return $items;
+		}
+		foreach ( $value as $raw ) {
+			if ( ! is_array( $raw ) ) {
+				continue;
+			}
+			$item = array();
+			foreach ( $keys as $key ) {
+				$item[ $key ] = self::text_value( isset( $raw[ $key ] ) ? $raw[ $key ] : '' );
+			}
+			if ( '' !== implode( '', $item ) ) {
+				$items[] = $item;
+			}
+		}
+		return $items;
+	}
+
+	/**
 	 * Limits rich-text attributes to inline markup, so a heading or paragraph never holds blocks.
 	 *
 	 * @param string $html Markup typed into a rich-text field.

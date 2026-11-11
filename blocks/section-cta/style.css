@@ -4,9 +4,24 @@
 	border-bottom: var(--space-1) solid var(--color-primary);
 	background: var(--color-dark);
 	color: var(--color-on-primary);
+	isolation: isolate;
+	overflow: hidden;
+}
+
+/* The slanted blue panel on the right, behind the words. */
+.wso-cta::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: 0;
+	background: linear-gradient(to bottom, color-mix(in srgb, var(--color-primary) 30%, var(--color-dark)), var(--color-dark));
+	clip-path: polygon(82% 0, 100% 0, 100% 100%, 66% 100%);
+	pointer-events: none;
 }
 
 .wso-cta__inner {
+	position: relative;
+	z-index: 1;
 	display: grid;
 	grid-template-columns: 8fr 7fr;
 	align-items: center;
@@ -74,6 +89,10 @@
 }
 
 @media (max-width: 782px) {
+	.wso-cta::before {
+		display: none;
+	}
+
 	.wso-cta__inner {
 		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-7);

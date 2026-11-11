@@ -113,6 +113,35 @@ test.describe('Shared section blocks', () => {
       await expect(page.locator('.wso-statement')).toHaveCount(0);
     });
 
+    test('a section holding only spaces draws nothing', async ({ page }) => {
+      const sp = `${slug}-spaces`;
+      createPageWithBlocks(
+        sp,
+        'Spaces',
+        blockMarkup(name, { eyebrow: '   ', heading: ' ', textOne: '  ', textTwo: ' ', cards: [{ label: ' ', text: ' ' }] })
+      );
+      try {
+        await page.goto(`/${sp}/`);
+        await expect(page.locator(root)).toHaveCount(0);
+      } finally {
+        deletePageBySlug(sp);
+      }
+    });
+
+    test('a list field that is not text is ignored without an error', async ({ page }) => {
+      const nt = `${slug}-nottext`;
+      createPageWithBlocks(nt, 'Not text', blockMarkup(name, { cards: [{ label: ['x'], text: 'Kept' }] }));
+      try {
+        await page.goto(`/${nt}/`);
+        await expect(page.locator(`${root} .wso-statement__card-text`)).toHaveText('Kept');
+        await expect(page.locator(`${root} .wso-statement__card-label`)).toHaveCount(0);
+        await expect(page.locator('body')).not.toContainText('Array to string');
+        await expect(page.locator('body')).not.toContainText('Warning:');
+      } finally {
+        deletePageBySlug(nt);
+      }
+    });
+
     test('bold words in the heading are highlighted', async ({ page }) => {
       await page.goto(`/${slug}/`);
       const heading = page.locator(`${root} h2`);
@@ -189,6 +218,19 @@ test.describe('Shared section blocks', () => {
       await page.goto(`/${slug}-blank/`);
       await expect(page.locator(root)).toHaveCount(0);
       await expect(page.locator('.wso-cta')).toHaveCount(0);
+    });
+
+    test('the call to action carries its background shape', async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto(`/${slug}/`);
+      const shape = await page.evaluate(() => {
+        const cs = getComputedStyle(document.querySelector('.wp-block-wso-section-cta'), '::before');
+        return { content: cs.content, width: parseFloat(cs.width), height: parseFloat(cs.height), clip: cs.clipPath };
+      });
+      expect(shape.content).not.toBe('none');
+      expect(shape.width).toBeGreaterThan(0);
+      expect(shape.height).toBeGreaterThan(0);
+      expect(shape.clip).toContain('polygon');
     });
 
     test('draws no button without both label and address', async ({ page }) => {

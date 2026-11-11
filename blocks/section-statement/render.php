@@ -9,28 +9,13 @@
 
 defined( 'ABSPATH' ) || exit;
 
-$wso_eyebrow  = isset( $attributes['eyebrow'] ) ? (string) $attributes['eyebrow'] : '';
-$wso_heading  = isset( $attributes['heading'] ) ? (string) $attributes['heading'] : '';
-$wso_text_one = isset( $attributes['textOne'] ) ? (string) $attributes['textOne'] : '';
-$wso_text_two = isset( $attributes['textTwo'] ) ? (string) $attributes['textTwo'] : '';
+$wso_eyebrow  = BlueWorx_Blocks::text_value( $attributes['eyebrow'] ?? '' );
+$wso_heading  = BlueWorx_Blocks::text_value( $attributes['heading'] ?? '' );
+$wso_text_one = BlueWorx_Blocks::text_value( $attributes['textOne'] ?? '' );
+$wso_text_two = BlueWorx_Blocks::text_value( $attributes['textTwo'] ?? '' );
 
 // Only cards that have something to say.
-$wso_cards = array();
-if ( isset( $attributes['cards'] ) && is_array( $attributes['cards'] ) ) {
-	foreach ( $attributes['cards'] as $wso_card ) {
-		if ( ! is_array( $wso_card ) ) {
-			continue;
-		}
-		$wso_card_label = isset( $wso_card['label'] ) ? (string) $wso_card['label'] : '';
-		$wso_card_text  = isset( $wso_card['text'] ) ? (string) $wso_card['text'] : '';
-		if ( '' !== $wso_card_label . $wso_card_text ) {
-			$wso_cards[] = array(
-				'label' => $wso_card_label,
-				'text'  => $wso_card_text,
-			);
-		}
-	}
-}
+$wso_cards = BlueWorx_Blocks::list_items( $attributes['cards'] ?? array(), array( 'label', 'text' ) );
 
 if ( '' === $wso_eyebrow . $wso_heading . $wso_text_one . $wso_text_two && ! $wso_cards ) {
 	return;

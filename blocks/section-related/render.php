@@ -9,27 +9,15 @@
 
 defined( 'ABSPATH' ) || exit;
 
-$wso_label = isset( $attributes['label'] ) ? (string) $attributes['label'] : '';
+$wso_label = BlueWorx_Blocks::text_value( $attributes['label'] ?? '' );
 
-// Only items that have something to say.
-$wso_items = array();
-if ( isset( $attributes['items'] ) && is_array( $attributes['items'] ) ) {
-	foreach ( $attributes['items'] as $wso_item ) {
-		if ( ! is_array( $wso_item ) ) {
-			continue;
-		}
-		$wso_title = isset( $wso_item['title'] ) ? (string) $wso_item['title'] : '';
-		$wso_text  = isset( $wso_item['text'] ) ? (string) $wso_item['text'] : '';
-		$wso_url   = isset( $wso_item['url'] ) ? (string) $wso_item['url'] : '';
-		if ( '' !== $wso_title . $wso_text ) {
-			$wso_items[] = array(
-				'title' => $wso_title,
-				'text'  => $wso_text,
-				'url'   => $wso_url,
-			);
-		}
+// Only items that have a title or text.
+$wso_items = array_filter(
+	BlueWorx_Blocks::list_items( $attributes['items'] ?? array(), array( 'title', 'text', 'url' ) ),
+	static function ( $wso_item ) {
+		return '' !== $wso_item['title'] . $wso_item['text'];
 	}
-}
+);
 
 if ( '' === $wso_label && ! $wso_items ) {
 	return;

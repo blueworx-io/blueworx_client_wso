@@ -45,7 +45,7 @@
 				el( 'span', { className: 'wso-hero__edge', 'aria-hidden': 'true' } ),
 				el(
 					'div',
-					{ className: 'wso-section__inner wso-hero__inner' },
+					{ className: 'wso-section__inner wso-section__inner--wide wso-hero__inner' },
 					// Stands in for the breadcrumb the page draws from its own title and parents.
 					el( 'p', { className: 'wso-hero__breadcrumb' }, __( 'Home › Parent page › This page', D ) ),
 					el( be.RichText, {
