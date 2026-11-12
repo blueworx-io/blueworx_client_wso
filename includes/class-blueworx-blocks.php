@@ -51,6 +51,8 @@ class BlueWorx_Blocks {
 		add_filter( 'register_block_type_args', array( $this, 'add_shared_styles' ), 10, 2 );
 		add_action( 'wp_enqueue_scripts', array( $this, 'drop_unused_styles' ), 100 );
 		add_filter( 'hello_elementor_page_title', array( $this, 'hide_theme_page_title' ) );
+		add_filter( 'default_content', array( $this, 'fill_new_page' ), 10, 2 );
+		add_filter( 'default_title', array( $this, 'title_new_page' ), 10, 2 );
 	}
 
 	/**
@@ -89,7 +91,108 @@ class BlueWorx_Blocks {
 	}
 
 	/**
-	 * Offers the two whole pages in the editor's pattern inserter.
+	 * The whole pages on offer: in the editor's pattern inserter, and on the Content screen as a
+	 * starting point for a new page. Each key names its file under blocks/patterns/.
+	 *
+	 * @return array<string, array{label: string, title: string, description: string}>
+	 */
+	public static function layouts(): array {
+		return array(
+			'event-management' => array(
+				'label'       => __( 'Event Management page', 'blueworx-client-wso' ),
+				'title'       => __( 'Event Management', 'blueworx-client-wso' ),
+				'description' => __( 'How WSO appoints and looks after the referees for an event.', 'blueworx-client-wso' ),
+			),
+			'appraisals'       => array(
+				'label'       => __( 'Appraisals page', 'blueworx-client-wso' ),
+				'title'       => __( 'Appraisals', 'blueworx-client-wso' ),
+				'description' => __( 'In-person and online appraisals for referees.', 'blueworx-client-wso' ),
+			),
+		);
+	}
+
+	/**
+	 * A layout's sections as saved in a page, or '' for a layout this plugin does not have.
+	 *
+	 * @param string $key Layout key.
+	 * @return string
+	 */
+	public static function layout_content( string $key ): string {
+		if ( ! isset( self::layouts()[ $key ] ) ) {
+			return '';
+		}
+		$file = BLUEWORX_CLIENT_WSO_DIR . 'blocks/patterns/' . $key . '.php';
+
+		return is_readable( $file ) ? (string) include $file : '';
+	}
+
+	/**
+	 * The layout a new page was asked to start from (the Content screen's "Create a page" link),
+	 * or '' when none was, or the person cannot make pages.
+	 *
+	 * @param mixed $post The new post.
+	 * @return string
+	 */
+	private static function requested_layout( $post ): string {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only picks what a new, unsaved page starts with.
+		$key = isset( $_GET['wso_layout'] ) ? sanitize_key( wp_unslash( $_GET['wso_layout'] ) ) : '';
+		if ( '' === $key || ! isset( self::layouts()[ $key ] ) ) {
+			return '';
+		}
+		if ( ! ( $post instanceof WP_Post ) || 'page' !== $post->post_type || ! current_user_can( 'edit_pages' ) ) {
+			return '';
+		}
+
+		return $key;
+	}
+
+	/**
+	 * Fills a new page with the layout it was started from.
+	 *
+	 * @param string $content Default content.
+	 * @param mixed  $post    The new post.
+	 * @return string
+	 */
+	public function fill_new_page( $content, $post = null ) {
+		$key = self::requested_layout( $post );
+
+		return '' === $key ? $content : self::layout_content( $key );
+	}
+
+	/**
+	 * Titles a new page after the layout it was started from.
+	 *
+	 * @param string $title Default title.
+	 * @param mixed  $post  The new post.
+	 * @return string
+	 */
+	public function title_new_page( $title, $post = null ) {
+		$key = self::requested_layout( $post );
+
+		return '' === $key ? $title : self::layouts()[ $key ]['title'];
+	}
+
+	/**
+	 * Pages (drafts and published, not in the bin) holding any of the page sections, newest first.
+	 *
+	 * @return WP_Post[]
+	 */
+	public static function pages_using_sections(): array {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- A search inside page content, which WP_Query cannot do; read only on the Content screen.
+		$ids = $wpdb->get_col(
+			$wpdb->prepare(
+				"SELECT ID FROM {$wpdb->posts} WHERE post_type = 'page' AND post_status NOT IN ( 'trash', 'auto-draft', 'inherit' ) AND post_content LIKE %s ORDER BY post_date DESC",
+				'%' . $wpdb->esc_like( '<!-- wp:wso/section-' ) . '%'
+			)
+		);
+
+		return array_values( array_filter( array_map( 'get_post', array_map( 'intval', (array) $ids ) ) ) );
+	}
+
+	/**
+	 * Offers the whole pages in the editor's pattern inserter.
 	 */
 	private function register_patterns(): void {
 		if ( ! function_exists( 'register_block_pattern' ) ) {
@@ -101,23 +204,18 @@ class BlueWorx_Blocks {
 			array( 'label' => __( 'WSO pages', 'blueworx-client-wso' ) )
 		);
 
-		$pages = array(
-			'wso/page-event-management' => array( 'event-management', __( 'Event Management page', 'blueworx-client-wso' ) ),
-			'wso/page-appraisals'       => array( 'appraisals', __( 'Appraisals page', 'blueworx-client-wso' ) ),
-		);
-
-		foreach ( $pages as $name => $page ) {
-			$file = BLUEWORX_CLIENT_WSO_DIR . 'blocks/patterns/' . $page[0] . '.php';
-			if ( ! is_readable( $file ) ) {
+		foreach ( self::layouts() as $key => $layout ) {
+			$content = self::layout_content( $key );
+			if ( '' === $content ) {
 				continue;
 			}
 			register_block_pattern(
-				$name,
+				'wso/page-' . $key,
 				array(
-					'title'      => $page[1],
+					'title'      => $layout['label'],
 					'categories' => array( 'wso-pages' ),
 					'blockTypes' => array(),
-					'content'    => include $file,
+					'content'    => $content,
 				)
 			);
 		}
