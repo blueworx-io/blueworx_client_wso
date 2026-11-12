@@ -522,7 +522,87 @@ final class BlueWorx_Content {
 				<?php endforeach; ?>
 				</tbody>
 			</table>
+
+			<?php $this->render_layouts(); ?>
 		</div>
+		<?php
+	}
+
+	/**
+	 * The page layouts built from the page sections: each with a way to start a new page from it,
+	 * then every page already holding the sections. Unlike the shortcode pages above, their wording
+	 * is changed in the page editor.
+	 */
+	private function render_layouts(): void {
+		if ( ! class_exists( 'BlueWorx_Blocks' ) ) {
+			return;
+		}
+		?>
+		<h2><?php esc_html_e( 'Page layouts', 'blueworx-client-wso' ); ?></h2>
+		<p class="description">
+			<?php esc_html_e( 'Ready-made pages built from the WSO page sections. Start a new page from one, then change the words, pictures and links in the page editor. The layout itself stays as designed.', 'blueworx-client-wso' ); ?>
+		</p>
+
+		<table class="widefat striped blueworx-layout-table">
+			<thead>
+				<tr>
+					<th scope="col"><?php esc_html_e( 'Layout', 'blueworx-client-wso' ); ?></th>
+					<th scope="col"><?php esc_html_e( 'New page', 'blueworx-client-wso' ); ?></th>
+				</tr>
+			</thead>
+			<tbody>
+			<?php foreach ( BlueWorx_Blocks::layouts() as $key => $layout ) : ?>
+				<?php
+				$new_page_url = add_query_arg(
+					array(
+						'post_type'  => 'page',
+						'wso_layout' => $key,
+					),
+					admin_url( 'post-new.php' )
+				);
+				?>
+				<tr id="blueworx-layout-<?php echo esc_attr( $key ); ?>">
+					<td>
+						<strong><?php echo esc_html( $layout['label'] ); ?></strong><br>
+						<span class="description"><?php echo esc_html( $layout['description'] ); ?></span>
+					</td>
+					<td>
+						<a class="button" href="<?php echo esc_url( $new_page_url ); ?>"><?php esc_html_e( 'Create a page from this layout', 'blueworx-client-wso' ); ?></a>
+					</td>
+				</tr>
+			<?php endforeach; ?>
+			</tbody>
+		</table>
+
+		<h2><?php esc_html_e( 'Pages using the page sections', 'blueworx-client-wso' ); ?></h2>
+		<?php $pages = BlueWorx_Blocks::pages_using_sections(); ?>
+		<?php if ( array() === $pages ) : ?>
+			<p class="blueworx-layout-pages"><?php esc_html_e( 'No pages yet.', 'blueworx-client-wso' ); ?></p>
+		<?php else : ?>
+			<table class="widefat striped blueworx-layout-pages">
+				<thead>
+					<tr>
+						<th scope="col"><?php esc_html_e( 'Page', 'blueworx-client-wso' ); ?></th>
+						<th scope="col"><?php esc_html_e( 'Status', 'blueworx-client-wso' ); ?></th>
+					</tr>
+				</thead>
+				<tbody>
+				<?php foreach ( $pages as $post ) : ?>
+					<?php $status = get_post_status_object( $post->post_status ); ?>
+					<tr>
+						<td>
+							<strong><?php echo esc_html( get_the_title( $post ) !== '' ? get_the_title( $post ) : __( '(no title)', 'blueworx-client-wso' ) ); ?></strong><br>
+							<?php if ( current_user_can( 'edit_post', $post->ID ) ) : ?>
+								<a href="<?php echo esc_url( (string) get_edit_post_link( $post->ID ) ); ?>"><?php esc_html_e( 'Edit', 'blueworx-client-wso' ); ?></a> |
+							<?php endif; ?>
+							<a href="<?php echo esc_url( (string) get_permalink( $post ) ); ?>"><?php esc_html_e( 'View', 'blueworx-client-wso' ); ?></a>
+						</td>
+						<td><?php echo esc_html( $status ? $status->label : $post->post_status ); ?></td>
+					</tr>
+				<?php endforeach; ?>
+				</tbody>
+			</table>
+		<?php endif; ?>
 		<?php
 	}
 }

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: BlueWorx Labs | World Squash Officiating
  * Description: Custom BlueWorx WordPress functions, including DataTalks user registration sync.
- * Version: 1.18.0
+ * Version: 1.19.0
  * Author: BlueWorx
  * License: GPLv2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -13,7 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'BLUEWORX_CLIENT_WSO_VERSION', '1.18.0' );
+define( 'BLUEWORX_CLIENT_WSO_VERSION', '1.19.0' );
 define( 'BLUEWORX_CLIENT_WSO_FILE', __FILE__ );
 define( 'BLUEWORX_CLIENT_WSO_DIR', plugin_dir_path( __FILE__ ) );
 define( 'BLUEWORX_CLIENT_WSO_URL', plugin_dir_url( __FILE__ ) );
@@ -62,6 +62,7 @@ require_once __DIR__ . '/includes/class-blueworx-page-content.php';
 require_once __DIR__ . '/includes/class-blueworx-content.php';
 require_once __DIR__ . '/includes/class-blueworx-strategy-page.php';
 require_once __DIR__ . '/includes/class-blueworx-hero.php';
+require_once __DIR__ . '/includes/class-blueworx-blocks.php';
 
 new BlueWorx_DataTalks_Sync();
 new BlueWorx_WSO_Enhancements();
@@ -75,4 +76,5 @@ new BlueWorx_Banners();
 new BlueWorx_Content();
 new BlueWorx_Strategy_Page();
 new BlueWorx_Hero();
+new BlueWorx_Blocks();
 register_activation_hook( BLUEWORX_CLIENT_WSO_FILE, array( 'BlueWorx_Reporting', 'activate' ) );

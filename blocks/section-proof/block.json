@@ -1,0 +1,39 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "wso/section-proof",
+	"title": "Proof section",
+	"category": "design",
+	"icon": "awards",
+	"description": "A claim with a big number beside it and a photograph on the right.",
+	"keywords": [ "proof", "statistic", "number", "section" ],
+	"textdomain": "blueworx-client-wso",
+	"attributes": {
+		"align": { "type": "string", "default": "full" },
+		"eyebrow": { "type": "string", "default": "" },
+		"heading": { "type": "string", "default": "" },
+		"statValue": { "type": "string", "default": "" },
+		"statLabel": { "type": "string", "default": "" },
+		"imageId": { "type": "number", "default": 0 },
+		"imageUrl": { "type": "string", "default": "" },
+		"imageAlt": { "type": "string", "default": "" }
+	},
+	"supports": {
+		"html": false,
+		"align": [ "full" ],
+		"color": false,
+		"typography": false,
+		"spacing": false
+	},
+	"example": {
+		"attributes": {
+			"eyebrow": "A requirement at major events",
+			"heading": "WSO is the official appointing body for major events.",
+			"statValue": "60+",
+			"statLabel": "events managed by WSO per season, on average"
+		}
+	},
+	"editorScript": "file:./edit.js",
+	"style": "file:./style.css",
+	"render": "file:./render.php"
+}

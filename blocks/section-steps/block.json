@@ -1,0 +1,42 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "wso/section-steps",
+	"title": "Steps section",
+	"category": "design",
+	"icon": "editor-ol",
+	"description": "A dark band with a heading, a line of text, numbered steps and a tall photograph.",
+	"keywords": [ "steps", "process", "how it works", "section" ],
+	"textdomain": "blueworx-client-wso",
+	"attributes": {
+		"align": { "type": "string", "default": "full" },
+		"eyebrow": { "type": "string", "default": "" },
+		"heading": { "type": "string", "default": "" },
+		"text": { "type": "string", "default": "" },
+		"steps": { "type": "array", "default": [] },
+		"imageId": { "type": "number", "default": 0 },
+		"imageUrl": { "type": "string", "default": "" },
+		"imageAlt": { "type": "string", "default": "" }
+	},
+	"supports": {
+		"html": false,
+		"align": [ "full" ],
+		"color": false,
+		"typography": false,
+		"spacing": false
+	},
+	"example": {
+		"attributes": {
+			"eyebrow": "How it works",
+			"heading": "One fee. A complete package.",
+			"text": "WSO offers a complete package for a single fee.",
+			"steps": [
+				{ "title": "Tell us about your event", "text": "Share your event details.", "ticks": "" },
+				{ "title": "One fee covers the officiating", "text": "The single fee includes:", "ticks": "Referee Fees\nTravel and Expenses" }
+			]
+		}
+	},
+	"editorScript": "file:./edit.js",
+	"style": "file:./style.css",
+	"render": "file:./render.php"
+}

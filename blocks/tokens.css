@@ -1,0 +1,73 @@
+/*
+ * Named styles for the section blocks. Scoped to the blocks themselves (and
+ * :where keeps specificity at zero) so nothing reaches the rest of the site.
+ * Values come from the WSO product page designs in Figma (file IaM3evRwHu0FvMJJq6J4OI).
+ */
+:where([class*="wp-block-wso-section-"]) {
+	--color-primary: #23aaff;
+	--color-accent: #f4e725;
+	--color-text: #011d3e;
+	--color-muted: #4a4a4a;
+	--color-background: #fff;
+	--color-surface: #f0f3f8;
+	--color-dark: #011d3e;
+	--color-on-dark: #e6e6e6;
+	--color-on-primary: #fff;
+	--color-on-dark-soft: #cfd3e2;
+	--color-on-dark-faint: #9aa3c4;
+	--color-plus: #0f6cb0;
+	--color-note: #2b3550;
+
+	--font-heading: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+	--font-body: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+
+	--text-xs: 13px;
+	--text-sm: 14px;
+	--text-base: 15px;
+	--text-md: 16px;
+	--text-lg: 17px;
+	--text-intro: 18px;
+	--text-xl: 26px;
+	--text-stat: 64px;
+	--text-2xl: 28px;
+	--text-heading: 44px;
+	--text-hero: 56px;
+	--text-display: 96px;
+	--text-heading-lg: 48px;
+	--text-stat-label: 24px;
+	--text-title: 32px;
+	--text-price: 36px;
+	--weight-normal: 400;
+	--weight-bold: 700;
+	--text-hero-mobile: 34px;
+	--text-heading-mobile: 28px;
+	--text-heading-lg-mobile: 34px;
+	--text-display-mobile: 72px;
+	--text-title-mobile: 26px;
+
+	--space-1: 4px;
+	--space-2: 8px;
+	--space-3: 12px;
+	--space-4: 16px;
+	--space-5: 24px;
+	--space-6: 32px;
+	--space-7: 48px;
+	--space-8: 64px;
+	--space-9: 96px;
+
+	--shell: 1200px;
+	--shell-wide: 1320px;
+	--shell-proof: 1250px;
+	--hero-height: 560px;
+	--proof-height: 600px;
+	--photo-height-mobile: 320px;
+	--tap-target: 44px;
+	--proof-text-width: 590px;
+	--steps-width: 760px;
+	--step-number-width: 96px;
+	--photo-share-proof: 44%;
+	--photo-share-steps: 38%;
+	--rule: 2px;
+	--hairline: 1px;
+	--radius-pill: 999px;
+}

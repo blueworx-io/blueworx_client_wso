@@ -5,19 +5,55 @@
 // defaults match what the foundation's wp-test-env.mjs provisions locally, so
 // `npm run wp:up && npm test` works with nothing exported.
 
+const fs = require('fs');
+const path = require('path');
+const { execFileSync } = require('child_process');
+
 const ADMIN_USER = process.env.WP_ADMIN_USER || 'admin';
 const ADMIN_PASS = process.env.WP_ADMIN_PASS || 'wptest-admin-pw';
 
-async function loginAsAdmin(page) {
+// The administrator's session, saved once by tests/global-setup.js. Kept in the
+// disposable test site's folder, which is never committed or shipped.
+const ADMIN_STATE = path.join(__dirname, '..', '.wp-test', 'admin-session.json');
+
+// Gives this test's browser the saved administrator session. Only the tests that
+// call it are signed in; every other test still sees the site as a visitor.
+// Returns false when there is no saved session to use.
+async function useAdminSession(page) {
+  let state;
+  try {
+    state = JSON.parse(fs.readFileSync(ADMIN_STATE, 'utf8'));
+  } catch (e) {
+    return false;
+  }
+  if (!state || !Array.isArray(state.cookies) || state.cookies.length === 0) {
+    return false;
+  }
+  await page.context().addCookies(state.cookies);
+  return true;
+}
+
+async function signInThroughForm(page) {
   await page.goto('/wp-login.php');
   await page.fill('#user_login', ADMIN_USER);
   await page.fill('#user_pass', ADMIN_PASS);
   await page.click('#wp-submit');
-  await page.waitForURL(/wp-admin/);
+  await page.waitForURL(/wp-admin/, { waitUntil: 'commit' });
 }
 
-const path = require('path');
-const { execFileSync } = require('child_process');
+// Signs in as the administrator and lands on wp-admin. Reuses the saved session
+// when there is one, and signs in through the form when there is not (or when
+// the saved one no longer works).
+async function loginAsAdmin(page) {
+  if (await useAdminSession(page)) {
+    await page.goto('/wp-admin/');
+    if (/\/wp-admin\//.test(page.url()) && !/wp-login\.php/.test(page.url())) {
+      return;
+    }
+  }
+  await signInThroughForm(page);
+  await page.waitForURL(/wp-admin/);
+}
 
 // Reads a stored WordPress option back, so a test can assert what a save
 // request actually persisted rather than what the page happens to render.
@@ -57,12 +93,14 @@ function wpEval(phpBody) {
 // does not depend on the block editor's UI.
 function createPageWithShortcode(slug, title, shortcode) {
   const id = wpEval(
-    `$id = wp_insert_post( array(
+    `// An administrator saves pages, so block attributes are stored as typed.
+    wp_set_current_user( 1 );
+    $id = wp_insert_post( array(
       'post_type'    => 'page',
       'post_status'  => 'publish',
       'post_title'   => ${JSON.stringify(title)},
       'post_name'    => ${JSON.stringify(slug)},
-      'post_content' => ${JSON.stringify(shortcode)},
+      'post_content' => wp_slash( ${JSON.stringify(shortcode)} ),
     ) );
     echo (int) $id;`
   ).trim();
@@ -72,6 +110,88 @@ function createPageWithShortcode(slug, title, shortcode) {
   }
 
   return Number(id);
+}
+
+// Same as above, for a page whose content is block markup.
+function createPageWithBlocks(slug, title, blockMarkupString) {
+  return createPageWithShortcode(slug, title, blockMarkupString);
+}
+
+// The saved form of a server-rendered block: just its name and attributes.
+// Written the way WordPress itself saves them, with < > & escaped, so markup
+// typed into a field survives the page being stored.
+function blockMarkup(name, attributes = {}) {
+  const json = JSON.stringify(attributes)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026');
+  return `<!-- wp:${name} ${json} /-->`;
+}
+
+// The ID of the page with this slug (or path), 0 when there is none.
+function pageIdBySlug(slug) {
+  return Number(
+    wpEval(`$p = get_page_by_path( ${JSON.stringify(slug)}, OBJECT, 'page' ); echo $p ? $p->ID : 0;`).trim()
+  );
+}
+
+// Runs one step of opening the editor with its own time limit, so a slow or
+// stuck load fails naming the step that stalled rather than the whole test.
+async function editorStep(name, timeout, run) {
+  try {
+    await run(timeout);
+  } catch (e) {
+    throw new Error(`openEditor: ${name} did not happen within ${timeout / 1000}s. ${e.message.split('\n')[0]}`);
+  }
+}
+
+// Opens the page in the block editor as the administrator, dismisses the
+// welcome guide, and returns the editor canvas frame locator. Each stage of the
+// load is waited for by what the editor reports, not by one long overall wait.
+async function openEditor(page, slug) {
+  const id = pageIdBySlug(slug);
+  if (!id) {
+    throw new Error(`openEditor: there is no page "${slug}"`);
+  }
+  const url = `/wp-admin/post.php?post=${id}&action=edit`;
+
+  await useAdminSession(page);
+  await editorStep('the editor screen loading', 30_000, (timeout) =>
+    page.goto(url, { waitUntil: 'domcontentloaded', timeout })
+  );
+  if (/wp-login\.php/.test(page.url())) {
+    // No saved session, or it no longer works: sign in through the form.
+    await editorStep('signing in', 30_000, async (timeout) => {
+      await page.fill('#user_login', ADMIN_USER, { timeout });
+      await page.fill('#user_pass', ADMIN_PASS, { timeout });
+      await page.click('#wp-submit', { timeout });
+      await page.waitForURL(/wp-admin/, { waitUntil: 'commit', timeout });
+    });
+    await editorStep('the editor screen loading', 30_000, (timeout) =>
+      page.goto(url, { waitUntil: 'domcontentloaded', timeout })
+    );
+  }
+
+  await editorStep('the editor reporting this page as loaded', 40_000, (timeout) =>
+    page.waitForFunction(
+      (postId) =>
+        !!(window.wp && wp.data && wp.data.select('core/editor')) &&
+        wp.data.select('core/editor').getCurrentPostId() === postId &&
+        wp.data.select('core/block-editor').getBlocks().length > 0,
+      id,
+      { timeout }
+    )
+  );
+  await page.evaluate(() => {
+    wp.data.dispatch('core/preferences').set('core/edit-post', 'welcomeGuide', false);
+    wp.data.dispatch('core/preferences').set('core/edit-post', 'fullscreenMode', false);
+  });
+
+  const canvas = page.frameLocator('iframe[name="editor-canvas"]');
+  await editorStep('the editor canvas drawing the first block', 15_000, (timeout) =>
+    canvas.locator('.block-editor-block-list__layout [data-block]').first().waitFor({ state: 'attached', timeout })
+  );
+  return canvas;
 }
 
 function deletePageBySlug(slug) {
@@ -188,12 +308,18 @@ function createElementorPage(slug, title, widgetType, settings) {
 
 module.exports = {
   loginAsAdmin,
+  useAdminSession,
   ADMIN_USER,
   ADMIN_PASS,
+  ADMIN_STATE,
   readOption,
   wpEval,
   createPageWithShortcode,
+  createPageWithBlocks,
+  blockMarkup,
   deletePageBySlug,
+  pageIdBySlug,
+  openEditor,
   activateElementor,
   deactivateElementor,
   createElementorPage,

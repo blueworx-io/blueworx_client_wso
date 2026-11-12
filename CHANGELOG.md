@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Entries up to 1.10.2 were carried over from `readme.txt`, which stays as the
 WordPress-facing copy of the same history.
 
+## 1.19.0
+
+- New page sections for the block editor, and ready-made Event Management and Appraisals pages built from them. The wording on each section can be changed in the editor; the layout stays fixed.
+- The Content screen now lists the Event Management and Appraisals layouts, with a button to start a new page from either, and shows every page already built from the sections.
+
 ## 1.18.0
 
 - Referees can now reset a course they have passed, so they can take it again

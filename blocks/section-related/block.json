@@ -1,0 +1,34 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "wso/section-related",
+	"title": "Related links section",
+	"category": "design",
+	"icon": "admin-links",
+	"description": "A pale band with a label and a row of link cards to other pages.",
+	"keywords": [ "related", "links", "also from", "section" ],
+	"textdomain": "blueworx-client-wso",
+	"attributes": {
+		"align": { "type": "string", "default": "full" },
+		"label": { "type": "string", "default": "" },
+		"items": { "type": "array", "default": [] }
+	},
+	"supports": {
+		"html": false,
+		"align": [ "full" ],
+		"color": false,
+		"typography": false,
+		"spacing": false
+	},
+	"example": {
+		"attributes": {
+			"label": "Also from WSO",
+			"items": [
+				{ "title": "Workshops", "text": "A catalogue of defined WSO workshops", "url": "#" }
+			]
+		}
+	},
+	"editorScript": "file:./edit.js",
+	"style": "file:./style.css",
+	"render": "file:./render.php"
+}

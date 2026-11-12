@@ -1,0 +1,136 @@
+/* The hero section: a photograph under a dark wash, with a slanted blue and yellow edge on the right. */
+
+.wso-hero.wso-hero {
+	display: flex;
+	align-items: center;
+	min-height: var(--hero-height);
+	padding-block: var(--space-8);
+	isolation: isolate;
+	overflow: hidden;
+	border-bottom: var(--space-1) solid var(--color-primary);
+	background: var(--color-dark);
+	color: var(--color-on-primary);
+}
+
+.wso-section .wso-hero__image {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	max-width: none;
+	object-fit: cover;
+	object-position: right center;
+	z-index: 0;
+}
+
+/* The dark wash over the photograph. */
+.wso-section.wso-hero::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	/* Where color-mix() is not supported: a solid wash, so the white words stay readable. */
+	background: var(--color-dark);
+	background: color-mix(in srgb, var(--color-dark) 85%, transparent);
+}
+
+/* The slanted edge: a yellow stripe, then the blue panel. */
+.wso-section .wso-hero__edge::before,
+.wso-section .wso-hero__edge::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: 2;
+	pointer-events: none;
+}
+
+.wso-section .wso-hero__edge::before {
+	background: var(--color-accent);
+	clip-path: polygon(88.7% 0, 90% 0, 78.2% 100%, 76.9% 100%);
+}
+
+.wso-section .wso-hero__edge::after {
+	background: var(--color-primary);
+	clip-path: polygon(90% 0, 100% 0, 100% 100%, 78.2% 100%);
+}
+
+.wso-section .wso-hero__inner {
+	position: relative;
+	z-index: 3;
+}
+
+.wso-section .wso-hero__breadcrumb {
+	margin: 0 0 var(--space-4);
+	font-size: var(--text-xs);
+	line-height: 1.4;
+}
+
+.wso-section .wso-hero__breadcrumb ol {
+	display: flex;
+	flex-wrap: wrap;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.wso-section .wso-hero__breadcrumb li {
+	margin: 0;
+	color: var(--color-on-primary);
+}
+
+.wso-section .wso-hero__breadcrumb li + li::before {
+	content: "\203A";
+	margin-inline: var(--space-2);
+	color: var(--color-on-dark-soft);
+}
+
+.wso-section .wso-hero__breadcrumb a,
+.wso-section .wso-hero__breadcrumb a:is(:link, :visited, :active) {
+	color: var(--color-on-dark-faint);
+	text-decoration: none;
+}
+
+.wso-section .wso-hero__breadcrumb a:is(:hover, :focus) {
+	color: var(--color-on-primary);
+	text-decoration: underline;
+}
+
+.wso-hero .wso-hero__eyebrow {
+	margin-bottom: var(--space-3);
+	color: var(--color-accent);
+	font-size: var(--text-base);
+	text-transform: uppercase;
+}
+
+.wso-section .wso-hero__heading {
+	margin: 0 0 var(--space-5);
+	color: var(--color-on-primary);
+	font-family: var(--font-heading);
+	font-size: var(--text-hero);
+	font-weight: 700;
+	line-height: 1.1;
+	text-transform: uppercase;
+}
+
+.wso-section .wso-hero__heading em {
+	font-style: italic;
+}
+
+.wso-section .wso-hero__text {
+	max-width: 36em;
+	margin: 0 0 var(--space-7);
+	color: var(--color-on-dark);
+	font-size: var(--text-md);
+	line-height: 1.6;
+}
+
+@media (max-width: 782px) {
+	.wso-section .wso-hero__heading {
+		font-size: var(--text-hero-mobile);
+	}
+
+	.wso-section .wso-hero__edge::before,
+	.wso-section .wso-hero__edge::after {
+		display: none;
+	}
+}

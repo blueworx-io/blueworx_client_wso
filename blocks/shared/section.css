@@ -1,0 +1,153 @@
+/* Shared look for every section block: breakout, content width, eyebrow, button. */
+
+/*
+ * Every rule here and in the blocks' own stylesheets is at least two classes strong, so a site's
+ * theme or page builder rules (an Elementor kit's ".elementor-kit-1 h2", a theme's ".entry-content a")
+ * cannot outweigh them. Between these shared rules and a block's own, file order decides: each
+ * block's stylesheet loads after this one, so the block wins.
+ */
+
+/*
+ * 100vw includes a desktop scrollbar, so a full-width section is a scrollbar wider than the page and
+ * would let it scroll sideways by that sliver. Only pages holding a section are affected. The section
+ * stays centred on its container, so its content stays centred on what can be seen.
+ *
+ * The rule is on body as well as html: on html alone the browser hands it to the window, which only
+ * hides the scrollbar and leaves the page still able to shift sideways. Clipping, unlike hidden,
+ * keeps sticky headers working.
+ */
+html:has(.wso-section),
+html:has(.wso-section) body {
+	overflow-x: clip;
+}
+
+/* Runs the full width of the screen whatever container holds it, with or without alignfull. */
+.wso-section.wso-section {
+	box-sizing: border-box;
+	position: relative;
+	width: 100vw;
+	max-width: 100vw;
+	margin-left: calc(50% - 50vw);
+	margin-right: 0;
+	/* Sections butt up against each other: a theme's gap between blocks cannot open a strip between them. */
+	margin-block: 0;
+	padding: var(--space-9) var(--space-5);
+	background: var(--color-background);
+	color: var(--color-text);
+	font-family: var(--font-body);
+	font-size: var(--text-md);
+	font-style: normal;
+	font-weight: var(--weight-normal);
+	letter-spacing: normal;
+	line-height: 1.6;
+	text-transform: none;
+}
+
+/*
+ * The breakout itself, one class stronger again: a theme's own full-width rule (such as
+ * ".has-global-padding > .alignfull", which pulls the section out by the page's padding instead)
+ * must not replace it, or the section would sit off-centre by half a scrollbar.
+ */
+.wso-section.wso-section.wso-section {
+	margin-left: calc(50% - 50vw);
+	margin-right: 0;
+}
+
+.wso-section *,
+.wso-section *::before,
+.wso-section *::after {
+	box-sizing: inherit;
+}
+
+/*
+ * The text inside a section sets its own basics, so a theme's rules for headings, paragraphs,
+ * lists and links do not change how a section looks. Each block's own rules come later and win.
+ */
+.wso-section.wso-section :where(h1, h2, h3, h4, p, ul, ol, li) {
+	margin: 0;
+	color: inherit;
+	font-family: inherit;
+	font-size: inherit;
+	font-style: normal;
+	font-weight: var(--weight-normal);
+	line-height: inherit;
+	text-transform: none;
+}
+
+.wso-section.wso-section :where(h1, h2, h3, h4, p, ul, ol, li, a, span, strong, em) {
+	letter-spacing: normal;
+}
+
+/* A list takes its weight from the section or block around it. */
+.wso-section.wso-section :where(ul, ol, li) {
+	font-weight: inherit;
+}
+
+/* Links keep the colour of the words around them, in every state, whatever the theme does to links. */
+.wso-section.wso-section :where(a),
+.wso-section.wso-section :where(a):is(:link, :visited, :hover, :focus, :active) {
+	color: inherit;
+	text-decoration: underline;
+}
+
+.wso-section.wso-section :where(strong, b) {
+	font-weight: var(--weight-bold);
+}
+
+.wso-section .wso-section__inner {
+	width: 100%;
+	max-width: var(--shell);
+	margin-inline: auto;
+}
+
+.wso-section .wso-section__inner--wide {
+	max-width: var(--shell-wide);
+}
+
+.wso-section .wso-eyebrow {
+	margin: 0 0 var(--space-4);
+	color: var(--color-primary);
+	font-family: var(--font-body);
+	font-size: var(--text-sm);
+	font-weight: 700;
+	line-height: 1.4;
+}
+
+.wso-section .wso-button {
+	display: inline-block;
+	padding: var(--space-3) var(--space-6);
+	border-radius: var(--radius-pill);
+	background: var(--color-primary);
+	font-family: var(--font-body);
+	font-size: var(--text-base);
+	line-height: 1.4;
+	text-transform: uppercase;
+}
+
+/* The white label stays white in every state; hovering or focusing underlines it. */
+.wso-section .wso-button,
+.wso-section .wso-button:is(:link, :visited, :active) {
+	color: var(--color-on-primary);
+	text-decoration: none;
+}
+
+.wso-section .wso-button:is(:hover, :focus) {
+	color: var(--color-on-primary);
+	text-decoration: underline;
+}
+
+/* Phones: tighter vertical space, and buttons big enough to tap without filling the width. */
+@media (max-width: 782px) {
+	.wso-section.wso-section {
+		padding-block: var(--space-8);
+	}
+
+	.wso-section .wso-button {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		max-width: 100%;
+		min-height: var(--tap-target);
+		text-align: center;
+	}
+}
