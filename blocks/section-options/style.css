@@ -26,17 +26,25 @@
 	object-fit: cover;
 }
 
+/* The slanted right edge: a yellow stripe, a sliver of photo, then the blue panel. */
+.wso-section .wso-options__media::before,
 .wso-section .wso-options__media::after {
 	content: "";
 	position: absolute;
-	top: 0;
-	right: 0;
-	bottom: 0;
-	width: 20%;
-	/* Where color-mix() is not supported. */
+	inset: 0;
+	pointer-events: none;
+}
+
+.wso-section .wso-options__media::before {
+	background: var(--color-accent);
+	clip-path: polygon(90.32% 0, 90.98% 0, 82.18% 100%, 81.52% 100%);
+}
+
+.wso-section .wso-options__media::after {
 	background: var(--color-primary);
-	background: color-mix(in srgb, var(--color-primary) 92%, transparent);
-	clip-path: polygon(30% 0, 100% 0, 100% 100%, 0 100%);
+	background: linear-gradient(to bottom, var(--color-primary), var(--color-plus));
+	opacity: 0.92;
+	clip-path: polygon(91.64% 0, 100% 0, 100% 100%, 82.84% 100%);
 }
 
 /* The numbers 01 and 02 are counted by CSS, so reordering the options renumbers them. */

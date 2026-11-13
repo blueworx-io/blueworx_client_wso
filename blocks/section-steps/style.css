@@ -126,12 +126,31 @@
 	width: var(--photo-share-steps);
 }
 
+/* The blue line along the slanted edge, tapering to a point at the bottom. */
 .wso-section .wso-steps__media::before {
 	content: "";
 	position: absolute;
 	inset: 0;
+	z-index: 3;
 	background: var(--color-primary);
+	clip-path: polygon(15% 0, 18% 0, 0 100%);
+}
+
+/* The photograph fades into the dark band at its top and bottom. */
+.wso-section .wso-steps__media::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: 2;
+	background: linear-gradient(
+		to bottom,
+		var(--color-dark),
+		color-mix(in srgb, var(--color-dark) 17.5%, transparent) 32.7%,
+		color-mix(in srgb, var(--color-dark) 17%, transparent) 66.3%,
+		var(--color-dark)
+	);
 	clip-path: polygon(18% 0, 100% 0, 100% 100%, 0 100%);
+	pointer-events: none;
 }
 
 .wso-section .wso-steps__image {
@@ -142,7 +161,7 @@
 	height: 100%;
 	max-width: none;
 	object-fit: cover;
-	clip-path: polygon(20.5% 0, 100% 0, 100% 100%, 2.5% 100%);
+	clip-path: polygon(18% 0, 100% 0, 100% 100%, 0 100%);
 }
 
 @media (max-width: 782px) {
@@ -172,7 +191,8 @@
 		display: none;
 	}
 
-	.wso-section .wso-steps__image {
+	.wso-section .wso-steps__image,
+	.wso-section .wso-steps__media::after {
 		clip-path: none;
 	}
 }
