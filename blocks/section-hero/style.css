@@ -8,7 +8,7 @@
 	isolation: isolate;
 	overflow: hidden;
 	border-bottom: var(--space-1) solid var(--color-primary);
-	background: var(--color-dark);
+	background: var(--color-ink);
 	color: var(--color-on-primary);
 }
 
@@ -23,18 +23,23 @@
 	z-index: 0;
 }
 
-/* The dark wash over the photograph. */
+/* The dark wash over the photograph: heavy behind the words, fading so the photo shows on the right. */
 .wso-section.wso-hero::before {
 	content: "";
 	position: absolute;
 	inset: 0;
 	z-index: 1;
 	/* Where color-mix() is not supported: a solid wash, so the white words stay readable. */
-	background: var(--color-dark);
-	background: color-mix(in srgb, var(--color-dark) 85%, transparent);
+	background: var(--color-ink);
+	background: linear-gradient(
+		to right,
+		color-mix(in srgb, var(--color-ink) 94%, transparent),
+		color-mix(in srgb, var(--color-ink) 78%, transparent) 45%,
+		color-mix(in srgb, var(--color-ink) 20%, transparent)
+	);
 }
 
-/* The slanted edge: a yellow stripe, then the blue panel. */
+/* The slanted edge: a yellow stripe, a sliver of photo, then the blue panel. */
 .wso-section .wso-hero__edge::before,
 .wso-section .wso-hero__edge::after {
 	content: "";
@@ -46,12 +51,14 @@
 
 .wso-section .wso-hero__edge::before {
 	background: var(--color-accent);
-	clip-path: polygon(88.7% 0, 90% 0, 78.2% 100%, 76.9% 100%);
+	clip-path: polygon(88.56% 0, 89.34% 0, 78.94% 100%, 78.16% 100%);
 }
 
 .wso-section .wso-hero__edge::after {
 	background: var(--color-primary);
-	clip-path: polygon(90% 0, 100% 0, 100% 100%, 78.2% 100%);
+	background: linear-gradient(to bottom, var(--color-primary), var(--color-plus));
+	opacity: 0.92;
+	clip-path: polygon(90.12% 0, 100% 0, 100% 100%, 79.72% 100%);
 }
 
 .wso-section .wso-hero__inner {
@@ -132,5 +139,14 @@
 	.wso-section .wso-hero__edge::before,
 	.wso-section .wso-hero__edge::after {
 		display: none;
+	}
+
+	/* On a phone the words run the full width, so the wash stays heavy all the way across. */
+	.wso-section.wso-hero::before {
+		background: linear-gradient(
+			to right,
+			color-mix(in srgb, var(--color-ink) 94%, transparent),
+			color-mix(in srgb, var(--color-ink) 85%, transparent)
+		);
 	}
 }
