@@ -4,7 +4,7 @@ Tags: blueworx, users, api
 Requires at least: 6.3
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.19.1
+Stable tag: 1.20.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,6 +24,9 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 4. Open **BlueWorx Labs** in the main admin menu to view WSO role protections and toggle features.
 
 == Changelog ==
+
+= 1.20.0 =
+A ready-made Workshops page for the block editor, built from the same page sections as Event Management and Appraisals: a catalogue of workshops, in-person and online delivery with pricing, and links to the other WSO products. It is listed on the Content screen with a button to start a page from it. The wording is a first draft to be checked against the design.
 
 = 1.19.1 =
 The photos on the page sections now carry the same shading as the designs: the hero fades so the photo shows on the right, the steps photo fades into the dark band, and the Appraisals photo has its yellow stripe.

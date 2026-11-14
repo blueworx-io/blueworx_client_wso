@@ -43,6 +43,20 @@ const PAGES = [
       related: 'Turnkey referee appointments for your event',
     },
   },
+  {
+    slug: 'blocks-page-workshops',
+    pattern: 'wso/page-workshops',
+    search: 'Workshops',
+    sections: ['hero', 'statement', 'steps', 'options', 'cta', 'related'],
+    sentences: {
+      hero: 'A catalogue of defined WSO workshops for referees and officiating teams, delivered in person or online.',
+      statement: 'Workshops can be delivered in person at your venue or online, whichever suits your group.',
+      steps: 'Common Causes of Interference',
+      options: 'Online Workshops',
+      cta: 'Tell us which workshop you would like and whether you want it in person or online, and WSO will arrange it.',
+      related: 'Official appraisals, in person or online',
+    },
+  },
 ];
 
 for (const pg of PAGES) {
@@ -338,6 +352,7 @@ const HOSTILE_THEME = `
 const SECTION_PAGES = [
   { slug: 'blocks-page-style-em', pattern: 'wso/page-event-management' },
   { slug: 'blocks-page-style-ap', pattern: 'wso/page-appraisals' },
+  { slug: 'blocks-page-style-ws', pattern: 'wso/page-workshops' },
 ];
 
 test.describe('theme independence', () => {

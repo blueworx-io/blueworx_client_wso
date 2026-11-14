@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Entries up to 1.10.2 were carried over from `readme.txt`, which stays as the
 WordPress-facing copy of the same history.
 
+## 1.20.0
+
+- A ready-made Workshops page for the block editor, built from the same page sections as Event Management and Appraisals: a catalogue of workshops, in-person and online delivery with pricing, and links to the other WSO products. It is listed on the Content screen with a button to start a page from it. The wording is a first draft to be checked against the design.
+
 ## 1.19.1
 
 - The photos on the page sections now carry the same shading as the designs: the hero fades so the photo shows on the right, the steps photo fades into the dark band, and the Appraisals photo has its yellow stripe.

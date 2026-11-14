@@ -19,6 +19,7 @@ test.describe('desktop browsers that show scrollbars', () => {
   const PAGES_WITH_BARS = [
     { slug: 'blocks-page-bars-em', pattern: 'wso/page-event-management' },
     { slug: 'blocks-page-bars-ap', pattern: 'wso/page-appraisals' },
+    { slug: 'blocks-page-bars-ws', pattern: 'wso/page-workshops' },
   ];
   test.beforeAll(() => {
     for (const p of PAGES_WITH_BARS) {

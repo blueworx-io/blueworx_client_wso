@@ -108,6 +108,11 @@ class BlueWorx_Blocks {
 				'title'       => __( 'Appraisals', 'blueworx-client-wso' ),
 				'description' => __( 'In-person and online appraisals for referees.', 'blueworx-client-wso' ),
 			),
+			'workshops'        => array(
+				'label'       => __( 'Workshops page', 'blueworx-client-wso' ),
+				'title'       => __( 'Workshops', 'blueworx-client-wso' ),
+				'description' => __( 'A catalogue of WSO workshops, delivered in person or online.', 'blueworx-client-wso' ),
+			),
 		);
 	}
 
