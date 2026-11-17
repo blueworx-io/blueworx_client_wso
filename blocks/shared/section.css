@@ -151,3 +151,10 @@ html:has(.wso-section) body {
 		text-align: center;
 	}
 }
+
+/* An outlined button, for a second choice beside a filled one. Used on dark bands. */
+.wso-section .wso-button.wso-button--outline {
+	padding: calc(var(--space-3) - var(--rule)) calc(var(--space-6) - var(--rule));
+	border: var(--rule) solid var(--color-on-primary);
+	background: transparent;
+}

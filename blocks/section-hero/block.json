@@ -15,6 +15,8 @@
 		"text": { "type": "string", "default": "" },
 		"buttonLabel": { "type": "string", "default": "" },
 		"buttonUrl": { "type": "string", "default": "" },
+		"buttonTwoLabel": { "type": "string", "default": "" },
+		"buttonTwoUrl": { "type": "string", "default": "" },
 		"imageId": { "type": "number", "default": 0 },
 		"imageUrl": { "type": "string", "default": "" },
 		"imageAlt": { "type": "string", "default": "" }

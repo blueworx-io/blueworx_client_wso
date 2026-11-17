@@ -14,10 +14,12 @@ $wso_heading   = BlueWorx_Blocks::text_value( $attributes['heading'] ?? '' );
 $wso_text      = BlueWorx_Blocks::text_value( $attributes['text'] ?? '' );
 $wso_label     = BlueWorx_Blocks::text_value( $attributes['buttonLabel'] ?? '' );
 $wso_url       = BlueWorx_Blocks::text_value( $attributes['buttonUrl'] ?? '' );
+$wso_label_two = BlueWorx_Blocks::text_value( $attributes['buttonTwoLabel'] ?? '' );
+$wso_url_two   = BlueWorx_Blocks::text_value( $attributes['buttonTwoUrl'] ?? '' );
 $wso_image_url = BlueWorx_Blocks::text_value( $attributes['imageUrl'] ?? '' );
 $wso_image_alt = BlueWorx_Blocks::text_value( $attributes['imageAlt'] ?? '' );
 
-if ( '' === $wso_eyebrow . $wso_heading . $wso_text . $wso_label . $wso_url . $wso_image_url . $wso_image_alt ) {
+if ( '' === $wso_eyebrow . $wso_heading . $wso_text . $wso_label . $wso_url . $wso_label_two . $wso_url_two . $wso_image_url . $wso_image_alt ) {
 	return;
 }
 
@@ -69,8 +71,22 @@ if ( is_page() ) {
 		<?php if ( '' !== $wso_text ) : ?>
 			<p class="wso-hero__text"><?php echo BlueWorx_Blocks::inline_html( $wso_text ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Filtered by wp_kses. ?></p>
 		<?php endif; ?>
-		<?php if ( '' !== $wso_label && '' !== $wso_url ) : ?>
-			<a class="wso-button wso-hero__button" href="<?php echo esc_url( $wso_url ); ?>"><?php echo esc_html( $wso_label ); ?></a>
+		<?php
+		// Each button needs both its words and its address. The second is outlined.
+		$wso_buttons = array();
+		if ( '' !== $wso_label && '' !== $wso_url ) {
+			$wso_buttons[] = array( $wso_label, $wso_url, 'wso-button wso-hero__button' );
+		}
+		if ( '' !== $wso_label_two && '' !== $wso_url_two ) {
+			$wso_buttons[] = array( $wso_label_two, $wso_url_two, 'wso-button wso-button--outline wso-hero__button' );
+		}
+		?>
+		<?php if ( $wso_buttons ) : ?>
+			<div class="wso-hero__buttons">
+				<?php foreach ( $wso_buttons as $wso_button ) : ?>
+					<a class="<?php echo esc_attr( $wso_button[2] ); ?>" href="<?php echo esc_url( $wso_button[1] ); ?>"><?php echo esc_html( $wso_button[0] ); ?></a>
+				<?php endforeach; ?>
+			</div>
 		<?php endif; ?>
 	</div>
 </section>
