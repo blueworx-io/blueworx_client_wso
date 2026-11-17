@@ -38,7 +38,7 @@ test.describe('desktop browsers that show scrollbars', () => {
         // Even a script cannot shift the page sideways.
         window.scrollTo(200, window.scrollY);
         const shifted = window.scrollX;
-        const inner = document.querySelector('.wso-cta__inner').getBoundingClientRect();
+        const inner = document.querySelector('.wp-block-wso-section-related .wso-section__inner').getBoundingClientRect();
         return {
           verticalBar: window.innerWidth - html.clientWidth,
           horizontalBar: window.innerHeight - html.clientHeight,

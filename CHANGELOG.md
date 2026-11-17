@@ -10,7 +10,7 @@ WordPress-facing copy of the same history.
 
 ## 1.20.0
 
-- A ready-made Workshops page for the block editor, built from the same page sections as Event Management and Appraisals: a catalogue of workshops, in-person and online delivery with pricing, and links to the other WSO products. It is listed on the Content screen with a button to start a page from it. The wording is a first draft to be checked against the design.
+- A ready-made Workshops page, built to the approved design: the five workshops with their details and prices, optional add-ons, a custom programme, how booking works, testimonials, and a request form. Start it from the Content screen. The request form is a SureForms form: put its ID in the request section, and until then the section shows a button to the contact page. The hero can now show a second button.
 
 ## 1.19.1
 

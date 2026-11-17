@@ -80,6 +80,12 @@
 	--srfm-color-input-border: var(--color-field-border);
 	--srfm-input-field-border-radius: var(--radius-pill);
 	--srfm-btn-border-radius: var(--radius-pill);
+	--srfm-dropdown-placeholder-color: var(--color-field-placeholder);
+	--srfm-dropdown-icon-color: var(--color-primary);
+	--srfm-color-input-description: var(--color-on-dark-soft);
+	/* Each field already keeps room below it for an error message, so the gap between fields is small. */
+	--srfm-row-gap-between-blocks: var(--space-1);
+	--srfm-input-field-margin-top: var(--space-2);
 	margin: 0;
 	padding: 0;
 	background: none;
@@ -109,7 +115,9 @@
 	border-radius: var(--space-5);
 }
 
-.wso-section .wso-request__form :is(input, textarea)::placeholder {
+.wso-section.wso-request .wso-request__form .srfm-form :is(input, textarea)::placeholder,
+.wso-section.wso-request .wso-request__form .ts-control input::placeholder,
+.wso-section.wso-request .wso-request__form .ts-control .srfm-dropdown-placeholder {
 	color: var(--color-field-placeholder);
 	opacity: 1;
 }

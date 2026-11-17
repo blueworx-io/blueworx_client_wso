@@ -118,7 +118,7 @@ class BlueWorx_Blocks {
 			'workshops'        => array(
 				'label'       => __( 'Workshops page', 'blueworx-client-wso' ),
 				'title'       => __( 'Workshops', 'blueworx-client-wso' ),
-				'description' => __( 'A catalogue of WSO workshops, delivered in person or online.', 'blueworx-client-wso' ),
+				'description' => __( 'A catalogue of WSO workshops, with add-ons, booking steps and a request form.', 'blueworx-client-wso' ),
 			),
 		);
 	}

@@ -18,6 +18,7 @@
 }
 
 .wso-section .wso-catalogue__heading {
+	max-width: 9em;
 	margin: 0;
 	color: var(--color-text);
 	font-family: var(--font-heading);
@@ -91,6 +92,8 @@
 	font-size: var(--text-2xl);
 	font-weight: 700;
 	line-height: 1.15;
+	/* Inter on the web sets a hair wider than in Figma: this keeps the designed line breaks. */
+	letter-spacing: -0.01em;
 }
 
 .wso-section .wso-catalogue__summary {

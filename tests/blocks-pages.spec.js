@@ -47,14 +47,19 @@ const PAGES = [
     slug: 'blocks-page-workshops',
     pattern: 'wso/page-workshops',
     search: 'Workshops',
-    sections: ['hero', 'statement', 'steps', 'options', 'cta', 'related'],
+    sections: ['hero', 'intro', 'catalogue', 'addons', 'programme', 'process', 'testimonials', 'request', 'related'],
+    // Two in the hero, one on each of the five workshop cards, the programme's, and the request fallback.
+    buttons: 9,
     sentences: {
-      hero: 'A catalogue of defined WSO workshops for referees and officiating teams, delivered in person or online.',
-      statement: 'Workshops can be delivered in person at your venue or online, whichever suits your group.',
-      steps: 'Common Causes of Interference',
-      options: 'Online Workshops',
-      cta: 'Tell us which workshop you would like and whether you want it in person or online, and WSO will arrange it.',
-      related: 'Official appraisals, in person or online',
+      hero: 'Defined WSO workshops, delivered in person or online. Choose the workshop that fits your group, add what you need, and WSO handles the rest.',
+      intro: 'Workshops are delivered In-Person or Online by WSO’s expert referees or coaches, using the rules and their interpretations to help inform and educate.',
+      catalogue: 'Recognising and judging interference with confidence.',
+      addons: 'A check-in after the workshop to turn learning into practice.',
+      programme: 'They are developed specifically to suit your individual needs to help prepare your personnel to achieve their best performance possible.',
+      process: 'Tell us about your group, dates and location.',
+      testimonials: 'I’d really recommend investing in this kind of course for any grassroots, amateur club who host tournaments.',
+      request: 'Tell us which workshop you would like and any add-ons, and WSO will come back to you to confirm dates and price.',
+      related: 'Official WSO appraisals, face to face or online',
     },
   },
 ];
@@ -123,11 +128,11 @@ for (const pg of PAGES) {
     test('the main buttons lead somewhere', async ({ page }) => {
       await page.goto(`/${pg.slug}/`);
       const hrefs = await page.evaluate(() =>
-        [...document.querySelectorAll('.wp-block-wso-section-hero .wso-button, .wp-block-wso-section-cta .wso-button')].map(
+        [...document.querySelectorAll('[class*="wp-block-wso-section-"] .wso-button')].map(
           (b) => ({ tag: b.tagName, href: b.getAttribute('href') || '' })
         )
       );
-      expect(hrefs).toHaveLength(2);
+      expect(hrefs).toHaveLength(pg.buttons || 2);
       for (const b of hrefs) {
         expect(b.tag).toBe('A');
         expect(b.href).not.toBe('');
@@ -143,7 +148,7 @@ for (const pg of PAGES) {
           return { h: r.height, w: r.width };
         })
       );
-      expect(boxes.length).toBe(2);
+      expect(boxes.length).toBe(pg.buttons || 2);
       for (const b of boxes) {
         expect(b.h).toBeGreaterThanOrEqual(44);
         expect(b.w).toBeLessThan(375 - 48);
@@ -160,7 +165,7 @@ for (const pg of PAGES) {
 
     test('the editor accepts the page without marking any section invalid', async ({ page }) => {
       const canvas = await openEditor(page, pg.slug);
-      await expect(canvas.locator('[data-type^="wso/section-"]')).toHaveCount(6);
+      await expect(canvas.locator('[data-type^="wso/section-"]')).toHaveCount(pg.sections.length);
       await expect(canvas.locator('.block-editor-warning')).toHaveCount(0);
       await expect(page.locator('.block-editor-warning')).toHaveCount(0);
       const invalid = await page.evaluate(() =>
@@ -413,7 +418,7 @@ test.describe('theme independence', () => {
             return { top: r.top + window.scrollY, bottom: r.bottom + window.scrollY };
           })
         );
-        expect(edges).toHaveLength(6);
+        expect(edges).toHaveLength((patternContent(p.pattern).match(/<!-- wp:wso\/section-/g) || []).length);
         for (let i = 1; i < edges.length; i++) {
           expect(Math.abs(edges[i].top - edges[i - 1].bottom)).toBeLessThanOrEqual(1);
         }

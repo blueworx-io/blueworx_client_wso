@@ -1,12 +1,11 @@
 <?php
 /**
- * The Workshops page: every section, with first-draft wording.
+ * The Workshops page: every section, with the wording from the approved design
+ * (Figma file ezeOEATd6XxX8UtPM0rQOw, node 1:4186).
  *
- * The approved Workshops design (Figma, "WSO Workshops Page – Redesign") was not
- * readable when this was built, so the wording below follows the redesign brief:
- * a catalogue of defined workshops, delivered in person or online, at $200. It is
- * to be checked against the design, and the photos swapped for the ones the
- * client supplied, before the page goes live.
+ * Workshop details and prices still read "TBC" and "Price to be confirmed", as in the
+ * design, until WSO confirms them. The request form is a SureForms form: until its ID is
+ * set on the page, the section shows a button to the contact page instead.
  *
  * @package BlueWorx_Client_WSO
  */
@@ -15,92 +14,158 @@ defined( 'ABSPATH' ) || exit;
 
 $wso_images = BLUEWORX_CLIENT_WSO_URL . 'assets/images/products/';
 
+$wso_card = static function ( string $number, string $level, string $title, string $text ): array {
+	return array(
+		'number'      => $number,
+		'level'       => $level,
+		'title'       => $title,
+		'text'        => $text,
+		'details'     => "Duration | TBC\nGroup size | TBC\nFormat | TBC",
+		'price'       => 'Price to be confirmed',
+		'buttonLabel' => 'REQUEST THIS WORKSHOP',
+		'buttonUrl'   => '#request',
+	);
+};
+
 return BlueWorx_Blocks::block_markup(
 	'wso/section-hero',
 	array(
-		'eyebrow'     => 'TRAINING FROM WSO',
-		'heading'     => 'WORKSHOPS',
-		'text'        => 'A catalogue of defined WSO workshops for referees and officiating teams, delivered in person or online.',
-		'buttonLabel' => 'BOOK A WORKSHOP',
-		'buttonUrl'   => '/contact/',
-		'imageUrl'    => $wso_images . 'hero.jpg',
-		'imageAlt'    => 'A referee officiating a squash match from the front row',
+		'eyebrow'        => 'FOR THE REFEREE, THE PLAYER AND THE COACH',
+		'heading'        => 'WORKSHOPS',
+		'text'           => 'Defined WSO workshops, delivered in person or online. Choose the workshop that fits your group, add what you need, and WSO handles the rest.',
+		'buttonLabel'    => 'SEE THE WORKSHOPS',
+		'buttonUrl'      => '#workshops',
+		'buttonTwoLabel' => 'BUILD A CUSTOM PROGRAMME',
+		'buttonTwoUrl'   => '#custom-programme',
+		'imageUrl'       => $wso_images . 'workshops-hero.jpg',
+		'imageAlt'       => 'Two players mid-rally on a glass court',
 	)
 ) . "\n\n" . BlueWorx_Blocks::block_markup(
-	'wso/section-statement',
+	'wso/section-intro',
 	array(
-		'eyebrow' => 'What is a WSO workshop?',
-		'heading' => 'Choose from a catalogue of <strong>defined WSO workshops</strong>, each led by WSO and focused on one area of officiating.',
-		'textOne' => 'Every workshop has a set topic and content, so you know exactly what your referees will cover before you book.',
-		'textTwo' => 'Workshops can be delivered in person at your venue or online, whichever suits your group.',
-		'cards'   => array(),
+		'eyebrow'   => 'Workshops',
+		'heading'   => 'WSO workshops take the guesswork out of planning and ensure your participants are <strong>informed and have the best possible preparation.</strong>',
+		'tagsLabel' => 'Designed for',
+		'tags'      => "REFEREES\nAPPRAISERS\nCOACHES\nPLAYERS\nPARENTS",
+		'text'      => 'Workshops are delivered In-Person or Online by WSO’s expert referees or coaches, using the rules and their interpretations to help inform and educate.',
 	)
 ) . "\n\n" . BlueWorx_Blocks::block_markup(
-	'wso/section-steps',
+	'wso/section-catalogue',
 	array(
-		'eyebrow'  => 'The workshops',
-		'heading'  => 'CHOOSE A WORKSHOP',
-		'text'     => 'Pick the workshop that fits what your referees need.',
-		'steps'    => array(
-			array(
-				'title' => 'Modern Day Refereeing',
-				'text'  => 'How refereeing is done at today’s game: the current rules, positioning and decision making.',
-				'ticks' => '',
-			),
-			array(
-				'title' => 'Common Causes of Interference',
-				'text'  => 'The situations that most often lead to interference, and how to judge them consistently.',
-				'ticks' => '',
-			),
-			array(
-				'title' => 'Match Review Sessions',
-				'text'  => 'Reviewing recorded matches together to see decisions in context and learn from them.',
-				'ticks' => '',
-			),
-		),
-		'imageUrl' => $wso_images . 'event-steps.jpg',
-		'imageAlt' => 'Two players mid-rally on a glass court',
-	)
-) . "\n\n" . BlueWorx_Blocks::block_markup(
-	'wso/section-options',
-	array(
-		'eyebrow'   => 'Choose how it’s delivered',
-		'heading'   => 'IN PERSON OR ONLINE',
-		'imageUrl'  => $wso_images . 'appraisal-options.jpg',
-		'imageAlt'  => 'Two players mid-rally on a glass court in front of a crowd',
-		'optionOne' => array(
-			'title'        => 'In-Person Workshops',
-			'intro'        => 'A WSO tutor delivers the workshop face to face at your venue.',
-			'detail'       => '',
-			'stepsHeading' => 'How it works',
-			'steps'        => "Choose a workshop from the catalogue.\nAgree a date and venue with WSO.\nA WSO tutor delivers the workshop to your group.",
-			'costLabel'    => 'Cost',
-			'costNote'     => 'per workshop',
-			'prices'       => '$200',
-			'costText'     => '',
-			'asideHeading' => 'Add appraisals',
-			'asideText'    => 'Appraisals work well when carried out at the end of a face-to-face WSO workshop — see <a href="/products/appraisals/">Appraisals</a>.',
-		),
-		'optionTwo' => array(
-			'title'        => 'Online Workshops',
-			'intro'        => 'The same workshops, delivered live over a video call, wherever your referees are.',
-			'detail'       => '',
-			'stepsHeading' => 'How it works',
-			'steps'        => "Choose a workshop from the catalogue.\nAgree a date and time with WSO.\nYour group joins the online session.",
-			'costLabel'    => 'Cost',
-			'costNote'     => 'per workshop',
-			'prices'       => '$200',
-			'costText'     => '',
-			'asideHeading' => '',
-			'asideText'    => '',
+		'anchor'  => 'workshops',
+		'eyebrow' => 'Step 1',
+		'heading' => 'CHOOSE YOUR WORKSHOP',
+		'text'    => 'Each workshop has a fixed format and price, so you know exactly what you are buying.',
+		'note'    => 'All workshops are a flat rate. Prices are + VAT in the UK.',
+		'items'   => array(
+			$wso_card( '01', 'ENTRY LEVEL', 'Calling the Shots', 'For new referees, clubs and anyone ready to start officiating.' ),
+			$wso_card( '02', 'CORE', 'Match Management', 'Controlling a match from first rally to last.' ),
+			$wso_card( '03', 'CORE', 'Modern Day Refereeing', 'Refereeing the game as it is played today.' ),
+			$wso_card( '04', 'CORE', 'Common Causes of Interference', 'Recognising and judging interference with confidence.' ),
+			$wso_card( '05', 'CORE', '3I’s 3C’s', 'Summary to be confirmed.' ),
 		),
 	)
 ) . "\n\n" . BlueWorx_Blocks::block_markup(
-	'wso/section-cta',
+	'wso/section-addons',
 	array(
+		'eyebrow'   => 'Step 2',
+		'heading'   => 'ADD WHAT YOU NEED',
+		'text'      => 'Make any workshop fit your group. Tick the options you want and mention them when you enquire.',
+		'note'      => 'Add-on prices to be confirmed.',
+		'items'     => array(
+			array(
+				'title' => 'Appraising',
+				'text'  => 'Official WSO appraisals for participants alongside the workshop.',
+			),
+			array(
+				'title' => 'Follow-up mentoring session',
+				'text'  => 'A check-in after the workshop to turn learning into practice.',
+			),
+		),
+		'moreTitle' => 'Something else in mind?',
+		'moreText'  => 'Tell us in your enquiry and we will price it with you.',
+	)
+) . "\n\n" . BlueWorx_Blocks::block_markup(
+	'wso/section-programme',
+	array(
+		'anchor'      => 'custom-programme',
+		'eyebrow'     => 'Custom programme',
+		'heading'     => 'NEED A PROGRAMME BUILT AROUND YOU?',
+		'text'        => 'WSO training activities are developed for the referee, the player, and the coach. They are developed specifically to suit your individual needs to help prepare your personnel to achieve their best performance possible.',
+		'ticks'       => "Player-focused group coaching workshops\nCoach information programme\nReferee workshops",
+		'buttonLabel' => 'TALK TO US ABOUT A PROGRAMME',
+		'buttonUrl'   => '#request',
+		'note'        => 'Quoted individually',
+		'imageUrl'    => $wso_images . 'workshops-programme.jpg',
+		'imageAlt'    => 'A player diving for the ball on a glass court',
+	)
+) . "\n\n" . BlueWorx_Blocks::block_markup(
+	'wso/section-process',
+	array(
+		'eyebrow' => 'Booking',
+		'heading' => 'HOW BOOKING WORKS',
+		'steps'   => array(
+			array(
+				'title' => 'Choose a workshop and any add-ons',
+				'text'  => 'Pick the workshop that fits your group and tick any add-ons you need.',
+			),
+			array(
+				'title' => 'Send your enquiry',
+				'text'  => 'Tell us about your group, dates and location.',
+			),
+			array(
+				'title' => 'WSO confirms and delivers',
+				'text'  => 'WSO confirms the details with you, and WSO’s expert referees or coaches deliver the workshop, in person or online.',
+			),
+		),
+	)
+) . "\n\n" . BlueWorx_Blocks::block_markup(
+	'wso/section-testimonials',
+	array(
+		'eyebrow' => 'From the clubs we’ve worked with',
+		'quotes'  => array(
+			array(
+				'quote'    => 'Our club members really enjoyed the inclusive nature of the course and asked lots of questions which were all answered succinctly and with clarity. I’d really recommend investing in this kind of course for any grassroots, amateur club who host tournaments.',
+				'name'     => 'Northern Rebound',
+				'role'     => '',
+				'imageId'  => 0,
+				'imageUrl' => $wso_images . 'logo-northern-rebound.jpg',
+				'imageAlt' => 'Northern Rebound logo',
+			),
+			array(
+				'quote'    => '“This course was a fantastic educational experience. We aimed to do the course to up skill our local coaches and keen players ahead of hosting a number of events this year. This was our initial call to action. It turned into a strong learning environment where a lot of discussion was had by all involved, in a very interactive format. I was happy to see the individuals grow more widely in their squash knowledge and wider skillsets as a result. Daniel as a lead was superb; informative, open minded, and used his teaching skills to guide a strong group through some beneficial content that they all enjoyed. 5 stars!”',
+				'name'     => 'Josh Taylor',
+				'role'     => 'Director of Squash, Bee Squash',
+				'imageId'  => 0,
+				'imageUrl' => $wso_images . 'logo-bee-squash.jpg',
+				'imageAlt' => 'Bee Squash logo',
+			),
+			array(
+				'quote'    => '“It was a great event, and Jason organized a very nice workshop. Besides learning about the rules, it was also good to hear the perspective of a pro referee, and how he approaches matches and handles certain issues.”',
+				'name'     => 'Voorzitter',
+				'role'     => 'Victoria Squash',
+				'imageId'  => 0,
+				'imageUrl' => $wso_images . 'logo-victoria-squash.jpg',
+				'imageAlt' => 'Victoria Squash logo',
+			),
+			array(
+				'quote'    => '“The workshop was generally very well received, people were quite engaged and everyone did their best to absorb as much as possible. Tomas was very professional and applied a mixture of explaining, but also letting us do our own thing and ‘fail’ so that we better understand the implications of our own actions.”',
+				'name'     => 'Gabor Bary',
+				'role'     => 'CEO, City Squash Club',
+				'imageId'  => 0,
+				'imageUrl' => '',
+				'imageAlt' => '',
+			),
+		),
+	)
+) . "\n\n" . BlueWorx_Blocks::block_markup(
+	'wso/section-request',
+	array(
+		'anchor'      => 'request',
 		'eyebrow'     => 'Next step',
-		'heading'     => 'BOOK A WORKSHOP',
-		'sideText'    => 'Tell us which workshop you would like and whether you want it in person or online, and WSO will arrange it.',
+		'heading'     => 'REQUEST A WORKSHOP',
+		'text'        => 'Tell us which workshop you would like and any add-ons, and WSO will come back to you to confirm dates and price.',
+		'formId'      => 0,
 		'buttonLabel' => 'ENQUIRE NOW',
 		'buttonUrl'   => '/contact/',
 	)
@@ -116,7 +181,7 @@ return BlueWorx_Blocks::block_markup(
 			),
 			array(
 				'title' => 'Appraisals',
-				'text'  => 'Official appraisals, in person or online',
+				'text'  => 'Official WSO appraisals, face to face or online',
 				'url'   => '/products/appraisals/',
 			),
 		),
