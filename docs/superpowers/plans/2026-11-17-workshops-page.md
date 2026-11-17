@@ -4,7 +4,7 @@
 
 **Goal:** Replace the cloud's first-draft Workshops layout with one that matches the approved Figma design.
 
-**Architecture:** Same approach as Event Management and Appraisals: server-drawn section blocks (`blocks/section-*/` with block.json, render.php, edit.js, edit.asset.php, style.css), put together in `blocks/patterns/workshops.php`. Two existing sections gain optional fields; six new sections are added. The request form is a SureForms form, embedded by its ID.
+**Architecture:** Same approach as Event Management and Appraisals: server-drawn section blocks (`blocks/section-*/` with block.json, render.php, edit.js, edit.asset.php, style.css), put together in `blocks/patterns/workshops.php`. The hero gains an optional second button; seven new sections are added (the intro became its own section during the build: its layout differs too much from the statement section to share it). The request form is a SureForms form, embedded by its ID.
 
 **Tech Stack:** WordPress blocks in plain PHP/JS (no build step), CSS with the tokens in `blocks/tokens.css`, Playwright against the local WordPress harness.
 
@@ -29,7 +29,7 @@
 
 ---
 
-### Task 1: Hero second button, statement tags
+### Task 1: Hero second button (statement tags moved to a new intro section, built with Task 3)
 
 **Files:**
 - Modify: `blocks/section-hero/{block.json,render.php,edit.js,style.css}`
