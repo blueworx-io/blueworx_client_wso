@@ -1,0 +1,150 @@
+/* The programme section: a dark band, a photograph down the left with a slanted blue edge, words on the right. */
+
+.wso-programme.wso-programme {
+	display: grid;
+	grid-template-columns: var(--photo-share-programme) minmax(0, 1fr);
+	align-items: center;
+	min-height: var(--programme-height);
+	padding: var(--space-9) var(--space-5) var(--space-9) 0;
+	border-bottom: var(--space-1) solid var(--color-primary);
+	background: var(--color-dark);
+	color: var(--color-on-primary);
+	isolation: isolate;
+	overflow: hidden;
+}
+
+.wso-programme.wso-programme--no-image {
+	padding-left: var(--space-5);
+}
+
+.wso-section .wso-programme__media {
+	position: absolute;
+	inset: 0 auto 0 0;
+	width: var(--photo-share-programme);
+}
+
+/* The blue edge behind the photograph's slanted right side. */
+.wso-section .wso-programme__media::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background: var(--color-primary);
+	clip-path: polygon(0 0, 97.5% 0, 79% 100%, 0 100%);
+}
+
+.wso-section .wso-programme__image {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	max-width: none;
+	object-fit: cover;
+	object-position: left center;
+	clip-path: polygon(0 0, 92.5% 0, 76% 100%, 0 100%);
+}
+
+.wso-section .wso-programme__body {
+	grid-column: 2;
+	position: relative;
+	max-width: var(--programme-text-width);
+	padding-left: var(--space-1);
+}
+
+.wso-programme--no-image .wso-programme__body {
+	grid-column: 1 / -1;
+	margin-inline: auto;
+}
+
+.wso-programme .wso-programme__eyebrow {
+	color: var(--color-accent);
+}
+
+.wso-section .wso-programme__heading {
+	margin: 0 0 var(--space-5);
+	color: var(--color-on-primary);
+	font-family: var(--font-heading);
+	font-size: var(--text-title);
+	font-weight: 700;
+	line-height: 1.25;
+	text-transform: uppercase;
+}
+
+.wso-section .wso-programme__text {
+	margin: 0 0 var(--space-4);
+	color: var(--color-on-dark);
+	font-size: var(--text-lg);
+	line-height: 1.6;
+}
+
+.wso-section .wso-programme__ticks {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-1) var(--space-5);
+	margin: 0 0 var(--space-6);
+	padding: 0;
+	list-style: none;
+}
+
+.wso-section .wso-programme__ticks li {
+	margin: 0;
+	color: var(--color-on-dark-soft);
+	font-size: var(--text-base);
+	line-height: 1.6;
+}
+
+.wso-section .wso-programme__ticks li::before {
+	content: "\2713";
+	margin-right: var(--space-2);
+	color: var(--color-accent);
+}
+
+.wso-section .wso-programme__action {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-4) var(--space-6);
+}
+
+.wso-section .wso-programme__note {
+	margin: 0;
+	color: var(--color-on-dark-soft);
+	font-size: var(--text-base);
+	line-height: 1.4;
+}
+
+/* Phones: the photograph sits on top, square-cut, and the words run the full width below it. */
+@media (max-width: 782px) {
+	.wso-programme.wso-programme {
+		grid-template-columns: minmax(0, 1fr);
+		padding: 0 var(--space-5) var(--space-8);
+	}
+
+	.wso-section .wso-programme__media {
+		position: relative;
+		inset: auto;
+		width: auto;
+		height: var(--photo-height-mobile);
+		margin: 0 calc(-1 * var(--space-5)) var(--space-7);
+	}
+
+	.wso-section .wso-programme__media::before {
+		display: none;
+	}
+
+	.wso-section .wso-programme__image {
+		clip-path: none;
+	}
+
+	.wso-section .wso-programme__body {
+		grid-column: 1;
+		padding-left: 0;
+	}
+
+	.wso-programme.wso-programme--no-image {
+		padding-top: var(--space-8);
+	}
+
+	.wso-section .wso-programme__heading {
+		font-size: var(--text-title-mobile);
+	}
+}

@@ -1,0 +1,80 @@
+/* The intro section: a large statement on the left; a rule, tags and a line of text on the right. */
+
+.wso-section .wso-intro__inner {
+	display: grid;
+	grid-template-columns: minmax(0, 54fr) minmax(0, 46fr);
+	align-items: start;
+}
+
+/* With only one side, it takes the whole width. */
+.wso-section .wso-intro__inner > :only-child {
+	grid-column: 1 / -1;
+}
+
+.wso-section .wso-intro__main {
+	padding-right: var(--space-7);
+}
+
+.wso-section .wso-intro__heading {
+	margin: 0;
+	color: var(--color-text);
+	font-family: var(--font-heading);
+	font-size: var(--text-intro-heading);
+	font-weight: 700;
+	line-height: 1.2;
+}
+
+/* Bold words are the blue ones. */
+.wso-section .wso-intro__heading strong,
+.wso-section .wso-intro__heading b {
+	color: var(--color-primary);
+	font-weight: 700;
+}
+
+.wso-section .wso-intro__side {
+	padding-top: var(--space-6);
+	border-top: var(--rule) solid var(--color-text);
+}
+
+.wso-section .wso-intro__tags {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-3) var(--space-3);
+	margin: 0 0 var(--space-5);
+	padding: 0;
+	list-style: none;
+}
+
+.wso-section .wso-intro__tags li {
+	margin: 0;
+	padding: var(--space-2) var(--space-5);
+	border: var(--rule) solid var(--color-primary);
+	border-radius: var(--radius-pill);
+	color: var(--color-text);
+	font-size: var(--text-md);
+	font-weight: 700;
+	line-height: 1.6;
+	text-transform: uppercase;
+}
+
+.wso-section .wso-intro__text {
+	margin: 0;
+	color: var(--color-muted);
+	font-size: var(--text-md);
+	line-height: 1.7;
+}
+
+@media (max-width: 782px) {
+	.wso-section .wso-intro__inner {
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-7);
+	}
+
+	.wso-section .wso-intro__main {
+		padding-right: 0;
+	}
+
+	.wso-section .wso-intro__heading {
+		font-size: var(--text-heading-mobile);
+	}
+}

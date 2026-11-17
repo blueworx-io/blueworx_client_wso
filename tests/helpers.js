@@ -325,4 +325,6 @@ module.exports = {
   createElementorPage,
   activateAcf,
   deactivateAcf,
+  activateWpOrgPlugin,
+  deactivateWpOrgPlugin,
 };

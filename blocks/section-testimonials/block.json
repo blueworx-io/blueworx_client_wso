@@ -1,0 +1,53 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "wso/section-testimonials",
+	"title": "Testimonials section",
+	"category": "design",
+	"icon": "format-quote",
+	"description": "One large featured quote, with further quotes in two columns below.",
+	"keywords": [
+		"testimonials",
+		"quotes",
+		"reviews",
+		"section"
+	],
+	"textdomain": "blueworx-client-wso",
+	"attributes": {
+		"align": {
+			"type": "string",
+			"default": "full"
+		},
+		"eyebrow": {
+			"type": "string",
+			"default": ""
+		},
+		"quotes": {
+			"type": "array",
+			"default": []
+		}
+	},
+	"supports": {
+		"html": false,
+		"align": [
+			"full"
+		],
+		"color": false,
+		"typography": false,
+		"spacing": false
+	},
+	"example": {
+		"attributes": {
+			"eyebrow": "From the clubs we have worked with",
+			"quotes": [
+				{
+					"quote": "A great workshop.",
+					"name": "A club"
+				}
+			]
+		}
+	},
+	"editorScript": "file:./edit.js",
+	"style": "file:./style.css",
+	"render": "file:./render.php"
+}

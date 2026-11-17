@@ -26,6 +26,13 @@ class BlueWorx_Blocks {
 		'section-options',
 		'section-cta',
 		'section-related',
+		'section-intro',
+		'section-catalogue',
+		'section-addons',
+		'section-programme',
+		'section-process',
+		'section-testimonials',
+		'section-request',
 	);
 
 	/**
@@ -75,7 +82,7 @@ class BlueWorx_Blocks {
 		wp_register_script(
 			'wso-blocks-editor',
 			$url . 'shared/editor.js',
-			array( 'wp-blocks', 'wp-block-editor', 'wp-components', 'wp-element', 'wp-i18n' ),
+			array( 'wp-blocks', 'wp-block-editor', 'wp-components', 'wp-element', 'wp-i18n', 'wp-server-side-render' ),
 			$ver,
 			true
 		);
@@ -252,6 +259,33 @@ class BlueWorx_Blocks {
 	 */
 	public static function text_value( $value ): string {
 		return is_string( $value ) || is_numeric( $value ) ? trim( (string) $value ) : '';
+	}
+
+	/**
+	 * A section's anchor as an id: lower case, hyphens, nothing else. Empty when not given.
+	 *
+	 * @param mixed $value Attribute value.
+	 * @return string
+	 */
+	public static function anchor( $value ): string {
+		return sanitize_title( self::text_value( $value ) );
+	}
+
+	/**
+	 * Wrapper attributes for a section: its classes, and its anchor as the id when it has one.
+	 *
+	 * @param string $classes The section's classes.
+	 * @param mixed  $anchor  The anchor attribute.
+	 * @return string
+	 */
+	public static function wrapper( string $classes, $anchor = '' ): string {
+		$extra = array( 'class' => $classes );
+		$id    = self::anchor( $anchor );
+		if ( '' !== $id ) {
+			$extra['id'] = $id;
+		}
+
+		return get_block_wrapper_attributes( $extra );
 	}
 
 	/**

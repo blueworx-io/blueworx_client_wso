@@ -1,0 +1,147 @@
+/* The request section: a dark band with a faint slanted panel, words on the left, the form on the right behind a yellow rule. */
+
+.wso-request.wso-request {
+	border-bottom: var(--space-1) solid var(--color-primary);
+	background: var(--color-ink);
+	background: linear-gradient(to right, var(--color-ink), var(--color-request-end));
+	color: var(--color-on-primary);
+	isolation: isolate;
+	overflow: hidden;
+}
+
+/* The slanted lighter panel on the right, behind the form. */
+.wso-section.wso-request::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: 0;
+	background: var(--color-primary);
+	opacity: 0.25;
+	clip-path: polygon(84.5% 0, 100% 0, 100% 100%, 70% 100%);
+	pointer-events: none;
+}
+
+.wso-section .wso-request__inner {
+	position: relative;
+	z-index: 1;
+	display: grid;
+	grid-template-columns: minmax(0, 54fr) minmax(0, 46fr);
+	align-items: start;
+}
+
+/* With only one side, it takes the whole width. */
+.wso-section .wso-request__inner > :only-child {
+	grid-column: 1 / -1;
+}
+
+.wso-section .wso-request__main {
+	padding-right: var(--space-7);
+}
+
+.wso-request .wso-request__eyebrow {
+	color: var(--color-accent);
+}
+
+.wso-section .wso-request__heading {
+	margin: 0 0 var(--space-5);
+	color: var(--color-on-primary);
+	font-family: var(--font-heading);
+	font-size: var(--text-heading);
+	font-weight: 700;
+	line-height: 1.1;
+	text-transform: uppercase;
+}
+
+.wso-section .wso-request__text {
+	max-width: 24em;
+	margin: 0;
+	color: var(--color-on-dark);
+	font-size: var(--text-intro);
+	line-height: 1.65;
+}
+
+.wso-section .wso-request__form {
+	padding-left: var(--space-6);
+	border-left: var(--space-1) solid var(--color-accent);
+}
+
+/*
+ * SureForms' own form, restyled to the design inside this section only: white labels, pill fields on a
+ * faint fill, and the blue button. SureForms reads its colours from these settings first.
+ */
+.wso-section .wso-request__form .srfm-form-container,
+.wso-section .wso-request__form .srfm-form {
+	--srfm-color-scheme-primary: var(--color-primary);
+	--srfm-color-scheme-text: var(--color-on-primary);
+	--srfm-color-input-label: var(--color-on-primary);
+	--srfm-color-input-text: var(--color-on-primary);
+	--srfm-color-input-placeholder: var(--color-field-placeholder);
+	--srfm-color-input-background: var(--color-field);
+	--srfm-color-input-border: var(--color-field-border);
+	--srfm-input-field-border-radius: var(--radius-pill);
+	--srfm-btn-border-radius: var(--radius-pill);
+	margin: 0;
+	padding: 0;
+	background: none;
+	box-shadow: none;
+	font-family: var(--font-body);
+}
+
+.wso-section .wso-request__form :is(label, .srfm-block-label) {
+	color: var(--color-on-primary);
+	font-family: var(--font-body);
+	font-size: var(--text-sm);
+	font-weight: 700;
+}
+
+.wso-section .wso-request__form :is(input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]), select, textarea) {
+	min-height: 52px;
+	padding: var(--space-3) var(--space-5);
+	border: var(--hairline) solid var(--color-field-border);
+	border-radius: var(--radius-pill);
+	background: var(--color-field);
+	color: var(--color-on-primary);
+	font-family: var(--font-body);
+	font-size: var(--text-base);
+}
+
+.wso-section .wso-request__form textarea {
+	border-radius: var(--space-5);
+}
+
+.wso-section .wso-request__form :is(input, textarea)::placeholder {
+	color: var(--color-field-placeholder);
+	opacity: 1;
+}
+
+.wso-section .wso-request__form :is(button[type="submit"], input[type="submit"], .srfm-submit-button) {
+	min-height: 52px;
+	padding: var(--space-3) var(--space-7);
+	border: 0;
+	border-radius: var(--radius-pill);
+	background: var(--color-primary);
+	color: var(--color-on-primary);
+	font-family: var(--font-body);
+	font-size: var(--text-base);
+	font-weight: var(--weight-normal);
+	text-transform: uppercase;
+}
+
+@media (max-width: 782px) {
+	.wso-section .wso-request__inner {
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-7);
+	}
+
+	.wso-section .wso-request__main {
+		padding-right: 0;
+	}
+
+	.wso-section .wso-request__heading {
+		font-size: var(--text-heading-mobile);
+	}
+
+	.wso-section .wso-request__form {
+		padding-left: var(--space-5);
+	}
+}

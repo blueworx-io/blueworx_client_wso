@@ -71,4 +71,20 @@
 	--rule: 2px;
 	--hairline: 1px;
 	--radius-pill: 999px;
+
+	/* Workshops page (Figma file ezeOEATd6XxX8UtPM0rQOw). */
+	--color-hairline: #e1e5ee;
+	--color-request-end: #1b2149;
+	--color-field: rgba(255, 255, 255, 0.08);
+	--color-field-border: rgba(255, 255, 255, 0.25);
+	--color-field-placeholder: #8d96b8;
+	--text-intro-heading: 40px;
+	--text-quote: 36px;
+	--text-quote-mark: 120px;
+	--text-step-title: 22px;
+	--text-addon-title: 20px;
+	--quote-indent: 104px;
+	--photo-share-programme: 37%;
+	--programme-height: 543px;
+	--programme-text-width: 600px;
 }
