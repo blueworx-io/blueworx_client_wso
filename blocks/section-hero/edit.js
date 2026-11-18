@@ -30,6 +30,12 @@
 					url: a.buttonUrl,
 					onChange: function ( v ) { set( { buttonLabel: v.text, buttonUrl: v.url } ); },
 				} ),
+				wsoBlocks.linkControl( {
+					label: __( 'Second button', D ),
+					text: a.buttonTwoLabel,
+					url: a.buttonTwoUrl,
+					onChange: function ( v ) { set( { buttonTwoLabel: v.text, buttonTwoUrl: v.url } ); },
+				} ),
 				wsoBlocks.imageControl( {
 					label: __( 'Image', D ),
 					id: a.imageId,
@@ -74,8 +80,17 @@
 						allowedFormats: [ 'core/bold', 'core/italic', 'core/link' ],
 						onChange: function ( v ) { set( { text: v } ); },
 					} ),
-					a.buttonLabel && a.buttonUrl
-						? el( 'span', { className: 'wso-button wso-hero__button' }, a.buttonLabel )
+					( a.buttonLabel && a.buttonUrl ) || ( a.buttonTwoLabel && a.buttonTwoUrl )
+						? el(
+							'div',
+							{ className: 'wso-hero__buttons' },
+							a.buttonLabel && a.buttonUrl
+								? el( 'span', { className: 'wso-button wso-hero__button' }, a.buttonLabel )
+								: null,
+							a.buttonTwoLabel && a.buttonTwoUrl
+								? el( 'span', { className: 'wso-button wso-button--outline wso-hero__button' }, a.buttonTwoLabel )
+								: null
+						)
 						: null
 				)
 			)

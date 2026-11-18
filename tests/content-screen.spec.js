@@ -33,13 +33,14 @@ test('the Content screen links through to editing the page’s content', async (
   await expect(page.locator('#blueworx-field-hero_title_line_1')).toBeVisible();
 });
 
-// The Event Management and Appraisals pages are not shortcodes: they are
+// The Event Management, Appraisals and Workshops pages are not shortcodes: they are
 // layouts filled in once and then edited in the page editor. The Content
 // screen offers them as a starting point and lists the pages already made.
 
 const LAYOUTS = [
   { key: 'event-management', label: 'Event Management page', title: 'Event Management', heading: 'EVENT MANAGEMENT' },
   { key: 'appraisals', label: 'Appraisals page', title: 'Appraisals', heading: 'APPRAISALS' },
+  { key: 'workshops', label: 'Workshops page', title: 'Workshops', heading: 'WORKSHOPS' },
 ];
 
 test('the Content screen offers each page layout with a way to start a page from it', async ({ page }) => {

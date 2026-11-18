@@ -1,0 +1,77 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "wso/section-catalogue",
+	"title": "Catalogue section",
+	"category": "design",
+	"icon": "grid-view",
+	"description": "A heading and a grid of cards, each with a number, level, title, details, price and button.",
+	"keywords": [
+		"catalogue",
+		"cards",
+		"workshops",
+		"pricing",
+		"section"
+	],
+	"textdomain": "blueworx-client-wso",
+	"attributes": {
+		"align": {
+			"type": "string",
+			"default": "full"
+		},
+		"anchor": {
+			"type": "string",
+			"default": ""
+		},
+		"eyebrow": {
+			"type": "string",
+			"default": ""
+		},
+		"heading": {
+			"type": "string",
+			"default": ""
+		},
+		"text": {
+			"type": "string",
+			"default": ""
+		},
+		"note": {
+			"type": "string",
+			"default": ""
+		},
+		"items": {
+			"type": "array",
+			"default": []
+		}
+	},
+	"supports": {
+		"html": false,
+		"align": [
+			"full"
+		],
+		"color": false,
+		"typography": false,
+		"spacing": false
+	},
+	"example": {
+		"attributes": {
+			"eyebrow": "Step 1",
+			"heading": "Choose your workshop",
+			"items": [
+				{
+					"number": "01",
+					"level": "CORE",
+					"title": "Match Management",
+					"text": "Controlling a match.",
+					"details": "Duration | TBC",
+					"price": "Price to be confirmed",
+					"buttonLabel": "Request this workshop",
+					"buttonUrl": "#request"
+				}
+			]
+		}
+	},
+	"editorScript": "file:./edit.js",
+	"style": "file:./style.css",
+	"render": "file:./render.php"
+}

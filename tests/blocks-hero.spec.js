@@ -62,6 +62,37 @@ test.describe('Hero section block', () => {
     await expect(hero.getByRole('link', { name: 'Request a quote' })).toHaveAttribute('href', 'https://example.com/quote');
   });
 
+  test('draws a second, outlined button beside the first', async ({ page }) => {
+    const slug = 'blocks-hero-twobuttons';
+    createPageWithBlocks(
+      slug,
+      'Two buttons',
+      blockMarkup('wso/section-hero', { ...WORDS, buttonTwoLabel: 'Build a custom programme', buttonTwoUrl: '#custom-programme' })
+    );
+    try {
+      await page.goto(`/${slug}/`);
+      const buttons = page.locator('.wp-block-wso-section-hero .wso-button');
+      await expect(buttons).toHaveCount(2);
+      const second = buttons.nth(1);
+      await expect(second).toHaveText('Build a custom programme');
+      await expect(second).toHaveAttribute('href', '#custom-programme');
+      await expect(second).toHaveClass(/wso-button--outline/);
+    } finally {
+      deletePageBySlug(slug);
+    }
+  });
+
+  test('draws no second button without both label and address', async ({ page }) => {
+    const slug = 'blocks-hero-halfsecond';
+    createPageWithBlocks(slug, 'Half second', blockMarkup('wso/section-hero', { ...WORDS, buttonTwoLabel: 'Go' }));
+    try {
+      await page.goto(`/${slug}/`);
+      await expect(page.locator('.wp-block-wso-section-hero .wso-button')).toHaveCount(1);
+    } finally {
+      deletePageBySlug(slug);
+    }
+  });
+
   test('draws no button without both label and address', async ({ page }) => {
     const slug = 'blocks-hero-nobutton';
     createPageWithBlocks(slug, 'No button', blockMarkup('wso/section-hero', { heading: 'Hi', buttonLabel: 'Go' }));

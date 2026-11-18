@@ -1,0 +1,135 @@
+/* Testimonials: one large quote with a yellow quote mark, then further quotes in two columns under rules. */
+
+.wso-testimonials.wso-testimonials {
+	border-bottom: var(--space-1) solid var(--color-primary);
+}
+
+.wso-section .wso-testimonials__quote {
+	margin: 0;
+	padding: 0;
+}
+
+.wso-section .wso-testimonials__words {
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	quotes: none;
+}
+
+.wso-section .wso-testimonials__words p {
+	margin: 0;
+	color: var(--color-muted);
+	font-size: var(--text-md);
+	line-height: 1.7;
+}
+
+/* The featured quote: large and bold, set in from a big yellow quote mark. */
+.wso-section .wso-testimonials__quote--featured {
+	position: relative;
+	padding-left: var(--quote-indent);
+}
+
+.wso-section .wso-testimonials__quote--featured::before {
+	content: "\201C";
+	position: absolute;
+	top: 0;
+	left: 0;
+	color: var(--color-accent);
+	font-size: var(--text-quote-mark);
+	font-weight: 700;
+	line-height: 0.8;
+}
+
+.wso-section .wso-testimonials__quote--featured .wso-testimonials__words p {
+	color: var(--color-text);
+	font-family: var(--font-heading);
+	font-size: var(--text-quote);
+	font-weight: 700;
+	line-height: 1.28;
+}
+
+.wso-section .wso-testimonials__quote--long .wso-testimonials__words p {
+	font-size: var(--text-intro);
+	line-height: 1.72;
+}
+
+.wso-section .wso-testimonials__by {
+	display: flex;
+	align-items: center;
+	gap: var(--space-4);
+	margin-top: var(--space-5);
+}
+
+.wso-section .wso-testimonials__quote--featured .wso-testimonials__by {
+	margin-top: var(--space-6);
+}
+
+.wso-section .wso-testimonials__logo {
+	flex: none;
+	width: 40px;
+	height: 40px;
+	max-width: none;
+	border-radius: 50%;
+	object-fit: cover;
+}
+
+.wso-section .wso-testimonials__quote--featured .wso-testimonials__logo {
+	width: 48px;
+	height: 48px;
+}
+
+.wso-section .wso-testimonials__name {
+	display: block;
+	color: var(--color-text);
+	font-size: var(--text-base);
+	font-style: normal;
+	font-weight: 700;
+	line-height: 1.4;
+}
+
+.wso-section .wso-testimonials__quote--featured .wso-testimonials__name {
+	font-size: var(--text-md);
+}
+
+.wso-section .wso-testimonials__role {
+	display: block;
+	color: var(--color-muted);
+	font-size: var(--text-sm);
+	line-height: 1.4;
+}
+
+.wso-section .wso-testimonials__more {
+	display: grid;
+	grid-template-columns: minmax(0, 55.5fr) minmax(0, 44.5fr);
+	gap: var(--space-8) var(--space-8);
+	align-items: start;
+	margin-top: var(--space-9);
+}
+
+.wso-section .wso-testimonials__column {
+	display: grid;
+	gap: var(--space-7);
+}
+
+.wso-section .wso-testimonials__more .wso-testimonials__quote {
+	padding-top: var(--space-6);
+	border-top: var(--rule) solid var(--color-text);
+}
+
+@media (max-width: 782px) {
+	.wso-section .wso-testimonials__quote--featured {
+		padding-left: 0;
+		padding-top: var(--space-8);
+	}
+
+	.wso-section .wso-testimonials__quote--featured .wso-testimonials__words p {
+		font-size: var(--text-2xl);
+	}
+
+	.wso-section .wso-testimonials__more {
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-7);
+		margin-top: var(--space-8);
+	}
+}

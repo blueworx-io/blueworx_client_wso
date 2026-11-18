@@ -150,3 +150,9 @@
 		);
 	}
 }
+
+.wso-section .wso-hero__buttons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-4);
+}
