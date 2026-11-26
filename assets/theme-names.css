@@ -1,0 +1,61 @@
+/*
+ * The theme's named colours, fonts and text sizes, for a site still on this plugin rather than the
+ * BlueWorx theme. Sections only ever use these names (var(--color-primary) and friends) and never
+ * type a colour, font or size of their own, so moving the site to the theme means deleting this file.
+ *
+ * It is the only place in the plugin that defines them. Scoped to the sections themselves (and
+ * :where keeps specificity at zero) so nothing reaches the rest of the site.
+ * Values come from the WSO product page designs in Figma (files IaM3evRwHu0FvMJJq6J4OI and
+ * ezeOEATd6XxX8UtPM0rQOw).
+ */
+:where([class*="wp-block-wso-section-"]) {
+	--color-primary: #23aaff;
+	--color-accent: #f4e725;
+	--color-text: #011d3e;
+	--color-muted: #4a4a4a;
+	--color-background: #fff;
+	--color-surface: #f0f3f8;
+	--color-dark: #011d3e;
+	--color-ink: #070c22;
+	--color-on-dark: #e6e6e6;
+	--color-on-primary: #fff;
+	--color-on-dark-soft: #cfd3e2;
+	--color-on-dark-faint: #9aa3c4;
+	--color-plus: #0f6cb0;
+	--color-note: #2b3550;
+	--color-hairline: #e1e5ee;
+	--color-request-end: #1b2149;
+	--color-field: rgba(255, 255, 255, 0.08);
+	--color-field-border: rgba(255, 255, 255, 0.25);
+	--color-field-placeholder: #8d96b8;
+
+	--font-heading: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+	--font-body: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+
+	--text-xs: 13px;
+	--text-sm: 14px;
+	--text-base: 15px;
+	--text-md: 16px;
+	--text-lg: 17px;
+	--text-intro: 18px;
+	--text-xl: 26px;
+	--text-stat: 64px;
+	--text-2xl: 28px;
+	--text-heading: 44px;
+	--text-hero: 56px;
+	--text-display: 96px;
+	--text-heading-lg: 48px;
+	--text-stat-label: 24px;
+	--text-title: 32px;
+	--text-price: 36px;
+	--text-hero-mobile: 34px;
+	--text-heading-mobile: 28px;
+	--text-heading-lg-mobile: 34px;
+	--text-display-mobile: 72px;
+	--text-title-mobile: 26px;
+	--text-intro-heading: 40px;
+	--text-quote: 36px;
+	--text-quote-mark: 120px;
+	--text-step-title: 22px;
+	--text-addon-title: 20px;
+}

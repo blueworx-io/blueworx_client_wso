@@ -35,8 +35,9 @@
 			"default": ""
 		},
 		"ticks": {
-			"type": "string",
-			"default": ""
+			"type": [ "array", "string" ],
+			"items": { "type": "string" },
+			"default": []
 		},
 		"buttonLabel": {
 			"type": "string",
@@ -76,7 +77,7 @@
 		"attributes": {
 			"eyebrow": "Custom programme",
 			"heading": "Need a programme built around you?",
-			"ticks": "Referee workshops"
+			"ticks": [ "Referee workshops" ]
 		}
 	},
 	"editorScript": "file:./edit.js",

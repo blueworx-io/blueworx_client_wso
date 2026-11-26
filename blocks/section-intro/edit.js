@@ -20,9 +20,17 @@
 					{ key: 'eyebrow', label: __( 'Eyebrow', D ) },
 					{ key: 'heading', label: __( 'Heading', D ), multiline: true, help: __( 'Words in <strong></strong> show in blue.', D ) },
 					{ key: 'tagsLabel', label: __( 'Tags label', D ) },
-					{ key: 'tags', label: __( 'Tags (one per line)', D ), multiline: true },
 					{ key: 'text', label: __( 'Text', D ), multiline: true },
 				],
+			} ),
+			wsoBlocks.textListControl( {
+				key: 'tags',
+				label: __( 'Tags', D ),
+				itemLabel: __( 'Tag', D ),
+				addLabel: __( 'Add tag', D ),
+				items: a.tags,
+				max: 10,
+				onChange: function ( v ) { set( { tags: v } ); },
 			} ),
 		];
 	} );

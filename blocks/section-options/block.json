@@ -33,17 +33,17 @@
 				"title": "In-Person Appraisals",
 				"intro": "Face-to-face appraisals allow the appraiser to fully understand each match.",
 				"stepsHeading": "How it works",
-				"steps": "A WSO appraiser visits an event.\nWSO will offer feedback.",
+				"steps": [ "A WSO appraiser visits an event.", "WSO will offer feedback." ],
 				"costLabel": "Cost",
 				"costNote": "per appraiser per day",
-				"prices": "$300"
+				"prices": [ { "label": "", "amount": "$300" } ]
 			},
 			"optionTwo": {
 				"title": "Online Appraisals",
 				"intro": "This service is designed for those who need appraisals.",
 				"costLabel": "Cost",
 				"costNote": "per online appraisal",
-				"prices": "Tier 1 | $100\nTier 2 | $80"
+				"prices": [ { "label": "Tier 1", "amount": "$100" }, { "label": "Tier 2", "amount": "$80" } ]
 			}
 		}
 	},

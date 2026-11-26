@@ -31,8 +31,8 @@
 			"heading": "One fee. A complete package.",
 			"text": "WSO offers a complete package for a single fee.",
 			"steps": [
-				{ "title": "Tell us about your event", "text": "Share your event details.", "ticks": "" },
-				{ "title": "One fee covers the officiating", "text": "The single fee includes:", "ticks": "Referee Fees\nTravel and Expenses" }
+				{ "title": "Tell us about your event", "text": "Share your event details.", "ticks": [] },
+				{ "title": "One fee covers the officiating", "text": "The single fee includes:", "ticks": [ "Referee Fees", "Travel and Expenses" ] }
 			]
 		}
 	},

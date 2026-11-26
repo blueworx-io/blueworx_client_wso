@@ -18,8 +18,8 @@ $wso_note      = BlueWorx_Blocks::text_value( $attributes['note'] ?? '' );
 $wso_image_url = BlueWorx_Blocks::text_value( $attributes['imageUrl'] ?? '' );
 $wso_image_alt = BlueWorx_Blocks::text_value( $attributes['imageAlt'] ?? '' );
 
-// One tick per line; blank lines are skipped.
-$wso_ticks = BlueWorx_Blocks::lines( $attributes['ticks'] ?? '' );
+// The ticked items are a list; blank ones are skipped. A page saved with one on each line reads the same.
+$wso_ticks = BlueWorx_Blocks::text_list( $attributes['ticks'] ?? array() );
 
 $wso_has_button = '' !== $wso_label && '' !== $wso_url;
 

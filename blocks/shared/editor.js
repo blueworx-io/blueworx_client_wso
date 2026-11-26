@@ -11,10 +11,63 @@
 	var be = wp.blockEditor;
 	var D = 'blueworx-client-wso';
 
-	// A list of objects edited in the sidebar: add, remove, move up, move down.
-	function listControl( o ) {
+	// Any line ending PHP's line-ending match knows: CRLF, LF, CR, vertical tab, form feed, NEL, line and paragraph separators.
+	var LINE_ENDINGS = new RegExp( '\r\n|[\n\r\v\f' + String.fromCharCode( 0x85, 0x2028, 0x2029 ) + ']' );
+
+	function isText( v ) { return typeof v === 'string' || typeof v === 'number'; }
+
+	// A list of words, from what is saved: a list, or (on a page saved before lists existed) one text with an
+	// item on each line. Same reading as BlueWorx_Blocks::text_list(), except that blank rows in a list are kept
+	// so a row someone has just added stays on screen while they type in it.
+	function toWords( value ) {
+		if ( Array.isArray( value ) ) {
+			return value.map( function ( v ) { return isText( v ) ? String( v ) : ''; } );
+		}
+		if ( typeof value === 'string' ) {
+			return value.split( LINE_ENDINGS ).map( function ( t ) { return t.trim(); } ).filter( function ( t ) { return t !== ''; } );
+		}
+		return [];
+	}
+
+	// A list of pairs (a tier and its price), from what is saved: a list of objects, or one text with a
+	// "First | Second" line for each. A legacy line with no bar goes in the key at `bare` (0 or 1).
+	function toPairs( value, keys, bare ) {
+		if ( Array.isArray( value ) ) {
+			return value.map( function ( raw ) {
+				var pair = {};
+				keys.forEach( function ( k ) { pair[ k ] = raw && isText( raw[ k ] ) ? String( raw[ k ] ) : ''; } );
+				return pair;
+			} );
+		}
+		return toWords( value ).map( function ( line ) {
+			var pair = {};
+			var bar = line.indexOf( '|' );
+			keys.forEach( function ( k ) { pair[ k ] = ''; } );
+			if ( bar === -1 ) {
+				pair[ keys[ bare || 0 ] ] = line;
+			} else {
+				pair[ keys[ 0 ] ] = line.slice( 0, bar ).trim();
+				pair[ keys[ 1 ] ] = line.slice( bar + 1 ).trim();
+			}
+			return pair;
+		} );
+	}
+
+	function blankFor( fields ) {
+		var blank = {};
+		fields.forEach( function ( f ) { blank[ f.key ] = 'list' === f.type || 'pairs' === f.type ? [] : ''; } );
+		return blank;
+	}
+
+	// The rows of a list edited in the sidebar, as a list of elements: each row's fields, then move up, move down
+	// and remove, and an add button. o.min and o.max say how many rows there may be (the add button stops at the
+	// most, the remove buttons at the least). A field of type 'list' holds a list of words inside the row, and one
+	// of type 'pairs' a list of { fields } pairs, each edited the same way.
+	function listBody( o ) {
 		var items = Array.isArray( o.items ) ? o.items : [];
 		var fields = o.fields || [];
+		var min = o.min || 0;
+		var max = o.max || 0;
 
 		function update( next ) { o.onChange( next ); }
 		function change( i, key, value ) {
@@ -35,82 +88,155 @@
 			update( next );
 		}
 		function add() {
-			var blank = {};
-			fields.forEach( function ( f ) { blank[ f.key ] = ''; } );
-			update( items.concat( [ blank ] ) );
+			if ( max && items.length >= max ) { return; }
+			update( items.concat( [ blankFor( fields ) ] ) );
 		}
+		function canRemove() { return items.length > min; }
 
-		return el(
-			c.PanelBody,
-			{ title: o.label, initialOpen: false },
-			items.map( function ( item, i ) {
-				return el(
-					'div',
-					{ key: i, style: { marginBottom: '16px', paddingBottom: '12px', borderBottom: '1px solid #ddd' } },
-					fields.map( function ( f ) {
-						// An image field writes imageId, imageUrl and imageAlt on the item.
-						if ( 'image' === f.type ) {
-							return el(
-								'div',
-								{ key: f.key, style: { margin: '8px 0' } },
-								el( 'p', { style: { margin: '0 0 4px' } }, f.label ),
-								el( be.MediaUploadCheck, null,
-									el( be.MediaUpload, {
-										allowedTypes: [ 'image' ],
-										onSelect: function ( m ) {
-											update( items.map( function ( it, n ) {
-												return n === i ? Object.assign( {}, it, { imageId: m.id, imageUrl: m.url, imageAlt: m.alt || '' } ) : it;
-											} ) );
-										},
-										render: function ( p ) {
-											return el( c.Button, { variant: 'secondary', size: 'small', onClick: p.open }, item.imageUrl ? __( 'Change image', D ) : __( 'Choose image', D ) );
-										},
-									} )
-								),
-								item.imageUrl ? el( 'img', { src: item.imageUrl, alt: '', style: { display: 'block', width: '48px', margin: '8px 0' } } ) : null,
-								item.imageUrl ? el( c.Button, {
-									size: 'small',
-									variant: 'tertiary',
-									isDestructive: true,
-									onClick: function () {
+		var rows = items.map( function ( item, i ) {
+			return el(
+				'div',
+				{ key: i, className: 'wso-list__row', role: 'group', 'aria-label': ( o.itemLabel || __( 'Item', D ) ) + ' ' + ( i + 1 ), style: { marginBottom: '16px', paddingBottom: '12px', borderBottom: '1px solid #ddd' } },
+				fields.map( function ( f ) {
+					// A list of words inside the row.
+					if ( 'list' === f.type ) {
+						return el(
+							'div',
+							{ key: f.key, style: { margin: '8px 0' } },
+							el( 'p', { style: { margin: '0 0 4px', fontWeight: 600 } }, f.label ),
+							textListBody( {
+								items: item[ f.key ],
+								itemLabel: f.itemLabel || f.label,
+								addLabel: f.addLabel,
+								min: f.min,
+								max: f.max,
+								onChange: function ( v ) { change( i, f.key, v ); },
+							} )
+						);
+					}
+					// A list of pairs inside the row.
+					if ( 'pairs' === f.type ) {
+						var keys = f.fields.map( function ( x ) { return x.key; } );
+						return el(
+							'div',
+							{ key: f.key, style: { margin: '8px 0' } },
+							el( 'p', { style: { margin: '0 0 4px', fontWeight: 600 } }, f.label ),
+							listBody( {
+								items: toPairs( item[ f.key ], keys, f.bare ),
+								fields: f.fields,
+								itemLabel: f.itemLabel || f.label,
+								addLabel: f.addLabel,
+								min: f.min,
+								max: f.max,
+								onChange: function ( v ) { change( i, f.key, v ); },
+							} )
+						);
+					}
+					// An image field writes imageId, imageUrl and imageAlt on the item.
+					if ( 'image' === f.type ) {
+						return el(
+							'div',
+							{ key: f.key, style: { margin: '8px 0' } },
+							el( 'p', { style: { margin: '0 0 4px' } }, f.label ),
+							el( be.MediaUploadCheck, null,
+								el( be.MediaUpload, {
+									allowedTypes: [ 'image' ],
+									onSelect: function ( m ) {
 										update( items.map( function ( it, n ) {
-											return n === i ? Object.assign( {}, it, { imageId: 0, imageUrl: '', imageAlt: '' } ) : it;
+											return n === i ? Object.assign( {}, it, { imageId: m.id, imageUrl: m.url, imageAlt: m.alt || '' } ) : it;
 										} ) );
 									},
-								}, __( 'Remove image', D ) ) : null,
-								el( c.TextControl, {
-									__nextHasNoMarginBottom: true,
-									label: __( 'Image description (alt text)', D ),
-									value: item.imageAlt || '',
-									onChange: function ( v ) { change( i, 'imageAlt', v ); },
+									render: function ( p ) {
+										return el( c.Button, { variant: 'secondary', size: 'small', onClick: p.open }, item.imageUrl ? __( 'Change image', D ) : __( 'Choose image', D ) );
+									},
 								} )
-							);
-						}
-						var Field = f.multiline ? c.TextareaControl : c.TextControl;
-						return el( Field, {
-							key: f.key,
-							__nextHasNoMarginBottom: true,
-							label: f.label,
-							value: item[ f.key ] || '',
-							onChange: function ( v ) { change( i, f.key, v ); },
-						} );
-					} ),
-					el(
-						'div',
-						{ style: { display: 'flex', gap: '4px', marginTop: '8px' } },
-						el( c.Button, { size: 'small', variant: 'secondary', disabled: i === 0, onClick: function () { move( i, -1 ); } }, __( 'Move up', D ) ),
-						el( c.Button, { size: 'small', variant: 'secondary', disabled: i === items.length - 1, onClick: function () { move( i, 1 ); } }, __( 'Move down', D ) ),
-						el( c.Button, {
-							size: 'small',
-							isDestructive: true,
-							variant: 'tertiary',
-							onClick: function () { update( items.filter( function ( _, n ) { return n !== i; } ) ); },
-						}, __( 'Remove', D ) )
-					)
-				);
-			} ),
-			el( c.Button, { variant: 'primary', onClick: add }, o.addLabel || __( 'Add', D ) )
-		);
+							),
+							item.imageUrl ? el( 'img', { src: item.imageUrl, alt: '', style: { display: 'block', width: '48px', margin: '8px 0' } } ) : null,
+							item.imageUrl ? el( c.Button, {
+								size: 'small',
+								variant: 'tertiary',
+								isDestructive: true,
+								onClick: function () {
+									update( items.map( function ( it, n ) {
+										return n === i ? Object.assign( {}, it, { imageId: 0, imageUrl: '', imageAlt: '' } ) : it;
+									} ) );
+								},
+							}, __( 'Remove image', D ) ) : null,
+							el( c.TextControl, {
+								__nextHasNoMarginBottom: true,
+								label: __( 'Image description (alt text)', D ),
+								value: item.imageAlt || '',
+								onChange: function ( v ) { change( i, 'imageAlt', v ); },
+							} )
+						);
+					}
+					var Field = f.multiline ? c.TextareaControl : c.TextControl;
+					return el( Field, {
+						key: f.key,
+						__nextHasNoMarginBottom: true,
+						label: f.label,
+						value: item[ f.key ] || '',
+						onChange: function ( v ) { change( i, f.key, v ); },
+					} );
+				} ),
+				el(
+					'div',
+					{ style: { display: 'flex', gap: '4px', marginTop: '8px' } },
+					el( c.Button, { size: 'small', variant: 'secondary', disabled: i === 0, onClick: function () { move( i, -1 ); } }, __( 'Move up', D ) ),
+					el( c.Button, { size: 'small', variant: 'secondary', disabled: i === items.length - 1, onClick: function () { move( i, 1 ); } }, __( 'Move down', D ) ),
+					el( c.Button, {
+						size: 'small',
+						isDestructive: true,
+						variant: 'tertiary',
+						disabled: ! canRemove(),
+						onClick: function () { update( items.filter( function ( _, n ) { return n !== i; } ) ); },
+					}, __( 'Remove', D ) )
+				)
+			);
+		} );
+
+		var atMax = !! max && items.length >= max;
+		return rows.concat( [
+			max ? el( 'p', { key: 'limit', className: 'description', style: { margin: '0 0 8px', fontSize: '12px' } }, atMax ? __( 'That is the most this list can hold.', D ) : __( 'This list can hold up to', D ) + ' ' + max + '.' ) : null,
+			el( c.Button, { key: 'add', variant: 'primary', disabled: atMax, onClick: add }, o.addLabel || __( 'Add', D ) ),
+		] );
+	}
+
+	// A list of objects edited in the sidebar: add, remove, move up, move down.
+	function listControl( o ) {
+		return el.apply( null, [ c.PanelBody, { title: o.label, initialOpen: false } ].concat( listBody( o ) ) );
+	}
+
+	// The rows of a list of words, one text box each. onChange gets the whole list as an array of strings.
+	function textListBody( o ) {
+		return listBody( {
+			items: toWords( o.items ).map( function ( t ) { return { text: t }; } ),
+			fields: [ { key: 'text', label: o.itemLabel || __( 'Item', D ) } ],
+			itemLabel: o.itemLabel,
+			addLabel: o.addLabel,
+			min: o.min,
+			max: o.max,
+			onChange: function ( rows ) { o.onChange( rows.map( function ( r ) { return r.text; } ) ); },
+		} );
+	}
+
+	// A sidebar panel holding a list of words (tags, ticked items, steps), however the page was saved.
+	function textListControl( o ) {
+		return el.apply( null, [ c.PanelBody, { title: o.label, initialOpen: !! o.open, key: o.key } ].concat( textListBody( o ) ) );
+	}
+
+	// A sidebar panel holding a list of pairs (a price tier and its amount): o.fields are the two text boxes.
+	function pairListControl( o ) {
+		var keys = o.fields.map( function ( f ) { return f.key; } );
+		return el.apply( null, [ c.PanelBody, { title: o.label, initialOpen: !! o.open, key: o.key } ].concat( listBody( {
+			items: toPairs( o.items, keys, o.bare ),
+			fields: o.fields,
+			itemLabel: o.itemLabel,
+			addLabel: o.addLabel,
+			min: o.min,
+			max: o.max,
+			onChange: o.onChange,
+		} ) ) );
 	}
 
 	// imageControl( { label, id, url, alt, onChange } ): id is optional (default 0). Picks an image from the media library;
@@ -211,6 +337,12 @@
 
 	window.wsoBlocks = {
 		listControl: listControl,
+		textListControl: textListControl,
+		pairListControl: pairListControl,
+		textListBody: textListBody,
+		listBody: listBody,
+		toWords: toWords,
+		toPairs: toPairs,
 		imageControl: imageControl,
 		linkControl: linkControl,
 		fieldsPanel: fieldsPanel,

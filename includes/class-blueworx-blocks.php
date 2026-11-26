@@ -60,6 +60,7 @@ class BlueWorx_Blocks {
 		add_filter( 'hello_elementor_page_title', array( $this, 'hide_theme_page_title' ) );
 		add_filter( 'default_content', array( $this, 'fill_new_page' ), 10, 2 );
 		add_filter( 'default_title', array( $this, 'title_new_page' ), 10, 2 );
+		add_filter( 'surerank_post_analyzer_content', array( $this, 'analyser_content' ), 10, 2 );
 	}
 
 	/**
@@ -77,7 +78,9 @@ class BlueWorx_Blocks {
 				null // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion -- Deliberately unversioned: Google serves its own cache headers and a ?ver= would only bust them.
 			);
 		}
-		wp_register_style( 'wso-block-tokens', $url . 'tokens.css', array( self::INTER_HANDLE ), $ver );
+		// The theme's names for colours, fonts and text sizes: the one file that defines them, so moving to the theme means deleting it.
+		wp_register_style( 'wso-theme-names', BLUEWORX_CLIENT_WSO_URL . 'assets/theme-names.css', array( self::INTER_HANDLE ), $ver );
+		wp_register_style( 'wso-block-tokens', $url . 'tokens.css', array( 'wso-theme-names' ), $ver );
 		wp_register_style( 'wso-block-section', $url . 'shared/section.css', array( 'wso-block-tokens' ), $ver );
 		wp_register_script(
 			'wso-blocks-editor',
@@ -315,14 +318,89 @@ class BlueWorx_Blocks {
 	}
 
 	/**
+	 * A list of words: an array of strings, as the editor's list field saves it. Each is trimmed, blanks
+	 * are dropped, and a "0" is kept. A page saved before the list field existed holds one string with an
+	 * item on each line, and that still reads as the same list, so nothing already built changes.
+	 *
+	 * @param mixed $value List attribute value.
+	 * @return string[]
+	 */
+	public static function text_list( $value ): array {
+		if ( is_string( $value ) ) {
+			return self::lines( $value );
+		}
+		if ( ! is_array( $value ) ) {
+			return array();
+		}
+
+		return array_values(
+			array_filter(
+				array_map( array( self::class, 'text_value' ), $value ),
+				static function ( $text ) {
+					return '' !== $text;
+				}
+			)
+		);
+	}
+
+	/**
+	 * A list of pairs, such as price tiers: an array of objects holding the two given keys, as the editor's
+	 * list field saves them. Items with neither field filled in are dropped. A page saved before the list
+	 * field existed holds one string with a "First | Second" line for each pair, and that still reads as the
+	 * same list; a line with no bar goes into the field at $bare.
+	 *
+	 * @param mixed    $value List attribute value.
+	 * @param string[] $keys  The two fields each pair holds.
+	 * @param int      $bare  Which of the two a legacy line with no "|" belongs in: 0 or 1.
+	 * @return array<int, array<string, string>>
+	 */
+	public static function pair_list( $value, array $keys, int $bare = 0 ): array {
+		$pairs = array();
+
+		if ( is_string( $value ) ) {
+			foreach ( self::lines( $value ) as $line ) {
+				$parts = explode( '|', $line, 2 );
+				$pair  = array_fill_keys( $keys, '' );
+				if ( isset( $parts[1] ) ) {
+					$pair[ $keys[0] ] = trim( $parts[0] );
+					$pair[ $keys[1] ] = trim( $parts[1] );
+				} else {
+					$pair[ $keys[ $bare ] ] = trim( $parts[0] );
+				}
+				$pairs[] = $pair;
+			}
+			return $pairs;
+		}
+
+		foreach ( is_array( $value ) ? $value : array() as $raw ) {
+			if ( ! is_array( $raw ) ) {
+				continue;
+			}
+			$pair = array();
+			foreach ( $keys as $key ) {
+				$pair[ $key ] = self::text_value( $raw[ $key ] ?? '' );
+			}
+			if ( '' !== implode( '', $pair ) ) {
+				$pairs[] = $pair;
+			}
+		}
+
+		return $pairs;
+	}
+
+	/**
 	 * Cleans a list attribute: a list of arrays holding exactly the given keys, each a trimmed string.
 	 * Skips anything that is not an array and items whose every field is empty.
 	 *
-	 * @param mixed    $value List attribute value.
-	 * @param string[] $keys  The fields each item holds.
+	 * A key named in $readers holds a list inside the item rather than one string, and is read by the callable
+	 * given for it (text_list() for a list of words), which returns an array.
+	 *
+	 * @param mixed                   $value   List attribute value.
+	 * @param string[]                $keys    The fields each item holds.
+	 * @param array<string, callable> $readers Reader for each field that holds a list.
 	 * @return array[]
 	 */
-	public static function list_items( $value, array $keys ): array {
+	public static function list_items( $value, array $keys, array $readers = array() ): array {
 		$items = array();
 		if ( ! is_array( $value ) ) {
 			return $items;
@@ -331,11 +409,18 @@ class BlueWorx_Blocks {
 			if ( ! is_array( $raw ) ) {
 				continue;
 			}
-			$item = array();
+			$item  = array();
+			$empty = true;
 			foreach ( $keys as $key ) {
-				$item[ $key ] = self::text_value( isset( $raw[ $key ] ) ? $raw[ $key ] : '' );
+				if ( isset( $readers[ $key ] ) ) {
+					$item[ $key ] = (array) call_user_func( $readers[ $key ], $raw[ $key ] ?? array() );
+					$empty        = $empty && ! $item[ $key ];
+				} else {
+					$item[ $key ] = self::text_value( isset( $raw[ $key ] ) ? $raw[ $key ] : '' );
+					$empty        = $empty && '' === $item[ $key ];
+				}
 			}
-			if ( '' !== implode( '', $item ) ) {
+			if ( ! $empty ) {
 				$items[] = $item;
 			}
 		}
@@ -413,11 +498,55 @@ class BlueWorx_Blocks {
 		}
 
 		$post = get_queried_object();
-		if ( $post instanceof WP_Post && has_block( 'wso/section-hero', $post ) ) {
+		if ( $post instanceof WP_Post && self::has_visible_hero( $post ) ) {
 			return false;
 		}
 
 		return $show;
+	}
+
+	/**
+	 * Whether a page holds a hero section that is shown. A hero hidden in the editor draws nothing, so the
+	 * page keeps its theme title as its main heading.
+	 *
+	 * @param WP_Post $post The page.
+	 * @return bool
+	 */
+	private static function has_visible_hero( WP_Post $post ): bool {
+		if ( ! has_block( 'wso/section-hero', $post ) ) {
+			return false;
+		}
+		foreach ( parse_blocks( $post->post_content ) as $block ) {
+			if ( 'wso/section-hero' === $block['blockName'] && false !== ( $block['attrs']['metadata']['blockVisibility'] ?? null ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Gives SureRank the words the page shows. The sections are drawn on the server and the page saves
+	 * only their block comments, which SureRank strips as markup, so its focus keyword check would find
+	 * no words at all. A section hidden in the editor is left out, as it is on the page.
+	 *
+	 * @param mixed $content The post content SureRank is about to read.
+	 * @param mixed $post    The post.
+	 * @return mixed
+	 */
+	public function analyser_content( $content, $post = null ) {
+		if ( ! is_string( $content ) || ! ( $post instanceof WP_Post ) || false === strpos( $content, '<!-- wp:wso/section-' ) ) {
+			return $content;
+		}
+
+		// The sections read the page they are drawn on, so the post is set while they draw and put back after.
+		$previous        = $GLOBALS['post'] ?? null;
+		$GLOBALS['post'] = $post; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Put back below.
+		try {
+			return do_blocks( $content );
+		} finally {
+			$GLOBALS['post'] = $previous; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Put back.
+		}
 	}
 
 	/**
@@ -453,7 +582,7 @@ class BlueWorx_Blocks {
 	 * @return string[]
 	 */
 	private static function style_handles(): array {
-		$handles = array( 'wso-block-tokens', 'wso-block-section' );
+		$handles = array( 'wso-theme-names', 'wso-block-tokens', 'wso-block-section' );
 		foreach ( WP_Block_Type_Registry::get_instance()->get_all_registered() as $name => $block_type ) {
 			if ( 0 === strpos( $name, 'wso/section-' ) ) {
 				$handles = array_merge( $handles, (array) $block_type->style_handles );

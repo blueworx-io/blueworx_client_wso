@@ -48,22 +48,22 @@ return BlueWorx_Blocks::block_markup(
 			array(
 				'title' => 'Tell us about your event',
 				'text'  => 'Share your event details and WSO will quote a single fee for your event.',
-				'ticks' => '',
+				'ticks' => array(),
 			),
 			array(
 				'title' => 'One fee covers the officiating',
 				'text'  => 'The single fee includes:',
-				'ticks' => "Referee Fees\nTravel and Expenses\nWSO Management",
+				'ticks' => array( 'Referee Fees', 'Travel and Expenses', 'WSO Management' ),
 			),
 			array(
 				'title' => 'WSO appoints your officiating team',
 				'text'  => 'WSO collaborates closely with you to appoint the best officiating team available for the event.',
-				'ticks' => '',
+				'ticks' => array(),
 			),
 			array(
 				'title' => 'You book the referees’ accommodation',
 				'text'  => 'This is the event’s only responsibility.',
-				'ticks' => '',
+				'ticks' => array(),
 			),
 		),
 		'imageUrl' => $wso_images . 'event-steps.jpg',

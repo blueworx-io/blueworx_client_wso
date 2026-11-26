@@ -16,30 +16,27 @@ $wso_image_alt = BlueWorx_Blocks::text_value( $attributes['imageAlt'] ?? '' );
 
 /**
  * One option read defensively: anything that is not an array is empty, every field is trimmed text.
- * Steps and prices become lists; a price line is "Label | Amount", split on the first bar only.
+ * Steps are a list of words and prices a list of tier and amount, as the editor's list fields save them;
+ * a page saved with one step or "Label | Amount" price on each line reads the same.
  */
 $wso_read_option = static function ( $raw ): array {
 	$raw    = is_array( $raw ) ? $raw : array();
 	$option = array();
-	foreach ( array( 'title', 'intro', 'detail', 'stepsHeading', 'steps', 'costLabel', 'costNote', 'prices', 'costText', 'asideHeading', 'asideText' ) as $key ) {
+	foreach ( array( 'title', 'intro', 'detail', 'stepsHeading', 'costLabel', 'costNote', 'costText', 'asideHeading', 'asideText' ) as $key ) {
 		$option[ $key ] = BlueWorx_Blocks::text_value( $raw[ $key ] ?? '' );
 	}
 
-	$option['steps'] = BlueWorx_Blocks::lines( $option['steps'] );
+	$option['steps'] = BlueWorx_Blocks::text_list( $raw['steps'] ?? array() );
 
-	$prices = array();
-	foreach ( BlueWorx_Blocks::lines( $option['prices'] ) as $line ) {
-		$bar    = strpos( $line, '|' );
-		$label  = false === $bar ? '' : trim( substr( $line, 0, $bar ) );
-		$amount = false === $bar ? $line : trim( substr( $line, $bar + 1 ) );
-		if ( '' !== $amount ) {
-			$prices[] = array(
-				'label'  => $label,
-				'amount' => $amount,
-			);
-		}
-	}
-	$option['prices'] = $prices;
+	// A price needs an amount; its tier label is optional.
+	$option['prices'] = array_values(
+		array_filter(
+			BlueWorx_Blocks::pair_list( $raw['prices'] ?? array(), array( 'label', 'amount' ), 1 ),
+			static function ( $price ) {
+				return '' !== $price['amount'];
+			}
+		)
+	);
 
 	return $option;
 };
