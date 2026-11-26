@@ -1,2 +1,4 @@
 [1127/000212.267:WARNING:net\spdy\spdy_session.cc:3187] Received HEADERS for invalid stream 1
 [1127/000212.269:WARNING:net\spdy\spdy_session.cc:3187] Received HEADERS for invalid stream 3
+[1127/001035.499:WARNING:net\spdy\spdy_session.cc:3187] Received HEADERS for invalid stream 1
+[1127/001035.500:WARNING:net\spdy\spdy_session.cc:3187] Received HEADERS for invalid stream 3

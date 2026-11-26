@@ -50,14 +50,20 @@ function setSettings(activeIds) {
 
 // Submits a form the way SureForms does, lets the queued job run, and returns
 // the bodies of the requests that would have gone to DataTalks.
-function submit(formId, data) {
+function submit(formId, data, hooks = 'accepted') {
   const out = wpEval(
     `$sent = array();
     add_filter( 'pre_http_request', function ( $pre, $args, $url ) use ( &$sent ) {
       $sent[] = array( 'url' => $url, 'body' => json_decode( $args['body'], true ) );
       return array( 'headers' => array(), 'body' => 'ok', 'response' => array( 'code' => 200, 'message' => 'OK' ), 'cookies' => array(), 'filename' => null );
     }, 10, 3 );
-    do_action( 'srfm_submission_accepted', 5, ${formId}, json_decode( ${JSON.stringify(JSON.stringify(data))}, true ) );
+    $fields = json_decode( ${JSON.stringify(JSON.stringify(data))}, true );
+    if ( in_array( ${JSON.stringify(hooks)}, array( 'accepted', 'both' ), true ) ) {
+      do_action( 'srfm_submission_accepted', 5, ${formId}, $fields );
+    }
+    if ( in_array( ${JSON.stringify(hooks)}, array( 'response', 'both' ), true ) ) {
+      do_action( 'srfm_form_submit', array( 'success' => true, 'form_id' => ${formId}, 'entry_id' => 5, 'data' => $fields ) );
+    }
     foreach ( _get_cron_array() as $time => $events ) {
       foreach ( $events as $hook => $jobs ) {
         if ( 'blueworx_datatalks_process_form_sync' === $hook ) {
@@ -106,7 +112,23 @@ test.describe('SureForms sign-ups to DataTalks', () => {
     expect(sent[0].body.data.last_name).toBe('Lovelace');
   });
 
-  test('only the form email field is used, and names are sent as typed', () => {
+  test('older SureForms (no accepted hook) still sends, and both hooks send once', () => {
+    setSettings([formA]);
+
+    expect(submit(formA, SUBMISSION, 'response')).toHaveLength(1);
+    expect(submit(formA, SUBMISSION, 'both')).toHaveLength(1);
+    expect(submit(formB, SUBMISSION, 'response')).toHaveLength(0);
+  });
+
+  test('two different emails in one submission send nothing', () => {
+    setSettings([formA]);
+
+    expect(
+      submit(formA, { 'srfm-input-email-1': 'one@example.test', 'srfm-input-billing-email-2': 'two@example.test' })
+    ).toHaveLength(0);
+  });
+
+  test('only the form email field is used, and names are sent as submitted', () => {
     setSettings([formA]);
 
     // An address typed in a notes field is not the sign-up.
@@ -117,10 +139,10 @@ test.describe('SureForms sign-ups to DataTalks', () => {
     const sent = submit(formA, {
       'srfm-input-email-1': 'oconnor@example.test',
       'srfm-input-first-name-2': 'Sean',
-      'srfm-input-last-name-3': 'O&#039;Connor',
+      'srfm-input-last-name-3': 'A &amp; B',
     });
     expect(sent).toHaveLength(1);
-    expect(sent[0].body.data.last_name).toBe("O'Connor");
+    expect(sent[0].body.data.last_name).toBe('A &amp; B');
   });
 
   test('a form sign-up never carries the matching account’s profile details', () => {

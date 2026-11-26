@@ -16,6 +16,13 @@ final class BlueWorx_DataTalks_Sync {
 	private const FORM_SYNC_ACTION = 'blueworx_datatalks_process_form_sync';
 	private const FORM_POST_TYPE   = 'sureforms_form';
 
+	/**
+	 * Form + email pairs already queued during this request.
+	 *
+	 * @var array<string,bool>
+	 */
+	private array $handled = array();
+
 	public function __construct() {
 		add_action( 'admin_menu', array( $this, 'add_settings_page' ) );
 		add_action( 'admin_init', array( $this, 'register_settings' ) );
@@ -29,6 +36,9 @@ final class BlueWorx_DataTalks_Sync {
 		// SureForms fires this in the submission request itself, once it has accepted the
 		// submission (stored or not), with the entry ID, the form ID and the submitted fields.
 		add_action( 'srfm_submission_accepted', array( $this, 'sync_form_submission' ), 20, 3 );
+		// Older SureForms versions do not have the hook above, but all of them fire this one in
+		// the submission request. Newer versions fire both; the same person is only queued once.
+		add_action( 'srfm_form_submit', array( $this, 'sync_form_response' ), 20, 1 );
 		add_action( self::FORM_SYNC_ACTION, array( $this, 'process_queued_form_sync' ), 10, 4 );
 	}
 
@@ -488,6 +498,17 @@ final class BlueWorx_DataTalks_Sync {
 	}
 
 	/**
+	 * Fallback for SureForms versions without srfm_submission_accepted.
+	 *
+	 * @param mixed $response The response array SureForms passes (form_id, entry_id, data).
+	 */
+	public function sync_form_response( $response ): void {
+		if ( is_array( $response ) && is_array( $response['data'] ?? null ) ) {
+			$this->sync_form_submission( $response['entry_id'] ?? 0, $response['form_id'] ?? 0, $response['data'] );
+		}
+	}
+
+	/**
 	 * A SureForms form was submitted. Sends the person to DataTalks only when the
 	 * form is on the Active list and has a required consent checkbox.
 	 *
@@ -516,11 +537,18 @@ final class BlueWorx_DataTalks_Sync {
 				array(
 					'trigger' => $this->form_trigger( $form_id ),
 					'status'  => 'Failed',
-					'message' => 'The submission had no email address, so nothing was sent.',
+					'message' => 'The submission had no single email address, so nothing was sent.',
 				)
 			);
 			return;
 		}
+
+		// Both SureForms hooks can fire for one submission: send each person once per request.
+		$once = $form_id . '|' . $contact['email'];
+		if ( isset( $this->handled[ $once ] ) ) {
+			return;
+		}
+		$this->handled[ $once ] = true;
 
 		$args = array( $form_id, $contact['email'], $contact['first_name'], $contact['last_name'] );
 
@@ -574,13 +602,14 @@ final class BlueWorx_DataTalks_Sync {
 
 		// Only a field that says it is the email counts. An address typed into some
 		// other field (a notes box, say) is never taken as the sign-up.
-		$email = '';
+		$emails = array();
 		foreach ( $flat as $key => $value ) {
 			if ( strpos( $key, 'email' ) !== false && is_email( $value ) ) {
-				$email = sanitize_email( $value );
-				break;
+				$emails[ strtolower( sanitize_email( $value ) ) ] = sanitize_email( $value );
 			}
 		}
+		// Two different addresses (say a billing one as well) cannot be told apart, so send neither.
+		$email = count( $emails ) === 1 ? reset( $emails ) : '';
 
 		$first_name = '';
 		$last_name  = '';
@@ -632,8 +661,7 @@ final class BlueWorx_DataTalks_Sync {
 			if ( is_array( $value ) ) {
 				$this->flatten_submission( $value, $path, $flat );
 			} elseif ( is_scalar( $value ) ) {
-				// SureForms stores text HTML-escaped (O&#039;Connor); send the real characters.
-				$flat[ $path ] = trim( wp_specialchars_decode( (string) $value, ENT_QUOTES ) );
+				$flat[ $path ] = trim( (string) $value );
 			}
 		}
 	}
