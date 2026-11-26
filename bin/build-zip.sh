@@ -131,9 +131,10 @@ check "every entry uses forward slashes" "$(printf '%s\n' "$ENTRIES" | grep -F '
 check "every entry is nested under $SLUG/" "$(printf '%s\n' "$ENTRIES" | grep -vE "^$SLUG/" || true)"
 
 # The vendored update checker keeps its own library files in a vendor/ folder, so
-# its tree is skipped for this scan only. A Composer vendor/ at the top of the
-# plugin still fails, because it would not sit under plugin-update-checker/.
-SEGMENT_ENTRIES="$(printf '%s\n' "$ENTRIES" | grep -v "^$SLUG/plugin-update-checker/" || true)"
+# that one folder is skipped for this scan only. Anything else nested in the
+# checker (tests, .github, node_modules...) still fails, and so does a Composer
+# vendor/ at the top of the plugin.
+SEGMENT_ENTRIES="$(printf '%s\n' "$ENTRIES" | grep -v "^$SLUG/plugin-update-checker/vendor/" || true)"
 offenders=""
 for seg in "${FORBIDDEN_SEGMENTS[@]}"; do
 	hit="$(printf '%s\n' "$SEGMENT_ENTRIES" | grep -E "(^|/)$(printf '%s' "$seg" | sed 's/\./\\./g')(/|$)" || true)"

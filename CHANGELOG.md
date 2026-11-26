@@ -11,7 +11,8 @@ WordPress-facing copy of the same history.
 ## 1.22.0
 
 - The plugin now finds and installs its own updates. When a new version is released on GitHub, WordPress installs it by itself within about twelve hours; nobody has to press Update. Other plugins' update settings are not touched. This first version has to be installed by hand once; every later one arrives on its own.
-- The hand-built zip now includes the update checker.
+- Only a published GitHub release that carries the plugin's own zip is ever installed. A release without that zip, or a version tag with no release, is ignored. WordPress also looks for a new release at the start of its own automatic-update pass.
+- The hand-built zip now includes the update checker and the licence for the text parser inside it.
 
 ## 1.21.0
 

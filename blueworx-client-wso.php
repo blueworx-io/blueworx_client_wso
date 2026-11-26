@@ -62,8 +62,26 @@ if ( defined( 'BLUEWORX_PLUGIN_UPDATE_TOKEN' ) && BLUEWORX_PLUGIN_UPDATE_TOKEN )
 	$blueworx_update_checker->setAuthentication( BLUEWORX_PLUGIN_UPDATE_TOKEN );
 }
 
-// Install the zip attached to the Release, not GitHub's source tarball (wrong folder name, ships dev files).
-$blueworx_update_checker->getVcsApi()->enableReleaseAssets();
+// Install only the zip this plugin's release workflow attaches to a GitHub Release. Never GitHub's
+// source archive (wrong folder name, ships dev files), and never a release without that zip.
+$blueworx_update_checker->getVcsApi()->enableReleaseAssets(
+	'/blueworx-client-wso-[0-9][^\/]*\.zip$/',
+	\YahnisElsts\PluginUpdateChecker\v5p7\Vcs\Api::REQUIRE_RELEASE_ASSETS
+);
+
+// Look at published releases only. By default the checker falls back to the newest tag, or to the
+// branch itself, when no release is found; a tag that never went through the release workflow has
+// no checked zip, and an install nobody presses must never run one.
+add_filter(
+	'puc_vcs_update_detection_strategies-blueworx-client-wso',
+	static function ( $strategies ) {
+		return array_intersect_key( (array) $strategies, array( 'latest_release' => true ) );
+	}
+);
+
+// WordPress installs automatic updates in its own twice-daily pass, separate from the checker's own
+// schedule. Look for a new release at the start of that pass so a release is installed in that same pass.
+add_action( 'wp_maybe_auto_update', array( $blueworx_update_checker, 'checkForUpdates' ), 5 );
 
 require_once __DIR__ . '/includes/auto-updates.php';
 
