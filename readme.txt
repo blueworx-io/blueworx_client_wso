@@ -4,7 +4,7 @@ Tags: blueworx, users, api
 Requires at least: 6.3
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.21.0
+Stable tag: 1.22.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,6 +24,9 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 4. Open **BlueWorx Labs** in the main admin menu to view WSO role protections and toggle features.
 
 == Changelog ==
+
+= 1.22.0 =
+Sign-up forms: on the DataTalks Sync screen you can now pick which SureForms forms send their sign-ups to DataTalks. Active forms send the person to WSO marketing; Inactive forms send nothing. Only forms with a required consent checkbox can be made Active.
 
 = 1.21.0 =
 Every page is now locked with the shared page lock: a client login can change words, photos, links and lists, and show or hide a section, but cannot add, move or remove a section. Lists in the sections are proper list fields instead of "one per line" boxes, Hide on a section also hides it on the live page (hiding everywhere needs WordPress 6.9 or later, hiding on particular screen sizes needs 7.0 or later), SureRank's focus keyword check reads the words the sections draw, and the sections' colours, fonts and text sizes sit in one file using the theme's names.

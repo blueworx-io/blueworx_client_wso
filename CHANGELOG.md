@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Entries up to 1.10.2 were carried over from `readme.txt`, which stays as the
 WordPress-facing copy of the same history.
 
+## 1.22.0
+
+- DataTalks Sync has a new "Sign-up forms" list. Tick the SureForms forms that should send their sign-ups to DataTalks (WSO marketing) and save: those forms are Active, the rest are Inactive and send nothing. Untick a form to take it off the Active list. Only forms with a required consent checkbox can be made Active. People who submit an Active form are added to DataTalks with the name and email from the form.
+
 ## 1.21.0
 
 - Every page is now locked with the shared page lock. A client login can still change the words, photos, links and lists on a page, and show or hide a section, but can no longer add, move, remove or restyle a section. New pages are locked from the moment they are made, and the pages already built from the sections are locked the first time an administrator opens wp-admin after the update. Only an administrator can unlock a page.

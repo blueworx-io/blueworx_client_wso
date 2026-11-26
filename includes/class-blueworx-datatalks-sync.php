@@ -13,6 +13,8 @@ final class BlueWorx_DataTalks_Sync {
 	private const MAX_LOG_RECORDS  = 250;
 	private const HISTORY_PER_PAGE = 25;
 	private const SYNC_ACTION      = 'blueworx_datatalks_process_sync';
+	private const FORM_SYNC_ACTION = 'blueworx_datatalks_process_form_sync';
+	private const FORM_POST_TYPE   = 'sureforms_form';
 
 	public function __construct() {
 		add_action( 'admin_menu', array( $this, 'add_settings_page' ) );
@@ -24,6 +26,9 @@ final class BlueWorx_DataTalks_Sync {
 		add_action( 'acf/save_post', array( $this, 'sync_acf_user_profile' ), 20, 1 );
 		add_action( 'learndash_course_completed', array( $this, 'sync_completed_learndash_course' ), 20, 1 );
 		add_action( self::SYNC_ACTION, array( $this, 'process_queued_sync' ), 10, 4 );
+		// SureForms fires this right after a form is submitted, with the raw form data.
+		add_action( 'srfm_after_submission_process', array( $this, 'sync_form_submission' ), 20, 1 );
+		add_action( self::FORM_SYNC_ACTION, array( $this, 'process_queued_form_sync' ), 10, 4 );
 	}
 
 	public function add_settings_page(): void {
@@ -68,6 +73,7 @@ final class BlueWorx_DataTalks_Sync {
 		return array(
 			'enabled'           => ! empty( $settings['enabled'] ) ? '1' : '0',
 			'learndash_enabled' => ! empty( $settings['learndash_enabled'] ) ? '1' : '0',
+			'sureforms_forms'   => $this->sanitize_form_ids( $settings['sureforms_forms'] ?? array() ),
 			'access_key'        => sanitize_text_field( $settings['access_key'] ?? '' ),
 			'secret_key'        => $secret_key,
 			'region'            => sanitize_text_field( $settings['region'] ?? 'eu-west-1' ),
@@ -171,6 +177,18 @@ final class BlueWorx_DataTalks_Sync {
 									<span class="blueworx-toggle-message" aria-live="polite"></span>
 								</div>
 							</div>
+						</div>
+					</div>
+
+					<div class="blueworx-panel" id="blueworx-datatalks-forms">
+						<div class="blueworx-panel-header">
+							<div>
+								<h2><?php echo esc_html__( 'Sign-up forms', 'blueworx-client-wso' ); ?></h2>
+								<p><?php echo esc_html__( 'People who submit an Active form are added to WSO marketing in DataTalks. An Inactive form sends nothing. Only forms with a required consent checkbox can be made Active.', 'blueworx-client-wso' ); ?></p>
+							</div>
+						</div>
+						<div class="blueworx-panel-body">
+							<?php $this->render_forms_picker( $settings ); ?>
 						</div>
 					</div>
 				</div>
@@ -369,6 +387,18 @@ final class BlueWorx_DataTalks_Sync {
 
 		$args = array( $user_id, $trigger, $payload_overrides, $enabled_setting );
 
+		if ( ! $this->queue_job( self::SYNC_ACTION, $args ) ) {
+			// Last resort: no async runner accepted the job, so run it now.
+			$this->process_queued_sync( $user_id, $trigger, $payload_overrides, $enabled_setting );
+		}
+	}
+
+	/**
+	 * Queues a background job. Returns true when the job is scheduled (or an
+	 * identical one already is), false when nothing accepted it and the caller
+	 * should run it inline.
+	 */
+	private function queue_job( string $action, array $args ): bool {
 		if ( function_exists( 'as_enqueue_async_action' ) ) {
 			try {
 				// The enqueue is marked unique, so a falsy id can mean either
@@ -376,38 +406,33 @@ final class BlueWorx_DataTalks_Sync {
 				// pending" (0). Both mean the work is scheduled; only a genuine
 				// failure should fall through to WP-Cron, otherwise we would
 				// double-schedule the same push.
-				$action_id = as_enqueue_async_action( self::SYNC_ACTION, $args, 'blueworx-datatalks', true );
+				$action_id = as_enqueue_async_action( $action, $args, 'blueworx-datatalks', true );
 
 				if ( $action_id ) {
-					return;
+					return true;
 				}
 
 				if (
 					function_exists( 'as_has_scheduled_action' )
-					&& as_has_scheduled_action( self::SYNC_ACTION, $args, 'blueworx-datatalks' )
+					&& as_has_scheduled_action( $action, $args, 'blueworx-datatalks' )
 				) {
-					return;
+					return true;
 				}
 			} catch ( Throwable $exception ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- Falling through to WordPress Cron below IS the handling.
 				unset( $exception );
 			}
 		}
 
-		$scheduled = wp_schedule_single_event( time(), self::SYNC_ACTION, $args, true );
+		$scheduled = wp_schedule_single_event( time(), $action, $args, true );
 
 		if ( ! is_wp_error( $scheduled ) && $scheduled ) {
-			return;
+			return true;
 		}
 
 		// WP-Cron suppresses an identical event already due within ~10 minutes
 		// and returns a duplicate error/false. That is not a failure: the sync
 		// is already queued, so there is nothing to run inline.
-		if ( wp_next_scheduled( self::SYNC_ACTION, $args ) ) {
-			return;
-		}
-
-		// Last resort: no async runner accepted the job, so run it now.
-		$this->process_queued_sync( $user_id, $trigger, $payload_overrides, $enabled_setting );
+		return (bool) wp_next_scheduled( $action, $args );
 	}
 
 	public function process_queued_sync( int $user_id, string $trigger, array $payload_overrides = array(), string $enabled_setting = 'enabled' ): void {
@@ -422,7 +447,13 @@ final class BlueWorx_DataTalks_Sync {
 			return;
 		}
 
-		$payload  = $this->build_payload( $user, $payload_overrides );
+		$this->deliver( $settings, $this->build_payload( $user, $payload_overrides ), $trigger, $user_id, $user->user_email );
+	}
+
+	/**
+	 * Sends one signed payload to DataTalks and records the outcome in the API history.
+	 */
+	private function deliver( array $settings, array $payload, string $trigger, int $user_id, string $email ): void {
 		$response = $this->send_signed_request( $settings, $payload );
 
 		if ( is_wp_error( $response ) ) {
@@ -430,7 +461,7 @@ final class BlueWorx_DataTalks_Sync {
 				array(
 					'trigger'       => $trigger,
 					'user_id'       => $user_id,
-					'email'         => $user->user_email,
+					'email'         => $email,
 					'status'        => 'Failed',
 					'response_code' => '',
 					'message'       => $response->get_error_message(),
@@ -447,12 +478,304 @@ final class BlueWorx_DataTalks_Sync {
 			array(
 				'trigger'       => $trigger,
 				'user_id'       => $user_id,
-				'email'         => $user->user_email,
+				'email'         => $email,
 				'status'        => $status,
 				'response_code' => (string) $code,
 				'message'       => $this->shorten_message( $body ),
 			)
 		);
+	}
+
+	/**
+	 * A SureForms form was submitted. Sends the person to DataTalks only when the
+	 * form is on the Active list and has a required consent checkbox.
+	 *
+	 * @param mixed $submission The raw form data SureForms passes (an array with the form ID).
+	 */
+	public function sync_form_submission( $submission ): void {
+		if ( ! is_array( $submission ) ) {
+			return;
+		}
+
+		$form_id  = $this->get_submission_form_id( $submission );
+		$settings = $this->get_settings();
+
+		if ( ! $this->is_form_sendable( $form_id, $settings ) || ! $this->has_required_settings( $settings ) ) {
+			return;
+		}
+
+		$contact = $this->extract_contact( $submission );
+
+		if ( $contact['email'] === '' ) {
+			$this->add_history_record(
+				array(
+					'trigger' => $this->form_trigger( $form_id ),
+					'status'  => 'Failed',
+					'message' => 'The submission had no email address, so nothing was sent.',
+				)
+			);
+			return;
+		}
+
+		$args = array( $form_id, $contact['email'], $contact['first_name'], $contact['last_name'] );
+
+		if ( ! $this->queue_job( self::FORM_SYNC_ACTION, $args ) ) {
+			$this->process_queued_form_sync( ...$args );
+		}
+	}
+
+	public function process_queued_form_sync( int $form_id, string $email, string $first_name = '', string $last_name = '' ): void {
+		$settings = $this->get_settings();
+
+		// Checked again here: the form may have been taken off the Active list while the job waited.
+		if ( ! $this->is_form_sendable( $form_id, $settings ) || ! $this->has_required_settings( $settings ) || ! is_email( $email ) ) {
+			return;
+		}
+
+		$user = get_user_by( 'email', $email );
+
+		if ( $user ) {
+			$payload = $this->build_payload( $user );
+			$user_id = (int) $user->ID;
+		} else {
+			$full_name = trim( $first_name . ' ' . $last_name );
+			$payload   = array(
+				'type' => 'wso_profile',
+				'data' => array(
+					'name'              => $full_name !== '' ? $full_name : $email,
+					'first_name'        => $first_name,
+					'last_name'         => $last_name,
+					'email'             => $email,
+					'sso_id'            => '',
+					'psa_membership_id' => 0,
+					'federation'        => '',
+					'latest_course'     => '',
+					'level_3_status'    => '',
+					'registration_date' => gmdate( 'Y-m-d H:i:s' ),
+					'profile_updated'   => gmdate( 'Y-m-d H:i:s' ),
+				),
+			);
+			$user_id   = 0;
+		}
+
+		$this->deliver( $settings, $payload, $this->form_trigger( $form_id ), $user_id, $email );
+	}
+
+	private function form_trigger( int $form_id ): string {
+		$title = get_the_title( $form_id );
+
+		return 'Form: ' . ( $title !== '' ? $title : '#' . $form_id );
+	}
+
+	private function get_submission_form_id( array $submission ): int {
+		foreach ( array( 'form_id', 'form-id' ) as $key ) {
+			if ( isset( $submission[ $key ] ) && is_scalar( $submission[ $key ] ) ) {
+				return absint( $submission[ $key ] );
+			}
+		}
+
+		$data = $submission['data'] ?? null;
+		if ( is_array( $data ) ) {
+			foreach ( array( 'form_id', 'form-id' ) as $key ) {
+				if ( isset( $data[ $key ] ) && is_scalar( $data[ $key ] ) ) {
+					return absint( $data[ $key ] );
+				}
+			}
+		}
+
+		return 0;
+	}
+
+	/**
+	 * Pulls the email and name out of a submission. SureForms keys fields by an
+	 * ID that carries the field type, so this goes by what the key says it is
+	 * rather than a fixed key. Forms that do it differently can use the
+	 * 'blueworx_datatalks_form_contact' filter.
+	 *
+	 * @return array{email:string,first_name:string,last_name:string}
+	 */
+	private function extract_contact( array $submission ): array {
+		$flat = array();
+		$this->flatten_submission( $submission, '', $flat );
+
+		$email = '';
+		foreach ( array( true, false ) as $key_must_say_email ) {
+			foreach ( $flat as $key => $value ) {
+				if ( ( $key_must_say_email && strpos( $key, 'email' ) === false ) || ! is_email( $value ) ) {
+					continue;
+				}
+				$email = sanitize_email( $value );
+				break 2;
+			}
+		}
+
+		$first_name = '';
+		$last_name  = '';
+		$full_name  = '';
+		foreach ( $flat as $key => $value ) {
+			if ( $value === '' || is_email( $value ) ) {
+				continue;
+			}
+			if ( $first_name === '' && preg_match( '/first[-_ ]?name|given[-_ ]?name/', $key ) ) {
+				$first_name = sanitize_text_field( $value );
+			} elseif ( $last_name === '' && preg_match( '/last[-_ ]?name|surname|family[-_ ]?name/', $key ) ) {
+				$last_name = sanitize_text_field( $value );
+			} elseif ( $full_name === '' && strpos( $key, 'name' ) !== false && ! preg_match( '/user|file|form|club|federation/', $key ) ) {
+				$full_name = sanitize_text_field( $value );
+			}
+		}
+
+		if ( $first_name === '' && $last_name === '' && $full_name !== '' ) {
+			$parts      = explode( ' ', $full_name, 2 );
+			$first_name = $parts[0];
+			$last_name  = $parts[1] ?? '';
+		}
+
+		$contact = array(
+			'email'      => $email,
+			'first_name' => $first_name,
+			'last_name'  => $last_name,
+		);
+
+		/**
+		 * Lets a site correct what was read from a form submission.
+		 *
+		 * @param array $contact    The email, first_name and last_name found.
+		 * @param array $submission The raw SureForms submission.
+		 */
+		$filtered = apply_filters( 'blueworx_datatalks_form_contact', $contact, $submission );
+
+		return array(
+			'email'      => is_array( $filtered ) ? sanitize_email( (string) ( $filtered['email'] ?? '' ) ) : '',
+			'first_name' => is_array( $filtered ) ? sanitize_text_field( (string) ( $filtered['first_name'] ?? '' ) ) : '',
+			'last_name'  => is_array( $filtered ) ? sanitize_text_field( (string) ( $filtered['last_name'] ?? '' ) ) : '',
+		);
+	}
+
+	private function flatten_submission( array $data, string $prefix, array &$flat ): void {
+		foreach ( $data as $key => $value ) {
+			$path = strtolower( $prefix . '/' . $key );
+
+			if ( is_array( $value ) ) {
+				$this->flatten_submission( $value, $path, $flat );
+			} elseif ( is_scalar( $value ) ) {
+				$flat[ $path ] = trim( (string) $value );
+			}
+		}
+	}
+
+	/**
+	 * Active means: the admin ticked it, it still exists and it has a required consent checkbox.
+	 */
+	private function is_form_sendable( int $form_id, array $settings ): bool {
+		return $form_id > 0
+			&& in_array( $form_id, $this->sanitize_form_ids( $settings['sureforms_forms'] ?? array() ), true )
+			&& get_post_type( $form_id ) === self::FORM_POST_TYPE
+			&& $this->form_has_consent( $form_id );
+	}
+
+	/**
+	 * Whether a form carries a required consent checkbox (SureForms' GDPR block,
+	 * or a checkbox block set to required).
+	 */
+	private function form_has_consent( int $form_id ): bool {
+		$post = get_post( $form_id );
+		$has  = $post instanceof WP_Post && $this->blocks_have_consent( parse_blocks( $post->post_content ) );
+
+		/**
+		 * Lets a site say a form has its consent checkbox when the block names differ.
+		 *
+		 * @param bool $has     Whether the form has a required consent checkbox.
+		 * @param int  $form_id The SureForms form ID.
+		 */
+		return (bool) apply_filters( 'blueworx_datatalks_form_has_consent', $has, $form_id );
+	}
+
+	private function blocks_have_consent( array $blocks ): bool {
+		foreach ( $blocks as $block ) {
+			$name = $block['blockName'] ?? '';
+			$attr = is_array( $block['attrs'] ?? null ) ? $block['attrs'] : array();
+
+			if ( 'srfm/gdpr' === $name || ( 'srfm/checkbox' === $name && ! empty( $attr['required'] ) ) ) {
+				return true;
+			}
+
+			if ( ! empty( $block['innerBlocks'] ) && $this->blocks_have_consent( $block['innerBlocks'] ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	private function sanitize_form_ids( $ids ): array {
+		if ( ! is_array( $ids ) ) {
+			return array();
+		}
+
+		return array_values( array_unique( array_filter( array_map( 'absint', $ids ) ) ) );
+	}
+
+	/**
+	 * @return WP_Post[]
+	 */
+	private function get_forms(): array {
+		return get_posts(
+			array(
+				'post_type'      => self::FORM_POST_TYPE,
+				'post_status'    => array( 'publish', 'draft', 'private' ),
+				'posts_per_page' => 100,
+				'orderby'        => 'title',
+				'order'          => 'ASC',
+			)
+		);
+	}
+
+	private function render_forms_picker( array $settings ): void {
+		$forms  = $this->get_forms();
+		$active = $this->sanitize_form_ids( $settings['sureforms_forms'] ?? array() );
+		$name   = self::OPTION_NAME . '[sureforms_forms][]';
+
+		if ( empty( $forms ) ) {
+			echo '<p class="blueworx-empty-history">' . esc_html__( 'No SureForms forms found. Make sure SureForms is active and has at least one form.', 'blueworx-client-wso' ) . '</p>';
+			return;
+		}
+		?>
+		<table class="widefat striped blueworx-forms-table">
+			<thead>
+				<tr>
+					<th scope="col"><?php echo esc_html__( 'Send', 'blueworx-client-wso' ); ?></th>
+					<th scope="col"><?php echo esc_html__( 'Form', 'blueworx-client-wso' ); ?></th>
+					<th scope="col"><?php echo esc_html__( 'ID', 'blueworx-client-wso' ); ?></th>
+					<th scope="col"><?php echo esc_html__( 'Consent checkbox', 'blueworx-client-wso' ); ?></th>
+					<th scope="col"><?php echo esc_html__( 'Status', 'blueworx-client-wso' ); ?></th>
+				</tr>
+			</thead>
+			<tbody>
+				<?php foreach ( $forms as $form ) : ?>
+					<?php
+					$form_id     = (int) $form->ID;
+					$has_consent = $this->form_has_consent( $form_id );
+					$is_active   = $has_consent && in_array( $form_id, $active, true );
+					/* translators: %d: form ID */
+					$title = $form->post_title !== '' ? $form->post_title : sprintf( __( 'Form #%d', 'blueworx-client-wso' ), $form_id );
+					?>
+					<tr data-form-id="<?php echo esc_attr( (string) $form_id ); ?>">
+						<td>
+							<input type="checkbox" id="blueworx-form-<?php echo esc_attr( (string) $form_id ); ?>" name="<?php echo esc_attr( $name ); ?>" value="<?php echo esc_attr( (string) $form_id ); ?>" <?php checked( $is_active ); ?> <?php disabled( ! $has_consent ); ?>>
+						</td>
+						<td><label for="blueworx-form-<?php echo esc_attr( (string) $form_id ); ?>"><?php echo esc_html( $title ); ?></label></td>
+						<td><?php echo esc_html( (string) $form_id ); ?></td>
+						<td><?php echo $has_consent ? esc_html__( 'Yes', 'blueworx-client-wso' ) : esc_html__( 'No, cannot be sent', 'blueworx-client-wso' ); ?></td>
+						<td>
+							<span class="blueworx-history-status blueworx-form-status <?php echo $is_active ? 'is-success is-active' : 'is-inactive'; ?>"><?php echo $is_active ? esc_html__( 'Active', 'blueworx-client-wso' ) : esc_html__( 'Inactive', 'blueworx-client-wso' ); ?></span>
+						</td>
+					</tr>
+				<?php endforeach; ?>
+			</tbody>
+		</table>
+		<p class="description"><?php echo esc_html__( 'Tick the forms to send, then save. Untick a form and save to take it off the Active list.', 'blueworx-client-wso' ); ?></p>
+		<?php
 	}
 
 	private function get_settings(): array {
@@ -463,6 +786,7 @@ final class BlueWorx_DataTalks_Sync {
 			array(
 				'enabled'           => '0',
 				'learndash_enabled' => '0',
+				'sureforms_forms'   => array(),
 				'access_key'        => '',
 				'secret_key'        => '',
 				'region'            => 'eu-west-1',
