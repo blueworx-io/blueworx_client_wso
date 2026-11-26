@@ -51,6 +51,13 @@ class BlueWorx_Blocks {
 	const INTER_URL = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap';
 
 	/**
+	 * The screen sizes WordPress's Hide can name.
+	 *
+	 * @var string[]
+	 */
+	const SIZES = array( 'mobile', 'tablet', 'desktop' );
+
+	/**
 	 * Hooks registration.
 	 */
 	public function __construct() {
@@ -58,8 +65,10 @@ class BlueWorx_Blocks {
 		add_filter( 'register_block_type_args', array( $this, 'add_shared_styles' ), 10, 2 );
 		add_action( 'wp_enqueue_scripts', array( $this, 'drop_unused_styles' ), 100 );
 		add_filter( 'hello_elementor_page_title', array( $this, 'hide_theme_page_title' ) );
+		add_action( 'wp_head', array( $this, 'print_title_swap_style' ), 20 );
 		add_filter( 'default_content', array( $this, 'fill_new_page' ), 10, 2 );
 		add_filter( 'default_title', array( $this, 'title_new_page' ), 10, 2 );
+		add_filter( 'surerank_post_analyzer_content', array( $this, 'analyser_content' ), 10, 2 );
 	}
 
 	/**
@@ -77,7 +86,9 @@ class BlueWorx_Blocks {
 				null // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion -- Deliberately unversioned: Google serves its own cache headers and a ?ver= would only bust them.
 			);
 		}
-		wp_register_style( 'wso-block-tokens', $url . 'tokens.css', array( self::INTER_HANDLE ), $ver );
+		// The theme's names for colours, fonts and text sizes: the one file that defines them, so moving to the theme means deleting it.
+		wp_register_style( 'wso-theme-names', BLUEWORX_CLIENT_WSO_URL . 'assets/theme-names.css', array( self::INTER_HANDLE ), $ver );
+		wp_register_style( 'wso-block-tokens', $url . 'tokens.css', array( 'wso-theme-names' ), $ver );
 		wp_register_style( 'wso-block-section', $url . 'shared/section.css', array( 'wso-block-tokens' ), $ver );
 		wp_register_script(
 			'wso-blocks-editor',
@@ -185,17 +196,19 @@ class BlueWorx_Blocks {
 	}
 
 	/**
-	 * Pages (drafts and published, not in the bin) holding any of the page sections, newest first.
+	 * Pages (drafts and published, and the bin only when asked) holding any of the page sections, newest first.
 	 *
+	 * @param bool $with_trashed Whether pages in the bin are included.
 	 * @return WP_Post[]
 	 */
-	public static function pages_using_sections(): array {
+	public static function pages_using_sections( bool $with_trashed = false ): array {
 		global $wpdb;
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- A search inside page content, which WP_Query cannot do; read only on the Content screen.
 		$ids = $wpdb->get_col(
 			$wpdb->prepare(
-				"SELECT ID FROM {$wpdb->posts} WHERE post_type = 'page' AND post_status NOT IN ( 'trash', 'auto-draft', 'inherit' ) AND post_content LIKE %s ORDER BY post_date DESC",
+				"SELECT ID FROM {$wpdb->posts} WHERE post_type = 'page' AND post_status NOT IN ( 'auto-draft', 'inherit' ) AND ( post_status <> 'trash' OR %d = 1 ) AND post_content LIKE %s ORDER BY post_date DESC",
+				$with_trashed ? 1 : 0,
 				'%' . $wpdb->esc_like( '<!-- wp:wso/section-' ) . '%'
 			)
 		);
@@ -315,14 +328,89 @@ class BlueWorx_Blocks {
 	}
 
 	/**
+	 * A list of words: an array of strings, as the editor's list field saves it. Each is trimmed, blanks
+	 * are dropped, and a "0" is kept. A page saved before the list field existed holds one string with an
+	 * item on each line, and that still reads as the same list, so nothing already built changes.
+	 *
+	 * @param mixed $value List attribute value.
+	 * @return string[]
+	 */
+	public static function text_list( $value ): array {
+		if ( is_string( $value ) ) {
+			return self::lines( $value );
+		}
+		if ( ! is_array( $value ) ) {
+			return array();
+		}
+
+		return array_values(
+			array_filter(
+				array_map( array( self::class, 'text_value' ), $value ),
+				static function ( $text ) {
+					return '' !== $text;
+				}
+			)
+		);
+	}
+
+	/**
+	 * A list of pairs, such as price tiers: an array of objects holding the two given keys, as the editor's
+	 * list field saves them. Items with neither field filled in are dropped. A page saved before the list
+	 * field existed holds one string with a "First | Second" line for each pair, and that still reads as the
+	 * same list; a line with no bar goes into the field at $bare.
+	 *
+	 * @param mixed    $value List attribute value.
+	 * @param string[] $keys  The two fields each pair holds.
+	 * @param int      $bare  Which of the two a legacy line with no "|" belongs in: 0 or 1.
+	 * @return array<int, array<string, string>>
+	 */
+	public static function pair_list( $value, array $keys, int $bare = 0 ): array {
+		$pairs = array();
+
+		if ( is_string( $value ) ) {
+			foreach ( self::lines( $value ) as $line ) {
+				$parts = explode( '|', $line, 2 );
+				$pair  = array_fill_keys( $keys, '' );
+				if ( isset( $parts[1] ) ) {
+					$pair[ $keys[0] ] = trim( $parts[0] );
+					$pair[ $keys[1] ] = trim( $parts[1] );
+				} else {
+					$pair[ $keys[ $bare ] ] = trim( $parts[0] );
+				}
+				$pairs[] = $pair;
+			}
+			return $pairs;
+		}
+
+		foreach ( is_array( $value ) ? $value : array() as $raw ) {
+			if ( ! is_array( $raw ) ) {
+				continue;
+			}
+			$pair = array();
+			foreach ( $keys as $key ) {
+				$pair[ $key ] = self::text_value( $raw[ $key ] ?? '' );
+			}
+			if ( '' !== implode( '', $pair ) ) {
+				$pairs[] = $pair;
+			}
+		}
+
+		return $pairs;
+	}
+
+	/**
 	 * Cleans a list attribute: a list of arrays holding exactly the given keys, each a trimmed string.
 	 * Skips anything that is not an array and items whose every field is empty.
 	 *
-	 * @param mixed    $value List attribute value.
-	 * @param string[] $keys  The fields each item holds.
+	 * A key named in $readers holds a list inside the item rather than one string, and is read by the callable
+	 * given for it (text_list() for a list of words), which returns an array.
+	 *
+	 * @param mixed                   $value   List attribute value.
+	 * @param string[]                $keys    The fields each item holds.
+	 * @param array<string, callable> $readers Reader for each field that holds a list.
 	 * @return array[]
 	 */
-	public static function list_items( $value, array $keys ): array {
+	public static function list_items( $value, array $keys, array $readers = array() ): array {
 		$items = array();
 		if ( ! is_array( $value ) ) {
 			return $items;
@@ -331,11 +419,18 @@ class BlueWorx_Blocks {
 			if ( ! is_array( $raw ) ) {
 				continue;
 			}
-			$item = array();
+			$item  = array();
+			$empty = true;
 			foreach ( $keys as $key ) {
-				$item[ $key ] = self::text_value( isset( $raw[ $key ] ) ? $raw[ $key ] : '' );
+				if ( isset( $readers[ $key ] ) ) {
+					$item[ $key ] = (array) call_user_func( $readers[ $key ], $raw[ $key ] ?? array() );
+					$empty        = $empty && ! $item[ $key ];
+				} else {
+					$item[ $key ] = self::text_value( isset( $raw[ $key ] ) ? $raw[ $key ] : '' );
+					$empty        = $empty && '' === $item[ $key ];
+				}
 			}
-			if ( '' !== implode( '', $item ) ) {
+			if ( ! $empty ) {
 				$items[] = $item;
 			}
 		}
@@ -401,8 +496,10 @@ class BlueWorx_Blocks {
 	}
 
 	/**
-	 * Hello Elementor prints the page's title as a heading above the content. A page that opens
-	 * with a hero already has its h1 there, so the theme's title is switched off for it.
+	 * Hello Elementor prints the page's title as a heading above the content. A page whose hero is shown
+	 * already has its h1 there, so the theme's title is switched off for it. A hero hidden everywhere draws
+	 * nothing, so the page keeps the title. A hero hidden on some screen sizes only (a phone, say) keeps it
+	 * too, and print_title_swap_style() hides it again on the sizes where the hero shows.
 	 *
 	 * @param mixed $show Whether the theme shows the title.
 	 * @return mixed
@@ -413,11 +510,176 @@ class BlueWorx_Blocks {
 		}
 
 		$post = get_queried_object();
-		if ( $post instanceof WP_Post && has_block( 'wso/section-hero', $post ) ) {
+		if ( $post instanceof WP_Post && array() === self::hero_hidden_on( $post ) ) {
 			return false;
 		}
 
 		return $show;
+	}
+
+	/**
+	 * On a page whose hero is hidden on some screen sizes, hides the theme's title on the sizes where the
+	 * hero shows, so each screen has one main heading.
+	 */
+	public function print_title_swap_style(): void {
+		if ( ! is_singular() || 'hello-elementor' !== get_template() ) {
+			return;
+		}
+
+		$post = get_queried_object();
+		if ( $post instanceof WP_Post ) {
+			$css = self::title_swap_css( $post );
+			if ( '' !== $css ) {
+				echo '<style id="wso-title-swap">' . $css . '</style>' . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from the theme's own media queries and fixed text.
+			}
+		}
+	}
+
+	/**
+	 * The rules that hide the theme's page header on the screen sizes where the page's hero shows. Empty
+	 * unless the hero is hidden on some sizes but not all.
+	 *
+	 * @param WP_Post $post The page.
+	 * @return string
+	 */
+	public static function title_swap_css( WP_Post $post ): string {
+		$hidden = self::hero_hidden_on( $post );
+		if ( ! $hidden || count( $hidden ) >= count( self::SIZES ) ) {
+			return '';
+		}
+
+		$css = '';
+		foreach ( self::size_queries() as $size => $query ) {
+			if ( ! in_array( $size, $hidden, true ) ) {
+				$css .= $query . '{.page-header{display:none!important}}';
+			}
+		}
+
+		return $css;
+	}
+
+	/**
+	 * The media query for each screen size Hide can name. WordPress 7.1 hands out its own, which follow the
+	 * breakpoints a theme sets. WordPress 7.0 hides by the same three sizes without a function to ask, so
+	 * its default breakpoints are used.
+	 *
+	 * @return array<string, string> Query for each of mobile, tablet and desktop.
+	 */
+	private static function size_queries(): array {
+		$queries = array(
+			'mobile'  => '@media (width <= 480px)',
+			'tablet'  => '@media (480px < width <= 782px)',
+			'desktop' => '@media (width > 782px)',
+		);
+
+		if ( method_exists( 'WP_Theme_JSON', 'get_viewport_media_queries' ) ) {
+			foreach ( WP_Theme_JSON::get_viewport_media_queries( wp_get_global_settings( array( 'viewport' ) ), array( 'include_desktop' => true ) ) as $state => $query ) {
+				$size = ltrim( (string) $state, '@' );
+				if ( isset( $queries[ $size ] ) ) {
+					$queries[ $size ] = $query;
+				}
+			}
+		}
+
+		return $queries;
+	}
+
+	/**
+	 * The screen sizes the page's heroes are all hidden on, from the Hide setting the editor saves.
+	 *
+	 * Returns null when the page has no hero, an empty list when a hero shows on every size, the sizes (such
+	 * as "mobile") where every hero is hidden otherwise, and all three sizes when no hero shows anywhere.
+	 * Every hero counts, those inside a group too, and a hidden group hides the heroes in it. WordPress
+	 * before 6.9 does not read the setting at all, and before 7.0 reads only the hide-everywhere form, so
+	 * those versions show the hero and the answer follows.
+	 *
+	 * @param WP_Post $post The page.
+	 * @return string[]|null
+	 */
+	private static function hero_hidden_on( WP_Post $post ): ?array {
+		if ( ! has_block( 'wso/section-hero', $post ) ) {
+			return null;
+		}
+
+		$heroes = array();
+		self::collect_heroes( parse_blocks( $post->post_content ), array(), $heroes );
+		if ( ! $heroes ) {
+			return null;
+		}
+
+		return array_values( array_intersect( self::SIZES, ...$heroes ) );
+	}
+
+	/**
+	 * Gathers, for each hero in some blocks, the sizes it is hidden on, counting what the blocks around it hide.
+	 *
+	 * @param array[]  $blocks Parsed blocks.
+	 * @param string[] $hidden What the blocks around these hide.
+	 * @param array[]  $heroes Filled with one list of hidden sizes for each hero.
+	 */
+	private static function collect_heroes( array $blocks, array $hidden, array &$heroes ): void {
+		foreach ( $blocks as $block ) {
+			$here = array_values( array_unique( array_merge( $hidden, self::hidden_sizes( $block ) ) ) );
+			if ( 'wso/section-hero' === $block['blockName'] ) {
+				$heroes[] = $here;
+			}
+			self::collect_heroes( $block['innerBlocks'] ?? array(), $here, $heroes );
+		}
+	}
+
+	/**
+	 * What one block's Hide setting hides: the names of the screen sizes, all of them when it is hidden everywhere.
+	 *
+	 * @param array $block A parsed block.
+	 * @return string[]
+	 */
+	private static function hidden_sizes( array $block ): array {
+		global $wp_version;
+
+		if ( ! function_exists( 'wp_render_block_visibility_support' ) ) {
+			return array();
+		}
+
+		$setting = $block['attrs']['metadata']['blockVisibility'] ?? null;
+		if ( false === $setting ) {
+			return self::SIZES;
+		}
+		if ( ! is_array( $setting ) || ! is_array( $setting['viewport'] ?? null ) || version_compare( (string) $wp_version, '7.0-alpha', '<' ) ) {
+			return array();
+		}
+
+		$sizes = array();
+		foreach ( $setting['viewport'] as $size => $shown ) {
+			if ( false === $shown ) {
+				$sizes[] = (string) $size;
+			}
+		}
+
+		return $sizes;
+	}
+
+	/**
+	 * Gives SureRank the words the page shows. The sections are drawn on the server and the page saves
+	 * only their block comments, which SureRank strips as markup, so its focus keyword check would find
+	 * no words at all. A section hidden in the editor is left out, as it is on the page.
+	 *
+	 * @param mixed $content The post content SureRank is about to read.
+	 * @param mixed $post    The post.
+	 * @return mixed
+	 */
+	public function analyser_content( $content, $post = null ) {
+		if ( ! is_string( $content ) || ! ( $post instanceof WP_Post ) || false === strpos( $content, '<!-- wp:wso/section-' ) ) {
+			return $content;
+		}
+
+		// The sections read the page they are drawn on, so the post is set while they draw and put back after.
+		$previous        = $GLOBALS['post'] ?? null;
+		$GLOBALS['post'] = $post; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Put back below.
+		try {
+			return do_blocks( $content );
+		} finally {
+			$GLOBALS['post'] = $previous; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Put back.
+		}
 	}
 
 	/**
@@ -453,7 +715,7 @@ class BlueWorx_Blocks {
 	 * @return string[]
 	 */
 	private static function style_handles(): array {
-		$handles = array( 'wso-block-tokens', 'wso-block-section' );
+		$handles = array( 'wso-theme-names', 'wso-block-tokens', 'wso-block-section' );
 		foreach ( WP_Block_Type_Registry::get_instance()->get_all_registered() as $name => $block_type ) {
 			if ( 0 === strpos( $name, 'wso/section-' ) ) {
 				$handles = array_merge( $handles, (array) $block_type->style_handles );

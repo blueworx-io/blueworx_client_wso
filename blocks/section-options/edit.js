@@ -15,34 +15,15 @@
 	var C = wp.components;
 	var D = 'blueworx-client-wso';
 
-	// Any line ending PHP's line-ending match knows: CRLF, LF, CR, vertical tab, form feed, NEL, line and paragraph separators.
-	var LINE_ENDINGS = new RegExp( '\r\n|[\n\r\v\f' + String.fromCharCode( 0x85, 0x2028, 0x2029 ) + ']' );
+	var FIELDS = [ 'title', 'intro', 'detail', 'stepsHeading', 'costLabel', 'costNote', 'costText', 'asideHeading', 'asideText' ];
 
-	var FIELDS = [ 'title', 'intro', 'detail', 'stepsHeading', 'steps', 'costLabel', 'costNote', 'prices', 'costText', 'asideHeading', 'asideText' ];
-
-	function linesOf( value ) {
-		// Same as BlueWorx_Blocks::lines(): any line ending, trimmed, blanks dropped, "0" kept.
-		if ( typeof value !== 'string' ) {
-			return [];
-		}
-		return value
-			.split( LINE_ENDINGS )
-			.map( function ( t ) { return t.trim(); } )
-			.filter( function ( t ) { return t !== ''; } );
+	// The steps as a list of words and the prices as a list of tier and amount, blanks dropped: the same reading the page gives them.
+	function stepsOf( value ) {
+		return wsoBlocks.toWords( value ).filter( function ( t ) { return t.trim() !== ''; } );
 	}
 
-	// "Label | Amount", split on the first bar only; a line with no amount is skipped.
 	function pricesOf( value ) {
-		var out = [];
-		linesOf( value ).forEach( function ( line ) {
-			var bar = line.indexOf( '|' );
-			var label = bar === -1 ? '' : line.slice( 0, bar ).trim();
-			var amount = bar === -1 ? line : line.slice( bar + 1 ).trim();
-			if ( amount !== '' ) {
-				out.push( { label: label, amount: amount } );
-			}
-		} );
-		return out;
+		return wsoBlocks.toPairs( value, [ 'label', 'amount' ], 1 ).filter( function ( p ) { return p.amount.trim() !== ''; } );
 	}
 
 	// Typed links are shown as their words here; the page keeps the links.
@@ -69,6 +50,11 @@
 
 	function OptionPanel( props ) {
 		var option = readOption( props.value );
+		function setKey( key, value ) {
+			var next = Object.assign( {}, plainObject( props.value ) );
+			next[ key ] = value;
+			props.onChange( next );
+		}
 		function text( key, label, extra ) {
 			return el( C.TextControl, Object.assign( {
 				key: key,
@@ -102,10 +88,30 @@
 			area( 'intro', __( 'Introduction', D ) ),
 			area( 'detail', __( 'Smaller detail', D ) ),
 			text( 'stepsHeading', __( 'Steps heading', D ) ),
-			area( 'steps', __( 'Steps', D ), __( 'One step per line. The numbers are added for you.', D ) ),
+			el( 'p', { key: 'steps-label', style: { margin: '16px 0 4px', fontWeight: 600 } }, __( 'Steps', D ) ),
+			el.apply( null, [ 'div', { key: 'steps' } ].concat( wsoBlocks.textListBody( {
+				items: ( props.value || {} ).steps,
+				itemLabel: __( 'Step', D ),
+				addLabel: __( 'Add step', D ),
+				max: 8,
+				onChange: function ( v ) { setKey( 'steps', v ); },
+			} ) ) ),
+			el( 'p', { key: 'steps-help', className: 'description' }, __( 'The numbers are added for you.', D ) ),
 			text( 'costLabel', __( 'Cost label', D ) ),
 			text( 'costNote', __( 'Cost note', D ), { help: __( 'Shown beside the price, for example "per appraiser per day".', D ) } ),
-			area( 'prices', __( 'Prices', D ), __( 'One price per line. Write "Label | Amount", for example "Tier 1 | $100". The label is optional: "$300" on its own is fine.', D ) ),
+			el( 'p', { key: 'prices-label', style: { margin: '16px 0 4px', fontWeight: 600 } }, __( 'Prices', D ) ),
+			el.apply( null, [ 'div', { key: 'prices' } ].concat( wsoBlocks.listBody( {
+				items: wsoBlocks.toPairs( ( props.value || {} ).prices, [ 'label', 'amount' ], 1 ),
+				fields: [
+					{ key: 'label', label: __( 'Tier (optional)', D ) },
+					{ key: 'amount', label: __( 'Amount', D ) },
+				],
+				itemLabel: __( 'Price', D ),
+				addLabel: __( 'Add price', D ),
+				max: 6,
+				onChange: function ( v ) { setKey( 'prices', v ); },
+			} ) ) ),
+			el( 'p', { key: 'prices-help', className: 'description' }, __( 'A price with no tier, such as $300, is fine.', D ) ),
 			area( 'costText', __( 'Text under the prices', D ) ),
 			text( 'asideHeading', __( 'Note heading', D ) ),
 			area( 'asideText', __( 'Note text', D ), __( 'A link can be typed as HTML, for example <a href="/page/">words</a>.', D ) )
@@ -117,8 +123,8 @@
 		if ( o.title === '' ) {
 			return null;
 		}
-		var steps = linesOf( o.steps );
-		var prices = pricesOf( o.prices );
+		var steps = stepsOf( plainObject( props.value ).steps );
+		var prices = pricesOf( plainObject( props.value ).prices );
 		var tiers = prices.some( function ( p ) { return p.label !== ''; } );
 		var hasCost = o.costLabel + o.costNote + o.costText !== '' || prices.length > 0;
 		var hasAside = o.asideHeading + o.asideText !== '';

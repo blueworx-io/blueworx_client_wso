@@ -51,6 +51,9 @@ test.describe('Section block foundation', () => {
       .map((s) => s.trim());
     fs.rmSync(out, { recursive: true, force: true });
     expect(entries).toContain('blueworx-client-wso/blocks/tokens.css');
+    expect(entries).toContain('blueworx-client-wso/assets/theme-names.css');
+    expect(entries).toContain('blueworx-client-wso/blueworx-page-lock/blueworx-page-lock.php');
+    expect(entries).toContain('blueworx-client-wso/blueworx-page-lock/v1/Lock.php');
     expect(entries).toContain('blueworx-client-wso/blocks/shared/section.css');
     expect(entries).toContain('blueworx-client-wso/blocks/shared/editor.js');
     expect(entries).toContain('blueworx-client-wso/blocks/patterns/event-management.php');

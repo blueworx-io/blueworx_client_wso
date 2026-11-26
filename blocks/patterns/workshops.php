@@ -20,7 +20,20 @@ $wso_card = static function ( string $number, string $level, string $title, stri
 		'level'       => $level,
 		'title'       => $title,
 		'text'        => $text,
-		'details'     => "Duration | TBC\nGroup size | TBC\nFormat | TBC",
+		'details'     => array(
+			array(
+				'label' => 'Duration',
+				'value' => 'TBC',
+			),
+			array(
+				'label' => 'Group size',
+				'value' => 'TBC',
+			),
+			array(
+				'label' => 'Format',
+				'value' => 'TBC',
+			),
+		),
 		'price'       => 'Price to be confirmed',
 		'buttonLabel' => 'REQUEST THIS WORKSHOP',
 		'buttonUrl'   => '#request',
@@ -46,7 +59,7 @@ return BlueWorx_Blocks::block_markup(
 		'eyebrow'   => 'Workshops',
 		'heading'   => 'WSO workshops take the guesswork out of planning and ensure your participants are <strong>informed and have the best possible preparation.</strong>',
 		'tagsLabel' => 'Designed for',
-		'tags'      => "REFEREES\nAPPRAISERS\nCOACHES\nPLAYERS\nPARENTS",
+		'tags'      => array( 'REFEREES', 'APPRAISERS', 'COACHES', 'PLAYERS', 'PARENTS' ),
 		'text'      => 'Workshops are delivered In-Person or Online by WSO’s expert referees or coaches, using the rules and their interpretations to help inform and educate.',
 	)
 ) . "\n\n" . BlueWorx_Blocks::block_markup(
@@ -92,7 +105,7 @@ return BlueWorx_Blocks::block_markup(
 		'eyebrow'     => 'Custom programme',
 		'heading'     => 'NEED A PROGRAMME BUILT AROUND YOU?',
 		'text'        => 'WSO training activities are developed for the referee, the player, and the coach. They are developed specifically to suit your individual needs to help prepare your personnel to achieve their best performance possible.',
-		'ticks'       => "Player-focused group coaching workshops\nCoach information programme\nReferee workshops",
+		'ticks'       => array( 'Player-focused group coaching workshops', 'Coach information programme', 'Referee workshops' ),
 		'buttonLabel' => 'TALK TO US ABOUT A PROGRAMME',
 		'buttonUrl'   => '#request',
 		'note'        => 'Quoted individually',

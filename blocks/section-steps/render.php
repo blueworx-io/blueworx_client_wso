@@ -16,7 +16,11 @@ $wso_image_url = BlueWorx_Blocks::text_value( $attributes['imageUrl'] ?? '' );
 $wso_image_alt = BlueWorx_Blocks::text_value( $attributes['imageAlt'] ?? '' );
 
 // Only steps that have something to say.
-$wso_steps = BlueWorx_Blocks::list_items( $attributes['steps'] ?? array(), array( 'title', 'text', 'ticks' ) );
+$wso_steps = BlueWorx_Blocks::list_items(
+	$attributes['steps'] ?? array(),
+	array( 'title', 'text', 'ticks' ),
+	array( 'ticks' => array( 'BlueWorx_Blocks', 'text_list' ) )
+);
 
 // A description with no image is not content.
 if ( '' === $wso_eyebrow . $wso_heading . $wso_text . $wso_image_url && ! $wso_steps ) {
@@ -38,10 +42,7 @@ if ( '' === $wso_eyebrow . $wso_heading . $wso_text . $wso_image_url && ! $wso_s
 		<?php if ( $wso_steps ) : ?>
 			<ol class="wso-steps__list" role="list">
 				<?php foreach ( $wso_steps as $wso_step ) : ?>
-					<?php
-					// One tick per line; blank lines are skipped.
-					$wso_ticks = BlueWorx_Blocks::lines( $wso_step['ticks'] );
-					?>
+					<?php $wso_ticks = $wso_step['ticks']; ?>
 					<li class="wso-steps__step">
 						<?php if ( '' !== $wso_step['title'] ) : ?>
 							<h3 class="wso-steps__title"><?php echo esc_html( $wso_step['title'] ); ?></h3>

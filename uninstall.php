@@ -21,6 +21,7 @@ $blueworx_options = array(
 	'blueworx_federation_course_auth', // Federation API credentials (optional).
 	'blueworx_content_pages',          // Content screen: per-page switch and address.
 	'blueworx_content_routes_state',   // Fingerprint of the routes last flushed.
+	'blueworx_wso_page_lock_done',     // Page lock: version that last locked the existing section pages.
 );
 
 foreach ( $blueworx_options as $blueworx_option ) {

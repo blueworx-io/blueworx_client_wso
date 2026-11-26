@@ -14,18 +14,9 @@
 	var be = wp.blockEditor;
 	var D = 'blueworx-client-wso';
 
-	// Any line ending PHP's line-ending match knows: CRLF, LF, CR, vertical tab, form feed, NEL, line and paragraph separators.
-	var LINE_ENDINGS = new RegExp( '\r\n|[\n\r\v\f' + String.fromCharCode( 0x85, 0x2028, 0x2029 ) + ']' );
-
+	// The ticked items of a step as a list of words, blanks dropped: the same reading the page gives them.
 	function ticksOf( value ) {
-		// Same as BlueWorx_Blocks::lines(): any line ending, trimmed, blanks dropped, "0" kept.
-		if ( typeof value !== 'string' ) {
-			return [];
-		}
-		return value
-			.split( LINE_ENDINGS )
-			.map( function ( t ) { return t.trim(); } )
-			.filter( function ( t ) { return t !== ''; } );
+		return wsoBlocks.toWords( value ).filter( function ( t ) { return t.trim() !== ''; } );
 	}
 
 	function Edit( props ) {
@@ -46,10 +37,12 @@
 					label: __( 'Steps', D ),
 					items: a.steps,
 					addLabel: __( 'Add step', D ),
+					itemLabel: __( 'Step', D ),
+					max: 8,
 					fields: [
 						{ key: 'title', label: __( 'Title', D ) },
 						{ key: 'text', label: __( 'Text', D ), multiline: true },
-						{ key: 'ticks', label: __( 'Ticked items (one per line)', D ), multiline: true },
+						{ key: 'ticks', type: 'list', label: __( 'Ticked items', D ), itemLabel: __( 'Ticked item', D ), addLabel: __( 'Add ticked item', D ), max: 8 },
 					],
 					onChange: function ( v ) { set( { steps: v } ); },
 				} ),

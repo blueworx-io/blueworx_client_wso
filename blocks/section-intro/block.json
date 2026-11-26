@@ -31,8 +31,9 @@
 			"default": ""
 		},
 		"tags": {
-			"type": "string",
-			"default": ""
+			"type": [ "array", "string" ],
+			"items": { "type": "string" },
+			"default": []
 		},
 		"text": {
 			"type": "string",
@@ -53,7 +54,7 @@
 			"eyebrow": "Workshops",
 			"heading": "WSO workshops take the guesswork out of planning.",
 			"tagsLabel": "Designed for",
-			"tags": "REFEREES\nCOACHES",
+			"tags": [ "REFEREES", "COACHES" ],
 			"text": "Delivered in person or online."
 		}
 	},

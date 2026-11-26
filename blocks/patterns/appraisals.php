@@ -70,10 +70,19 @@ return BlueWorx_Blocks::block_markup(
 			'intro'        => 'Face-to-face appraisals allow the appraiser to fully understand the atmosphere and environment of each match while being able to provide face-to-face feedback on the same day as the event.',
 			'detail'       => '',
 			'stepsHeading' => 'How it works',
-			'steps'        => "A WSO appraiser visits an event to conduct live appraisals of matches.\nAt an appropriate time after the match, WSO will offer feedback from the appraisal to each candidate.\nAppraisers can appraise multiple referees throughout the day.",
+			'steps'        => array(
+				'A WSO appraiser visits an event to conduct live appraisals of matches.',
+				'At an appropriate time after the match, WSO will offer feedback from the appraisal to each candidate.',
+				'Appraisers can appraise multiple referees throughout the day.',
+			),
 			'costLabel'    => 'Cost',
 			'costNote'     => 'per appraiser per day',
-			'prices'       => '$300',
+			'prices'       => array(
+				array(
+					'label'  => '',
+					'amount' => '$300',
+				),
+			),
 			'costText'     => 'Plus reimbursement of all out-of-pocket costs incurred by the WSO, including flights, accommodation, per diems, local transport, and other incidentals.',
 			'asideHeading' => 'When should we book an appraiser?',
 			'asideText'    => 'A WSO appraiser is best utilised for events that have multiple matches in a day or over several days. Appraisals work well when carried out at the conclusion of a face-to-face WSO training course — see <a href="/products/workshops/">Workshops</a>.',
@@ -83,10 +92,28 @@ return BlueWorx_Blocks::block_markup(
 			'intro'        => 'This service is designed for those of you who need appraisals but do not have anyone to deliver them locally.',
 			'detail'       => 'All you need to provide is a high-quality recording with good sound, filmed from a rear-view camera angle, and you can receive an appraisal with feedback from one of the top appraisers in the world.',
 			'stepsHeading' => 'How it works',
-			'steps'        => "You send WSO a high-quality recording with clear audio, filmed from a rear-view camera angle, of a competitive match that you refereed.\nA WSO appraiser will review the match.\nYou will receive your official appraisal documentation for the appraised match.\nWSO will offer feedback via an online call.",
+			'steps'        => array(
+				'You send WSO a high-quality recording with clear audio, filmed from a rear-view camera angle, of a competitive match that you refereed.',
+				'A WSO appraiser will review the match.',
+				'You will receive your official appraisal documentation for the appraised match.',
+				'WSO will offer feedback via an online call.',
+			),
 			'costLabel'    => 'Cost',
 			'costNote'     => 'per online appraisal, + VAT in the UK',
-			'prices'       => "Tier 1 | \$100\nTier 2 | \$80\nTier 3 | \$50",
+			'prices'       => array(
+				array(
+					'label'  => 'Tier 1',
+					'amount' => '$100',
+				),
+				array(
+					'label'  => 'Tier 2',
+					'amount' => '$80',
+				),
+				array(
+					'label'  => 'Tier 3',
+					'amount' => '$50',
+				),
+			),
 			'costText'     => 'Tier definitions to be confirmed.',
 			'asideHeading' => '',
 			'asideText'    => '',

@@ -554,6 +554,7 @@ test.describe('the sections on a live site', () => {
         .map((l) => l.href)
         .filter((h) => /\/blueworx[-_]client[-_]wso\/blocks\//.test(h)),
       handles: [
+        'wso-theme-names',
         'wso-block-tokens',
         'wso-block-section',
         'wso-section-hero-style',
@@ -575,7 +576,7 @@ test.describe('the sections on a live site', () => {
         await page.goto(`/${WITH}/`);
         const got = await sheets(page);
         expect(got.handles).toEqual(
-          expect.arrayContaining(['wso-block-tokens', 'wso-block-section', 'wso-section-hero-style', 'wso-section-related-style', 'blueworx-inter'])
+          expect.arrayContaining(['wso-theme-names', 'wso-block-tokens', 'wso-block-section', 'wso-section-hero-style', 'wso-section-related-style', 'blueworx-inter'])
         );
         // The Event Management page has no options section. Loading every block's styles brings that
         // block's too (which shows this mode is really in force); loading on demand leaves it out.

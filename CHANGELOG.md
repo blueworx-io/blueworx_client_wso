@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Entries up to 1.10.2 were carried over from `readme.txt`, which stays as the
 WordPress-facing copy of the same history.
 
+## 1.21.0
+
+- Every page is now locked with the shared page lock. A client login can still change the words, photos, links and lists on a page, and show or hide a section, but can no longer add, move, remove or restyle a section. New pages are locked from the moment they are made, and the pages already built from the sections are locked the first time an administrator opens wp-admin after the update. Only an administrator can unlock a page.
+- Lists in the sections are now proper list fields: tags, ticked items, workshop details, steps and prices each have add, move and remove buttons instead of a "one per line" box. Pages already built keep working and look the same.
+- Hide on a section now hides it on the live page. Hiding a section everywhere needs WordPress 6.9 or later, and hiding it on particular screen sizes (such as phones) needs WordPress 7.0 or later; on older WordPress the sections always show. A page whose hero is hidden keeps its normal page title as its main heading, on the screen sizes where the hero is hidden.
+- SureRank's focus keyword check now reads the words the sections draw, so a keyword typed into a section is found.
+- The colours, fonts and text sizes the sections use now sit in one file, `assets/theme-names.css`, using the theme's names.
+
 ## 1.20.0
 
 - A ready-made Workshops page, built to the approved design: the five workshops with their details and prices, optional add-ons, a custom programme, how booking works, testimonials, and a request form. Start it from the Content screen. The request form is a SureForms form: put its ID in the request section, and until then the section shows a button to the contact page. The hero can now show a second button.

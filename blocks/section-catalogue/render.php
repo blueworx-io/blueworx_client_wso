@@ -17,7 +17,12 @@ $wso_note    = BlueWorx_Blocks::text_value( $attributes['note'] ?? '' );
 // Only cards that have something to say.
 $wso_cards = BlueWorx_Blocks::list_items(
 	$attributes['items'] ?? array(),
-	array( 'number', 'level', 'title', 'text', 'details', 'price', 'buttonLabel', 'buttonUrl' )
+	array( 'number', 'level', 'title', 'text', 'details', 'price', 'buttonLabel', 'buttonUrl' ),
+	array(
+		'details' => static function ( $value ) {
+			return BlueWorx_Blocks::pair_list( $value, array( 'label', 'value' ), 0 );
+		},
+	)
 );
 
 if ( '' === $wso_eyebrow . $wso_heading . $wso_text . $wso_note && ! $wso_cards ) {
@@ -46,14 +51,7 @@ if ( '' === $wso_eyebrow . $wso_heading . $wso_text . $wso_note && ! $wso_cards 
 		<?php if ( $wso_cards ) : ?>
 			<ul class="wso-catalogue__cards" role="list">
 				<?php foreach ( $wso_cards as $wso_card ) : ?>
-					<?php
-					// One detail per line, "Label | Value". A line without "|" is a label with no value.
-					$wso_details = array();
-					foreach ( BlueWorx_Blocks::lines( $wso_card['details'] ) as $wso_line ) {
-						$wso_parts     = explode( '|', $wso_line, 2 );
-						$wso_details[] = array( trim( $wso_parts[0] ), isset( $wso_parts[1] ) ? trim( $wso_parts[1] ) : '' );
-					}
-					?>
+					<?php $wso_details = $wso_card['details']; ?>
 					<li class="wso-catalogue__card">
 						<?php if ( '' !== $wso_card['number'] . $wso_card['level'] ) : ?>
 							<p class="wso-catalogue__top">
@@ -73,8 +71,8 @@ if ( '' === $wso_eyebrow . $wso_heading . $wso_text . $wso_note && ! $wso_cards 
 							<dl class="wso-catalogue__details">
 								<?php foreach ( $wso_details as $wso_detail ) : ?>
 									<div class="wso-catalogue__detail">
-										<dt><?php echo esc_html( $wso_detail[0] ); ?></dt>
-										<dd><?php echo esc_html( $wso_detail[1] ); ?></dd>
+										<dt><?php echo esc_html( $wso_detail['label'] ); ?></dt>
+										<dd><?php echo esc_html( $wso_detail['value'] ); ?></dd>
 									</div>
 								<?php endforeach; ?>
 							</dl>

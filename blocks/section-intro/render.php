@@ -14,8 +14,8 @@ $wso_heading    = BlueWorx_Blocks::text_value( $attributes['heading'] ?? '' );
 $wso_tags_label = BlueWorx_Blocks::text_value( $attributes['tagsLabel'] ?? '' );
 $wso_text       = BlueWorx_Blocks::text_value( $attributes['text'] ?? '' );
 
-// One tag per line; blank lines are skipped.
-$wso_tags = BlueWorx_Blocks::lines( $attributes['tags'] ?? '' );
+// The tags are a list; blank ones are skipped. A page saved with one tag on each line reads the same.
+$wso_tags = BlueWorx_Blocks::text_list( $attributes['tags'] ?? array() );
 
 if ( '' === $wso_eyebrow . $wso_heading . $wso_tags_label . $wso_text && ! $wso_tags ) {
 	return;

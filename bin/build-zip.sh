@@ -46,6 +46,7 @@ INCLUDE=(
 	"includes"
 	"assets"
 	"blocks"
+	"blueworx-page-lock"
 )
 
 # Belt and braces. The allowlist alone already excludes these, so a hit here
