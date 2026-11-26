@@ -26,8 +26,9 @@ final class BlueWorx_DataTalks_Sync {
 		add_action( 'acf/save_post', array( $this, 'sync_acf_user_profile' ), 20, 1 );
 		add_action( 'learndash_course_completed', array( $this, 'sync_completed_learndash_course' ), 20, 1 );
 		add_action( self::SYNC_ACTION, array( $this, 'process_queued_sync' ), 10, 4 );
-		// SureForms fires this right after a form is submitted, with the raw form data.
-		add_action( 'srfm_after_submission_process', array( $this, 'sync_form_submission' ), 20, 1 );
+		// SureForms fires this in the submission request itself, once it has accepted the
+		// submission (stored or not), with the entry ID, the form ID and the submitted fields.
+		add_action( 'srfm_submission_accepted', array( $this, 'sync_form_submission' ), 20, 3 );
 		add_action( self::FORM_SYNC_ACTION, array( $this, 'process_queued_form_sync' ), 10, 4 );
 	}
 
@@ -490,14 +491,18 @@ final class BlueWorx_DataTalks_Sync {
 	 * A SureForms form was submitted. Sends the person to DataTalks only when the
 	 * form is on the Active list and has a required consent checkbox.
 	 *
-	 * @param mixed $submission The raw form data SureForms passes (an array with the form ID).
+	 * @param mixed $entry_id   The SureForms entry ID (0 when the form does not store entries).
+	 * @param mixed $form_id    The SureForms form ID.
+	 * @param mixed $submission The submitted fields.
 	 */
-	public function sync_form_submission( $submission ): void {
+	public function sync_form_submission( $entry_id = 0, $form_id = 0, $submission = array() ): void {
+		unset( $entry_id );
+
 		if ( ! is_array( $submission ) ) {
 			return;
 		}
 
-		$form_id  = $this->get_submission_form_id( $submission );
+		$form_id  = absint( $form_id );
 		$settings = $this->get_settings();
 
 		if ( ! $this->is_form_sendable( $form_id, $settings ) || ! $this->has_required_settings( $settings ) ) {
@@ -532,58 +537,27 @@ final class BlueWorx_DataTalks_Sync {
 			return;
 		}
 
-		$user = get_user_by( 'email', $email );
+		// Only what the person typed into the form. Account details (membership,
+		// courses) stay with the profile sync, which has its own switches.
+		$full_name = trim( $first_name . ' ' . $last_name );
+		$payload   = array(
+			'type' => 'wso_profile',
+			'data' => array(
+				'name'            => $full_name !== '' ? $full_name : $email,
+				'first_name'      => $first_name,
+				'last_name'       => $last_name,
+				'email'           => $email,
+				'profile_updated' => gmdate( 'Y-m-d H:i:s' ),
+			),
+		);
 
-		if ( $user ) {
-			$payload = $this->build_payload( $user );
-			$user_id = (int) $user->ID;
-		} else {
-			$full_name = trim( $first_name . ' ' . $last_name );
-			$payload   = array(
-				'type' => 'wso_profile',
-				'data' => array(
-					'name'              => $full_name !== '' ? $full_name : $email,
-					'first_name'        => $first_name,
-					'last_name'         => $last_name,
-					'email'             => $email,
-					'sso_id'            => '',
-					'psa_membership_id' => 0,
-					'federation'        => '',
-					'latest_course'     => '',
-					'level_3_status'    => '',
-					'registration_date' => gmdate( 'Y-m-d H:i:s' ),
-					'profile_updated'   => gmdate( 'Y-m-d H:i:s' ),
-				),
-			);
-			$user_id   = 0;
-		}
-
-		$this->deliver( $settings, $payload, $this->form_trigger( $form_id ), $user_id, $email );
+		$this->deliver( $settings, $payload, $this->form_trigger( $form_id ), 0, $email );
 	}
 
 	private function form_trigger( int $form_id ): string {
 		$title = get_the_title( $form_id );
 
 		return 'Form: ' . ( $title !== '' ? $title : '#' . $form_id );
-	}
-
-	private function get_submission_form_id( array $submission ): int {
-		foreach ( array( 'form_id', 'form-id' ) as $key ) {
-			if ( isset( $submission[ $key ] ) && is_scalar( $submission[ $key ] ) ) {
-				return absint( $submission[ $key ] );
-			}
-		}
-
-		$data = $submission['data'] ?? null;
-		if ( is_array( $data ) ) {
-			foreach ( array( 'form_id', 'form-id' ) as $key ) {
-				if ( isset( $data[ $key ] ) && is_scalar( $data[ $key ] ) ) {
-					return absint( $data[ $key ] );
-				}
-			}
-		}
-
-		return 0;
 	}
 
 	/**
@@ -598,14 +572,13 @@ final class BlueWorx_DataTalks_Sync {
 		$flat = array();
 		$this->flatten_submission( $submission, '', $flat );
 
+		// Only a field that says it is the email counts. An address typed into some
+		// other field (a notes box, say) is never taken as the sign-up.
 		$email = '';
-		foreach ( array( true, false ) as $key_must_say_email ) {
-			foreach ( $flat as $key => $value ) {
-				if ( ( $key_must_say_email && strpos( $key, 'email' ) === false ) || ! is_email( $value ) ) {
-					continue;
-				}
+		foreach ( $flat as $key => $value ) {
+			if ( strpos( $key, 'email' ) !== false && is_email( $value ) ) {
 				$email = sanitize_email( $value );
-				break 2;
+				break;
 			}
 		}
 
@@ -659,7 +632,8 @@ final class BlueWorx_DataTalks_Sync {
 			if ( is_array( $value ) ) {
 				$this->flatten_submission( $value, $path, $flat );
 			} elseif ( is_scalar( $value ) ) {
-				$flat[ $path ] = trim( (string) $value );
+				// SureForms stores text HTML-escaped (O&#039;Connor); send the real characters.
+				$flat[ $path ] = trim( wp_specialchars_decode( (string) $value, ENT_QUOTES ) );
 			}
 		}
 	}
@@ -724,7 +698,8 @@ final class BlueWorx_DataTalks_Sync {
 			array(
 				'post_type'      => self::FORM_POST_TYPE,
 				'post_status'    => array( 'publish', 'draft', 'private' ),
-				'posts_per_page' => 100,
+				'posts_per_page' => -1, // Every form, so a saved pick is never dropped for not being on the list.
+				'no_found_rows'  => true,
 				'orderby'        => 'title',
 				'order'          => 'ASC',
 			)

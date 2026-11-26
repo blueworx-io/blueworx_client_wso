@@ -4,7 +4,7 @@ const { loginAsAdmin, wpEval, readOption } = require('./helpers');
 // SureForms sign-ups to DataTalks. SureForms itself is not installed in the
 // harness, so these specs create forms the way SureForms stores them (a
 // `sureforms_form` post whose content is its blocks) and fire the hook
-// SureForms fires after a submission. DataTalks is never called: the web
+// SureForms fires once it accepts a submission (srfm_submission_accepted). DataTalks is never called: the web
 // request is caught inside WordPress and recorded instead.
 
 const OPTION = 'blueworx_datatalks_sync_settings';
@@ -57,7 +57,7 @@ function submit(formId, data) {
       $sent[] = array( 'url' => $url, 'body' => json_decode( $args['body'], true ) );
       return array( 'headers' => array(), 'body' => 'ok', 'response' => array( 'code' => 200, 'message' => 'OK' ), 'cookies' => array(), 'filename' => null );
     }, 10, 3 );
-    do_action( 'srfm_after_submission_process', array( 'form_id' => ${formId}, 'data' => json_decode( ${JSON.stringify(JSON.stringify(data))}, true ) ) );
+    do_action( 'srfm_submission_accepted', 5, ${formId}, json_decode( ${JSON.stringify(JSON.stringify(data))}, true ) );
     foreach ( _get_cron_array() as $time => $events ) {
       foreach ( $events as $hook => $jobs ) {
         if ( 'blueworx_datatalks_process_form_sync' === $hook ) {
@@ -104,6 +104,46 @@ test.describe('SureForms sign-ups to DataTalks', () => {
     expect(sent[0].body.data.email).toBe('ref.sign.up@example.test');
     expect(sent[0].body.data.first_name).toBe('Ada');
     expect(sent[0].body.data.last_name).toBe('Lovelace');
+  });
+
+  test('only the form email field is used, and names are sent as typed', () => {
+    setSettings([formA]);
+
+    // An address typed in a notes field is not the sign-up.
+    expect(
+      submit(formA, { 'srfm-input-email-1': '', 'srfm-textarea-9': 'Call me on ref.other@example.test' })
+    ).toHaveLength(0);
+
+    const sent = submit(formA, {
+      'srfm-input-email-1': 'oconnor@example.test',
+      'srfm-input-first-name-2': 'Sean',
+      'srfm-input-last-name-3': 'O&#039;Connor',
+    });
+    expect(sent).toHaveLength(1);
+    expect(sent[0].body.data.last_name).toBe("O'Connor");
+  });
+
+  test('a form sign-up never carries the matching account’s profile details', () => {
+    setSettings([formA]);
+    wpEval(
+      `if ( ! get_user_by( 'email', 'member.match@example.test' ) ) {
+        $id = wp_insert_user( array( 'user_login' => 'member-match', 'user_pass' => wp_generate_password(), 'user_email' => 'member.match@example.test' ) );
+        update_user_meta( $id, 'federation', 'Secret Federation' );
+        update_user_meta( $id, 'latest_course', 'Secret Course' );
+      }`
+    );
+
+    const sent = submit(formA, { 'srfm-input-email-1': 'member.match@example.test', 'srfm-input-first-name-2': 'Mia' });
+
+    wpEval(
+      `require_once ABSPATH . 'wp-admin/includes/user.php';
+      $u = get_user_by( 'email', 'member.match@example.test' );
+      if ( $u ) { wp_delete_user( $u->ID ); }`
+    );
+    expect(sent).toHaveLength(1);
+    expect(sent[0].body.data.first_name).toBe('Mia');
+    expect(JSON.stringify(sent[0].body)).not.toContain('Secret');
+    expect(sent[0].body.data).not.toHaveProperty('federation');
   });
 
   test('an Inactive form sends nothing', () => {
