@@ -26,7 +26,7 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 == Changelog ==
 
 = 1.21.0 =
-Every page is now locked with the shared page lock: a client login can change words, photos, links and lists, and show or hide a section, but cannot add, move or remove a section. Lists in the sections are proper list fields instead of "one per line" boxes, Hide on a section also hides it on the live page, SureRank's focus keyword check reads the words the sections draw, and the sections' colours, fonts and text sizes sit in one file using the theme's names.
+Every page is now locked with the shared page lock: a client login can change words, photos, links and lists, and show or hide a section, but cannot add, move or remove a section. Lists in the sections are proper list fields instead of "one per line" boxes, Hide on a section also hides it on the live page (hiding everywhere needs WordPress 6.9 or later, hiding on particular screen sizes needs 7.0 or later), SureRank's focus keyword check reads the words the sections draw, and the sections' colours, fonts and text sizes sit in one file using the theme's names.
 
 = 1.20.0 =
 A ready-made Workshops page, built to the approved design: the five workshops with their details and prices, optional add-ons, a custom programme, how booking works, testimonials, and a request form. Start it from the Content screen. The request form is a SureForms form: put its ID in the request section, and until then the section shows a button to the contact page. The hero can now show a second button.

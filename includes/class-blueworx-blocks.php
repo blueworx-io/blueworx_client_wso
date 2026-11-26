@@ -58,6 +58,7 @@ class BlueWorx_Blocks {
 		add_filter( 'register_block_type_args', array( $this, 'add_shared_styles' ), 10, 2 );
 		add_action( 'wp_enqueue_scripts', array( $this, 'drop_unused_styles' ), 100 );
 		add_filter( 'hello_elementor_page_title', array( $this, 'hide_theme_page_title' ) );
+		add_action( 'wp_head', array( $this, 'print_title_swap_style' ), 20 );
 		add_filter( 'default_content', array( $this, 'fill_new_page' ), 10, 2 );
 		add_filter( 'default_title', array( $this, 'title_new_page' ), 10, 2 );
 		add_filter( 'surerank_post_analyzer_content', array( $this, 'analyser_content' ), 10, 2 );
@@ -188,17 +189,19 @@ class BlueWorx_Blocks {
 	}
 
 	/**
-	 * Pages (drafts and published, not in the bin) holding any of the page sections, newest first.
+	 * Pages (drafts and published, and the bin only when asked) holding any of the page sections, newest first.
 	 *
+	 * @param bool $with_trashed Whether pages in the bin are included.
 	 * @return WP_Post[]
 	 */
-	public static function pages_using_sections(): array {
+	public static function pages_using_sections( bool $with_trashed = false ): array {
 		global $wpdb;
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- A search inside page content, which WP_Query cannot do; read only on the Content screen.
 		$ids = $wpdb->get_col(
 			$wpdb->prepare(
-				"SELECT ID FROM {$wpdb->posts} WHERE post_type = 'page' AND post_status NOT IN ( 'trash', 'auto-draft', 'inherit' ) AND post_content LIKE %s ORDER BY post_date DESC",
+				"SELECT ID FROM {$wpdb->posts} WHERE post_type = 'page' AND post_status NOT IN ( 'auto-draft', 'inherit' ) AND ( post_status <> 'trash' OR %d = 1 ) AND post_content LIKE %s ORDER BY post_date DESC",
+				$with_trashed ? 1 : 0,
 				'%' . $wpdb->esc_like( '<!-- wp:wso/section-' ) . '%'
 			)
 		);
@@ -486,8 +489,10 @@ class BlueWorx_Blocks {
 	}
 
 	/**
-	 * Hello Elementor prints the page's title as a heading above the content. A page that opens
-	 * with a hero already has its h1 there, so the theme's title is switched off for it.
+	 * Hello Elementor prints the page's title as a heading above the content. A page whose hero is shown
+	 * already has its h1 there, so the theme's title is switched off for it. A hero hidden everywhere draws
+	 * nothing, so the page keeps the title. A hero hidden on some screen sizes only (a phone, say) keeps it
+	 * too, and print_title_swap_style() hides it again on the sizes where the hero shows.
 	 *
 	 * @param mixed $show Whether the theme shows the title.
 	 * @return mixed
@@ -498,7 +503,7 @@ class BlueWorx_Blocks {
 		}
 
 		$post = get_queried_object();
-		if ( $post instanceof WP_Post && self::has_visible_hero( $post ) ) {
+		if ( $post instanceof WP_Post && array() === self::hero_hidden_on( $post ) ) {
 			return false;
 		}
 
@@ -506,23 +511,116 @@ class BlueWorx_Blocks {
 	}
 
 	/**
-	 * Whether a page holds a hero section that is shown. A hero hidden in the editor draws nothing, so the
-	 * page keeps its theme title as its main heading.
+	 * On a page whose hero is hidden on some screen sizes, hides the theme's title on the sizes where the
+	 * hero shows, so each screen has one main heading.
+	 */
+	public function print_title_swap_style(): void {
+		if ( ! is_singular() || 'hello-elementor' !== get_template() ) {
+			return;
+		}
+
+		$post = get_queried_object();
+		if ( $post instanceof WP_Post ) {
+			$css = self::title_swap_css( $post );
+			if ( '' !== $css ) {
+				echo '<style id="wso-title-swap">' . $css . '</style>' . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from the theme's own media queries and fixed text.
+			}
+		}
+	}
+
+	/**
+	 * The rules that hide the theme's page header on the screen sizes where the page's hero shows. Empty
+	 * unless the hero is hidden on some sizes but not all.
 	 *
 	 * @param WP_Post $post The page.
-	 * @return bool
+	 * @return string
 	 */
-	private static function has_visible_hero( WP_Post $post ): bool {
-		if ( ! has_block( 'wso/section-hero', $post ) ) {
-			return false;
+	public static function title_swap_css( WP_Post $post ): string {
+		$hidden = self::hero_hidden_on( $post );
+		if ( ! $hidden || in_array( 'all', $hidden, true ) || ! method_exists( 'WP_Theme_JSON', 'get_viewport_media_queries' ) ) {
+			return '';
 		}
-		foreach ( parse_blocks( $post->post_content ) as $block ) {
-			if ( 'wso/section-hero' === $block['blockName'] && false !== ( $block['attrs']['metadata']['blockVisibility'] ?? null ) ) {
-				return true;
+
+		$queries = WP_Theme_JSON::get_viewport_media_queries( wp_get_global_settings( array( 'viewport' ) ), array( 'include_desktop' => true ) );
+		$css     = '';
+		foreach ( $queries as $state => $query ) {
+			if ( ! in_array( ltrim( (string) $state, '@' ), $hidden, true ) ) {
+				$css .= $query . '{.page-header{display:none!important}}';
 			}
 		}
 
-		return false;
+		return $css;
+	}
+
+	/**
+	 * The screen sizes a page's hero is hidden on, from the Hide setting the editor saves.
+	 *
+	 * Returns null when the page has no hero, an empty list when it is shown on every size, a list of size
+	 * names such as "mobile" when it is hidden on those only, and a list holding "all" when it is hidden
+	 * everywhere. A hero inside a group is found, and a hidden group hides the hero in it. WordPress before
+	 * 6.9 does not read the setting at all, and before 7.0 reads only the hide-everywhere form, so those
+	 * versions show the hero and the answer follows.
+	 *
+	 * @param WP_Post $post The page.
+	 * @return string[]|null
+	 */
+	private static function hero_hidden_on( WP_Post $post ): ?array {
+		if ( ! has_block( 'wso/section-hero', $post ) ) {
+			return null;
+		}
+
+		return self::find_hero( parse_blocks( $post->post_content ), array() );
+	}
+
+	/**
+	 * Looks for the first hero in some blocks, keeping what the blocks around it hide.
+	 *
+	 * @param array[]  $blocks Parsed blocks.
+	 * @param string[] $hidden What the blocks around these hide.
+	 * @return string[]|null
+	 */
+	private static function find_hero( array $blocks, array $hidden ): ?array {
+		foreach ( $blocks as $block ) {
+			$here = array_values( array_unique( array_merge( $hidden, self::hidden_sizes( $block ) ) ) );
+			if ( 'wso/section-hero' === $block['blockName'] ) {
+				return in_array( 'all', $here, true ) ? array( 'all' ) : $here;
+			}
+			$found = self::find_hero( $block['innerBlocks'] ?? array(), $here );
+			if ( null !== $found ) {
+				return $found;
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * What one block's Hide setting hides: "all", or the names of the screen sizes.
+	 *
+	 * @param array $block A parsed block.
+	 * @return string[]
+	 */
+	private static function hidden_sizes( array $block ): array {
+		if ( ! function_exists( 'wp_render_block_visibility_support' ) ) {
+			return array();
+		}
+
+		$setting = $block['attrs']['metadata']['blockVisibility'] ?? null;
+		if ( false === $setting ) {
+			return array( 'all' );
+		}
+		if ( ! is_array( $setting ) || ! is_array( $setting['viewport'] ?? null ) || ! method_exists( 'WP_Theme_JSON', 'get_viewport_media_queries' ) ) {
+			return array();
+		}
+
+		$sizes = array();
+		foreach ( $setting['viewport'] as $size => $shown ) {
+			if ( false === $shown ) {
+				$sizes[] = (string) $size;
+			}
+		}
+
+		return $sizes;
 	}
 
 	/**

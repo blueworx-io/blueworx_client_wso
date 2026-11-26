@@ -55,7 +55,7 @@ class BlueWorx_Page_Lock_Setup {
 	}
 
 	/**
-	 * Locks every page already holding one of the sections.
+	 * Locks every page already holding one of the sections, including those in the bin.
 	 *
 	 * A page an administrator has since unlocked on purpose is left alone: this only adds the lock to
 	 * pages that have no setting at all. Must run as an administrator, or the lock refuses the write.
@@ -68,7 +68,8 @@ class BlueWorx_Page_Lock_Setup {
 		}
 
 		$locked = 0;
-		foreach ( BlueWorx_Blocks::pages_using_sections() as $page ) {
+		// The bin too: a page restored from it keeps its ID, so the lock for new pages would never reach it.
+		foreach ( BlueWorx_Blocks::pages_using_sections( true ) as $page ) {
 			if ( metadata_exists( 'post', $page->ID, '_blueworx_page_lock' ) ) {
 				continue;
 			}

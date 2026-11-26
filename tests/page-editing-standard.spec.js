@@ -184,6 +184,22 @@ test.describe('every page is locked by the shared page lock', () => {
     }
   });
 
+  test('a page built from the sections that is in the bin is locked too, so restoring it does not open it up', () => {
+    const slug = 'pes-lock-binned';
+    deletePageBySlug(slug);
+    const binned = createPageWithBlocks(slug, 'Binned', content(['wso/section-hero', HERO]));
+    try {
+      wpEval(`wp_set_current_user( 1 ); delete_post_meta( ${binned}, ${JSON.stringify(LOCK_META)} ); wp_trash_post( ${binned} );`);
+      expect(lockMeta(binned)).toBe('false');
+      wpEval('wp_set_current_user( 1 ); BlueWorx_Page_Lock_Setup::lock_section_pages();');
+      expect(lockMeta(binned)).toBe('true');
+      wpEval(`wp_untrash_post( ${binned} );`);
+      expect(lockMeta(binned)).toBe('true');
+    } finally {
+      wpEval(`wp_delete_post( ${binned}, true );`);
+    }
+  });
+
   test('the lock offers a client only this site\'s sections', () => {
     const names = JSON.parse(
       wpEval(
@@ -382,6 +398,49 @@ test.describe('Hide on a section hides it on the live page', () => {
     ).trim();
     deletePageBySlug(slug);
     expect(title).toBe('true');
+  });
+
+  // What the theme's page title filter says for a page with this content, and the rules that swap the
+  // title for a hero hidden on some screen sizes, the way a page view reads them.
+  function titleFor(slug, markup) {
+    deletePageBySlug(slug);
+    createPageWithBlocks(slug, 'Hero page', markup);
+    const out = JSON.parse(
+      wpEval(
+        `$GLOBALS['wp_query'] = new WP_Query( array( 'pagename' => ${JSON.stringify(slug)} ) );
+        $GLOBALS['wp_the_query'] = $GLOBALS['wp_query'];
+        echo wp_json_encode( array( 'show' => apply_filters( 'hello_elementor_page_title', true ), 'css' => BlueWorx_Blocks::title_swap_css( $GLOBALS['wp_query']->posts[0] ) ) );`
+      ).trim()
+    );
+    deletePageBySlug(slug);
+    return out;
+  }
+
+  const GROUPED = (hero, groupAttrs = {}) =>
+    `<!-- wp:group ${JSON.stringify(groupAttrs)} -->
+<div class="wp-block-group">${blockMarkup('wso/section-hero', hero)}</div>
+<!-- /wp:group -->`;
+
+  test('a shown hero inside a group still takes the theme title off, and a hidden group gives it back', () => {
+    expect(titleFor('pes-hero-grouped', GROUPED(HERO)).show).toBe(false);
+    expect(titleFor('pes-hero-grouped-hidden', GROUPED(HERO, HIDDEN)).show).toBe(true);
+    expect(titleFor('pes-hero-grouped-hero-hidden', GROUPED({ ...HERO, ...HIDDEN })).show).toBe(true);
+  });
+
+  test('a hero hidden on a phone keeps the theme title there and loses it where the hero shows', () => {
+    const phone = titleFor('pes-hero-phone', blockMarkup('wso/section-hero', { ...HERO, metadata: { blockVisibility: { viewport: { mobile: false } } } }));
+    expect(phone.show).toBe(true);
+    // One rule for each size where the hero shows (tablet and desktop), none for the phone.
+    expect(phone.css.match(/.page-header{display:none!important}/g)).toHaveLength(2);
+    expect(phone.css).toContain('@media');
+
+    const all = titleFor('pes-hero-allsizes', blockMarkup('wso/section-hero', { ...HERO, metadata: { blockVisibility: { viewport: { mobile: false, tablet: false, desktop: false } } } }));
+    expect(all.show).toBe(true);
+    expect(all.css).toBe('');
+
+    const none = titleFor('pes-hero-visible', blockMarkup('wso/section-hero', HERO));
+    expect(none.show).toBe(false);
+    expect(none.css).toBe('');
   });
 });
 
@@ -602,8 +661,11 @@ test.describe("SureRank's focus keyword check reads the sections", () => {
     );
   }
 
+  // Each test makes the page it reads, so it passes alone, in any order and on a retry.
+  test.beforeEach(() => deletePageBySlug(SLUG));
+  test.afterEach(() => deletePageBySlug(SLUG));
+
   test('a keyword typed into a section counts as found in the content', () => {
-    deletePageBySlug(SLUG);
     id = createPageWithBlocks(
       SLUG,
       'SureRank page',
@@ -618,6 +680,7 @@ test.describe("SureRank's focus keyword check reads the sections", () => {
   });
 
   test('a keyword in a list item counts too', () => {
+    id = createPageWithBlocks(SLUG, 'SureRank page', content(['wso/section-hero', HERO], ['wso/section-programme', { heading: 'Programme', ticks: ['Referee workshops'] }]));
     const result = keywordCheck(id, 'coach programme');
     expect(result.check.status, 'a keyword that is nowhere on the page is not found').toBe('warning');
     wpEval(
@@ -630,11 +693,10 @@ test.describe("SureRank's focus keyword check reads the sections", () => {
   });
 
   test('a keyword only in a hidden section is not counted, because visitors do not see it', () => {
-    wpEval(
-      `wp_set_current_user( 1 );
-      wp_update_post( array( 'ID' => ${id}, 'post_content' => wp_slash( ${JSON.stringify(
-        content(['wso/section-hero', HERO], ['wso/section-programme', { heading: 'Secret phrase heading', ticks: ['One'], metadata: { blockVisibility: false } }])
-      )} ) ) );`
+    id = createPageWithBlocks(
+      SLUG,
+      'SureRank page',
+      content(['wso/section-hero', HERO], ['wso/section-programme', { heading: 'Secret phrase heading', ticks: ['One'], metadata: { blockVisibility: false } }])
     );
     expect(keywordCheck(id, 'secret phrase').check.status).toBe('warning');
   });
