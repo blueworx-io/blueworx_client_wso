@@ -51,6 +51,13 @@ class BlueWorx_Blocks {
 	const INTER_URL = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap';
 
 	/**
+	 * The screen sizes WordPress's Hide can name.
+	 *
+	 * @var string[]
+	 */
+	const SIZES = array( 'mobile', 'tablet', 'desktop' );
+
+	/**
 	 * Hooks registration.
 	 */
 	public function __construct() {
@@ -537,14 +544,13 @@ class BlueWorx_Blocks {
 	 */
 	public static function title_swap_css( WP_Post $post ): string {
 		$hidden = self::hero_hidden_on( $post );
-		if ( ! $hidden || in_array( 'all', $hidden, true ) || ! method_exists( 'WP_Theme_JSON', 'get_viewport_media_queries' ) ) {
+		if ( ! $hidden || count( $hidden ) >= count( self::SIZES ) ) {
 			return '';
 		}
 
-		$queries = WP_Theme_JSON::get_viewport_media_queries( wp_get_global_settings( array( 'viewport' ) ), array( 'include_desktop' => true ) );
-		$css     = '';
-		foreach ( $queries as $state => $query ) {
-			if ( ! in_array( ltrim( (string) $state, '@' ), $hidden, true ) ) {
+		$css = '';
+		foreach ( self::size_queries() as $size => $query ) {
+			if ( ! in_array( $size, $hidden, true ) ) {
 				$css .= $query . '{.page-header{display:none!important}}';
 			}
 		}
@@ -553,13 +559,39 @@ class BlueWorx_Blocks {
 	}
 
 	/**
-	 * The screen sizes a page's hero is hidden on, from the Hide setting the editor saves.
+	 * The media query for each screen size Hide can name. WordPress 7.1 hands out its own, which follow the
+	 * breakpoints a theme sets. WordPress 7.0 hides by the same three sizes without a function to ask, so
+	 * its default breakpoints are used.
 	 *
-	 * Returns null when the page has no hero, an empty list when it is shown on every size, a list of size
-	 * names such as "mobile" when it is hidden on those only, and a list holding "all" when it is hidden
-	 * everywhere. A hero inside a group is found, and a hidden group hides the hero in it. WordPress before
-	 * 6.9 does not read the setting at all, and before 7.0 reads only the hide-everywhere form, so those
-	 * versions show the hero and the answer follows.
+	 * @return array<string, string> Query for each of mobile, tablet and desktop.
+	 */
+	private static function size_queries(): array {
+		$queries = array(
+			'mobile'  => '@media (width <= 480px)',
+			'tablet'  => '@media (480px < width <= 782px)',
+			'desktop' => '@media (width > 782px)',
+		);
+
+		if ( method_exists( 'WP_Theme_JSON', 'get_viewport_media_queries' ) ) {
+			foreach ( WP_Theme_JSON::get_viewport_media_queries( wp_get_global_settings( array( 'viewport' ) ), array( 'include_desktop' => true ) ) as $state => $query ) {
+				$size = ltrim( (string) $state, '@' );
+				if ( isset( $queries[ $size ] ) ) {
+					$queries[ $size ] = $query;
+				}
+			}
+		}
+
+		return $queries;
+	}
+
+	/**
+	 * The screen sizes the page's heroes are all hidden on, from the Hide setting the editor saves.
+	 *
+	 * Returns null when the page has no hero, an empty list when a hero shows on every size, the sizes (such
+	 * as "mobile") where every hero is hidden otherwise, and all three sizes when no hero shows anywhere.
+	 * Every hero counts, those inside a group too, and a hidden group hides the heroes in it. WordPress
+	 * before 6.9 does not read the setting at all, and before 7.0 reads only the hide-everywhere form, so
+	 * those versions show the hero and the answer follows.
 	 *
 	 * @param WP_Post $post The page.
 	 * @return string[]|null
@@ -569,47 +601,50 @@ class BlueWorx_Blocks {
 			return null;
 		}
 
-		return self::find_hero( parse_blocks( $post->post_content ), array() );
+		$heroes = array();
+		self::collect_heroes( parse_blocks( $post->post_content ), array(), $heroes );
+		if ( ! $heroes ) {
+			return null;
+		}
+
+		return array_values( array_intersect( self::SIZES, ...$heroes ) );
 	}
 
 	/**
-	 * Looks for the first hero in some blocks, keeping what the blocks around it hide.
+	 * Gathers, for each hero in some blocks, the sizes it is hidden on, counting what the blocks around it hide.
 	 *
 	 * @param array[]  $blocks Parsed blocks.
 	 * @param string[] $hidden What the blocks around these hide.
-	 * @return string[]|null
+	 * @param array[]  $heroes Filled with one list of hidden sizes for each hero.
 	 */
-	private static function find_hero( array $blocks, array $hidden ): ?array {
+	private static function collect_heroes( array $blocks, array $hidden, array &$heroes ): void {
 		foreach ( $blocks as $block ) {
 			$here = array_values( array_unique( array_merge( $hidden, self::hidden_sizes( $block ) ) ) );
 			if ( 'wso/section-hero' === $block['blockName'] ) {
-				return in_array( 'all', $here, true ) ? array( 'all' ) : $here;
+				$heroes[] = $here;
 			}
-			$found = self::find_hero( $block['innerBlocks'] ?? array(), $here );
-			if ( null !== $found ) {
-				return $found;
-			}
+			self::collect_heroes( $block['innerBlocks'] ?? array(), $here, $heroes );
 		}
-
-		return null;
 	}
 
 	/**
-	 * What one block's Hide setting hides: "all", or the names of the screen sizes.
+	 * What one block's Hide setting hides: the names of the screen sizes, all of them when it is hidden everywhere.
 	 *
 	 * @param array $block A parsed block.
 	 * @return string[]
 	 */
 	private static function hidden_sizes( array $block ): array {
+		global $wp_version;
+
 		if ( ! function_exists( 'wp_render_block_visibility_support' ) ) {
 			return array();
 		}
 
 		$setting = $block['attrs']['metadata']['blockVisibility'] ?? null;
 		if ( false === $setting ) {
-			return array( 'all' );
+			return self::SIZES;
 		}
-		if ( ! is_array( $setting ) || ! is_array( $setting['viewport'] ?? null ) || ! method_exists( 'WP_Theme_JSON', 'get_viewport_media_queries' ) ) {
+		if ( ! is_array( $setting ) || ! is_array( $setting['viewport'] ?? null ) || version_compare( (string) $wp_version, '7.0-alpha', '<' ) ) {
 			return array();
 		}
 

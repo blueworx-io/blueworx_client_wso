@@ -438,6 +438,19 @@ test.describe('Hide on a section hides it on the live page', () => {
     expect(all.show).toBe(true);
     expect(all.css).toBe('');
 
+    // Every hero counts: a later one that shows keeps the theme title off, and heroes that cover
+    // different sizes between them leave no size without a heading from the page.
+    const later = titleFor('pes-hero-later', content(['wso/section-hero', { ...HERO, ...HIDDEN }], ['wso/section-hero', HERO]));
+    expect(later.show).toBe(false);
+    const split = titleFor(
+      'pes-hero-split',
+      content(
+        ['wso/section-hero', { ...HERO, metadata: { blockVisibility: { viewport: { mobile: false } } } }],
+        ['wso/section-hero', { ...HERO, metadata: { blockVisibility: { viewport: { tablet: false, desktop: false } } } }]
+      )
+    );
+    expect(split.show).toBe(false);
+
     const none = titleFor('pes-hero-visible', blockMarkup('wso/section-hero', HERO));
     expect(none.show).toBe(false);
     expect(none.css).toBe('');
