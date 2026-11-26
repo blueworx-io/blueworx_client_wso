@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Entries up to 1.10.2 were carried over from `readme.txt`, which stays as the
 WordPress-facing copy of the same history.
 
+## 1.22.0
+
+- The plugin now finds and installs its own updates. When a new version is released on GitHub, WordPress installs it by itself within about twelve hours; nobody has to press Update. Other plugins' update settings are not touched. This first version has to be installed by hand once; every later one arrives on its own.
+- The hand-built zip now includes the update checker.
+
 ## 1.21.0
 
 - Every page is now locked with the shared page lock. A client login can still change the words, photos, links and lists on a page, and show or hide a section, but can no longer add, move, remove or restyle a section. New pages are locked from the moment they are made, and the pages already built from the sections are locked the first time an administrator opens wp-admin after the update. Only an administrator can unlock a page.

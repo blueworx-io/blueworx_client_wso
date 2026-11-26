@@ -2,7 +2,7 @@
 /**
  * Plugin Name: BlueWorx Labs | World Squash Officiating
  * Description: Custom BlueWorx WordPress functions, including DataTalks user registration sync.
- * Version: 1.21.0
+ * Version: 1.22.0
  * Author: BlueWorx
  * License: GPLv2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -13,7 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'BLUEWORX_CLIENT_WSO_VERSION', '1.21.0' );
+define( 'BLUEWORX_CLIENT_WSO_VERSION', '1.22.0' );
 define( 'BLUEWORX_CLIENT_WSO_FILE', __FILE__ );
 define( 'BLUEWORX_CLIENT_WSO_DIR', plugin_dir_path( __FILE__ ) );
 define( 'BLUEWORX_CLIENT_WSO_URL', plugin_dir_url( __FILE__ ) );
@@ -38,6 +38,34 @@ if (
 
 	return;
 }
+
+/*
+ * Updates. The update checker watches this repo's GitHub Releases and offers the
+ * zip attached to the newest one; includes/auto-updates.php then makes WordPress
+ * install it without anybody pressing Update. See docs/wordpress-auto-updates.md
+ * in the foundation.
+ *
+ * File scope on purpose: the library's `use` import cannot sit inside a function.
+ */
+require_once plugin_dir_path( __FILE__ ) . 'plugin-update-checker/plugin-update-checker.php';
+
+use YahnisElsts\PluginUpdateChecker\v5\PucFactory;
+
+$blueworx_update_checker = PucFactory::buildUpdateChecker(
+	'https://github.com/blueworx-io/blueworx_client_wso/',
+	__FILE__,
+	'blueworx-client-wso' // Must equal the plugin's folder name on the site and the release zip's folder.
+);
+
+// Our repos are public, so no token is needed. Only if a repo is ever made private: a read-only token in wp-config.php.
+if ( defined( 'BLUEWORX_PLUGIN_UPDATE_TOKEN' ) && BLUEWORX_PLUGIN_UPDATE_TOKEN ) {
+	$blueworx_update_checker->setAuthentication( BLUEWORX_PLUGIN_UPDATE_TOKEN );
+}
+
+// Install the zip attached to the Release, not GitHub's source tarball (wrong folder name, ships dev files).
+$blueworx_update_checker->getVcsApi()->enableReleaseAssets();
+
+require_once __DIR__ . '/includes/auto-updates.php';
 
 require_once __DIR__ . '/includes/trait-blueworx-admin-settings-style.php';
 require_once __DIR__ . '/includes/class-blueworx-config.php';
