@@ -29,12 +29,13 @@ test('WordPress installs WSO plugin updates by itself, and only this plugin', as
 // described, runs the real check, and reports what WordPress would do:
 // whether an update is offered, which file it would download, and whether
 // WordPress's own automatic updater would install it with nobody pressing
-// anything. The install itself is WordPress's, and is not run here: the test
+// anything. The install is run on a disposable plugin, not on this plugin: the test
 // site's plugin folder is a link to this working copy, and an upgrade would
 // delete the folder it replaces.
-function pretendRelease(scenario) {
+function pretendRelease(scenario, install = false) {
   const out = wpEval(`
     $scenario = ${JSON.stringify(scenario)};
+    $install  = ${JSON.stringify(install)};
     $plugin   = 'blueworx-client-wso/blueworx-client-wso.php';
     $zip_name = 'blueworx-client-wso-99.0.0.zip';
     $zip_url  = 'https://github.com/blueworx-io/blueworx_client_wso/releases/download/v99.0.0/' . $zip_name;
@@ -67,8 +68,61 @@ function pretendRelease(scenario) {
         'filename' => null,
       );
     };
+    // A disposable plugin, and a pretend release zip for it, only when the install is being tried.
+    $sandbox_slug = 'wso-update-sandbox';
+    $sandbox_dir  = WP_PLUGIN_DIR . '/' . $sandbox_slug;
+    $sandbox_main = $sandbox_slug . '/' . $sandbox_slug . '.php';
+    $stage        = get_temp_dir() . 'wso-sandbox-stage';
+    $release_zip  = get_temp_dir() . 'wso-sandbox-release.zip';
+    $rm_rf        = function ( $path ) use ( &$rm_rf ) {
+      if ( is_dir( $path ) ) {
+        foreach ( array_diff( scandir( $path ), array( '.', '..' ) ) as $entry ) {
+          $rm_rf( $path . '/' . $entry );
+        }
+        rmdir( $path );
+      } elseif ( file_exists( $path ) ) {
+        unlink( $path );
+      }
+    };
+    if ( $install ) {
+      $rm_rf( $sandbox_dir );
+      $rm_rf( $stage );
+      @unlink( $release_zip );
+      mkdir( $sandbox_dir );
+      file_put_contents( $sandbox_dir . '/' . $sandbox_slug . '.php', "<?php
+/**
+ * Plugin Name: WSO update sandbox
+ * Version: 1.0.0
+ */
+" );
+      file_put_contents( $sandbox_dir . '/old-file.txt', 'from the old version' );
+      mkdir( $stage );
+      mkdir( $stage . '/' . $sandbox_slug );
+      file_put_contents( $stage . '/' . $sandbox_slug . '/' . $sandbox_slug . '.php', "<?php
+/**
+ * Plugin Name: WSO update sandbox
+ * Version: 99.0.0
+ */
+" );
+      file_put_contents( $stage . '/' . $sandbox_slug . '/new-file.txt', 'from the new version' );
+      require_once ABSPATH . 'wp-admin/includes/class-pclzip.php';
+      $pclzip = new PclZip( $release_zip );
+      $pclzip->create( $stage . '/' . $sandbox_slug, PCLZIP_OPT_REMOVE_PATH, $stage );
+    }
+
     $seen = array();
-    add_filter( 'pre_http_request', function ( $pre, $args, $url ) use ( $scenario, $release, $asset, $zip_name, $header, $json, &$seen ) {
+    add_filter( 'pre_http_request', function ( $pre, $args, $url ) use ( $scenario, $release, $asset, $zip_name, $header, $json, $release_zip, $install, &$seen ) {
+      // The download: hand over the pretend release zip in place of GitHub's.
+      if ( $install && false !== strpos( $url, 'github.com/blueworx-io/blueworx_client_wso/releases/download/v99.0.0/' . $zip_name ) ) {
+        copy( $release_zip, $args['filename'] );
+        return array(
+          'headers'  => array(),
+          'body'     => '',
+          'response' => array( 'code' => 200, 'message' => 'OK' ),
+          'cookies'  => array(),
+          'filename' => $args['filename'],
+        );
+      }
       if ( false === strpos( $url, 'api.github.com/repos/blueworx-io/blueworx_client_wso' ) ) {
         return $pre;
       }
@@ -76,6 +130,12 @@ function pretendRelease(scenario) {
       if ( false !== strpos( $url, '/releases' ) ) {
         if ( 'release_with_zip' === $scenario ) {
           return $json( 200, $release( array( $asset( $zip_name ) ) ) );
+        }
+        if ( 'release_older_zip_first' === $scenario ) {
+          return $json( 200, $release( array( $asset( 'blueworx-client-wso-98.0.0.zip' ), $asset( $zip_name ) ) ) );
+        }
+        if ( 'release_only_older_zip' === $scenario ) {
+          return $json( 200, $release( array( $asset( 'blueworx-client-wso-98.0.0.zip' ) ) ) );
         }
         if ( 'release_without_zip' === $scenario ) {
           return $json( 200, $release( array() ) );
@@ -110,14 +170,43 @@ function pretendRelease(scenario) {
     add_filter( 'automatic_updates_is_vcs_checkout', '__return_false' );
     $updater = new WP_Automatic_Updater();
 
+    $installed = null;
+    if ( $install && $offer ) {
+      // Hand the offer our checker made to WordPress's own upgrader, aimed at the disposable plugin
+      // (the test site's real plugin folder is a link to this working copy, which an upgrade would empty).
+      $sandbox_offer         = clone $offer;
+      $sandbox_offer->plugin = $sandbox_main;
+      $sandbox_offer->slug   = $sandbox_slug;
+      set_site_transient( 'update_plugins', (object) array(
+        'last_checked' => time(),
+        'checked'      => array( $sandbox_main => '1.0.0' ),
+        'response'     => array( $sandbox_main => $sandbox_offer ),
+        'no_update'    => array(),
+      ) );
+      $upgrader = new Plugin_Upgrader( new Automatic_Upgrader_Skin() );
+      $outcome  = $upgrader->upgrade( $sandbox_main );
+      $data     = get_plugin_data( $sandbox_dir . '/' . $sandbox_slug . '.php', false, false );
+      $installed = array(
+        'outcome'  => true === $outcome ? true : ( is_wp_error( $outcome ) ? $outcome->get_error_message() : wp_json_encode( $outcome ) ),
+        'version'  => $data['Version'],
+        'newFile'  => file_exists( $sandbox_dir . '/new-file.txt' ),
+        'oldFile'  => file_exists( $sandbox_dir . '/old-file.txt' ),
+      );
+    }
+
     $result = array(
+      'installed'      => $installed,
       'offered'        => (bool) $offer,
       'version'        => $offer ? $offer->new_version : null,
       'package'        => $offer ? $offer->package : null,
       'installsItself' => $offer ? (bool) $updater->should_update( 'plugin', $offer, WP_PLUGIN_DIR ) : null,
     );
 
-    // Leave the site as it was: no pretend release remembered, so no update notice on the Plugins screen.
+    // Leave the site as it was: no pretend release remembered, so no update notice on the Plugins screen,
+    // and no disposable plugin left behind.
+    $rm_rf( $sandbox_dir );
+    $rm_rf( $stage );
+    @unlink( $release_zip );
     $blueworx_update_checker->resetUpdateState();
     delete_site_transient( 'update_plugins' );
     echo wp_json_encode( $result );
@@ -139,6 +228,20 @@ test.describe('what the site does with a GitHub release', () => {
   test('a release without the plugin zip is not installed, and GitHub’s source archive is never used', () => {
     expect(pretendRelease('release_without_zip').offered).toBe(false);
     expect(pretendRelease('release_with_other_file').offered).toBe(false);
+  });
+
+  test('the zip named for the release is the one installed, never an older or backup zip beside it', () => {
+    const first = pretendRelease('release_older_zip_first');
+    expect(first.offered).toBe(true);
+    expect(first.package).toBe(
+      'https://github.com/blueworx-io/blueworx_client_wso/releases/download/v99.0.0/blueworx-client-wso-99.0.0.zip'
+    );
+    expect(pretendRelease('release_only_older_zip').offered).toBe(false);
+  });
+
+  test('WordPress downloads the release zip and installs it over the old version', () => {
+    const result = pretendRelease('release_older_zip_first', true);
+    expect(result.installed).toEqual({ outcome: true, version: '99.0.0', newFile: true, oldFile: false });
   });
 
   test('a tag with no release is never installed', () => {

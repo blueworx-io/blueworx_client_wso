@@ -65,17 +65,45 @@ if ( defined( 'BLUEWORX_PLUGIN_UPDATE_TOKEN' ) && BLUEWORX_PLUGIN_UPDATE_TOKEN )
 // Install only the zip this plugin's release workflow attaches to a GitHub Release. Never GitHub's
 // source archive (wrong folder name, ships dev files), and never a release without that zip.
 $blueworx_update_checker->getVcsApi()->enableReleaseAssets(
-	'/blueworx-client-wso-[0-9][^\/]*\.zip$/',
+	'/^blueworx-client-wso-[0-9][^\/]*\.zip$/',
 	\YahnisElsts\PluginUpdateChecker\v5p7\Vcs\Api::REQUIRE_RELEASE_ASSETS
 );
 
-// Look at published releases only. By default the checker falls back to the newest tag, or to the
-// branch itself, when no release is found; a tag that never went through the release workflow has
-// no checked zip, and an install nobody presses must never run one.
+// Look at published releases only, and take the zip named for the release's own version.
+// By default the checker falls back to the newest tag, or to the branch itself, when no release is
+// found; a tag that never went through the release workflow has no checked zip, and an install
+// nobody presses must never run one. And it takes the first zip whose name looks right, so an older
+// or backup zip attached to the same release could be installed in place of the real one.
 add_filter(
 	'puc_vcs_update_detection_strategies-blueworx-client-wso',
-	static function ( $strategies ) {
-		return array_intersect_key( (array) $strategies, array( 'latest_release' => true ) );
+	static function ( $strategies ) use ( $blueworx_update_checker ) {
+		if ( ! is_array( $strategies ) || ! isset( $strategies['latest_release'] ) ) {
+			return array();
+		}
+		$find_release = $strategies['latest_release'];
+
+		return array(
+			'latest_release' => static function () use ( $find_release, $blueworx_update_checker ) {
+				$reference = call_user_func( $find_release );
+				if ( empty( $reference ) ) {
+					return null;
+				}
+
+				$wanted = 'blueworx-client-wso-' . $reference->version . '.zip';
+				$api    = $reference->apiResponse;  // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- the update checker library names this property.
+				$assets = ( is_object( $api ) && isset( $api->assets ) && is_array( $api->assets ) ) ? $api->assets : array();
+				foreach ( $assets as $asset ) {
+					if ( isset( $asset->name ) && $wanted === $asset->name ) {
+						$reference->downloadUrl = $blueworx_update_checker->getVcsApi()->isAuthenticationEnabled()  // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- the update checker library names this property.
+							? $asset->url
+							: $asset->browser_download_url;
+						return $reference;
+					}
+				}
+
+				return null;
+			},
+		);
 	}
 );
 
