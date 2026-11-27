@@ -47,6 +47,7 @@ INCLUDE=(
 	"assets"
 	"blocks"
 	"blueworx-page-lock"
+	"plugin-update-checker"
 )
 
 # Belt and braces. The allowlist alone already excludes these, so a hit here
@@ -129,9 +130,14 @@ say "Verifying $ZIP"
 check "every entry uses forward slashes" "$(printf '%s\n' "$ENTRIES" | grep -F '\' || true)"
 check "every entry is nested under $SLUG/" "$(printf '%s\n' "$ENTRIES" | grep -vE "^$SLUG/" || true)"
 
+# The vendored update checker keeps its own library files in a vendor/ folder, so
+# that one folder is skipped for this scan only. Anything else nested in the
+# checker (tests, .github, node_modules...) still fails, and so does a Composer
+# vendor/ at the top of the plugin.
+SEGMENT_ENTRIES="$(printf '%s\n' "$ENTRIES" | grep -v "^$SLUG/plugin-update-checker/vendor/" || true)"
 offenders=""
 for seg in "${FORBIDDEN_SEGMENTS[@]}"; do
-	hit="$(printf '%s\n' "$ENTRIES" | grep -E "(^|/)$(printf '%s' "$seg" | sed 's/\./\\./g')(/|$)" || true)"
+	hit="$(printf '%s\n' "$SEGMENT_ENTRIES" | grep -E "(^|/)$(printf '%s' "$seg" | sed 's/\./\\./g')(/|$)" || true)"
 	[ -n "$hit" ] && offenders="$offenders$hit"$'\n'
 done
 check "no development directories ship" "$(printf '%s' "$offenders" | sed '/^$/d')"

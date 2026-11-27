@@ -8,10 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Entries up to 1.10.2 were carried over from `readme.txt`, which stays as the
 WordPress-facing copy of the same history.
 
-## 1.22.0
+## 1.23.0
 
 - DataTalks Sync has a new "Sign-up forms" list. Tick the SureForms forms that should send their sign-ups to DataTalks (WSO marketing) and save: those forms are Active, the rest are Inactive and send nothing. Untick a form to take it off the Active list. Only forms with a required consent checkbox can be made Active. People who submit an Active form are added to DataTalks with the name and email from the form.
-- The page lock is updated to the foundation's latest copy (1.0.1), so every page change passes the page lock sync check.
+
+## 1.22.0
+
+- The plugin now finds and installs its own updates. When a new version is released on GitHub, WordPress installs it by itself within about twelve hours; nobody has to press Update. Other plugins' update settings are not touched. This first version has to be installed by hand once; every later one arrives on its own.
+- Only a published GitHub release that carries the plugin's own zip for that exact version is ever installed. A release without that zip, or a version tag with no release, is ignored. WordPress also looks for a new release at the start of its own automatic-update pass.
+- The hand-built zip now includes the update checker and the licence for the text parser inside it.
+- The page lock is updated to the shared version 1.0.1. Pages lock the same way for client logins.
 
 ## 1.21.0
 
