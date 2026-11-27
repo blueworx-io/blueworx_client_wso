@@ -17,6 +17,6 @@
 		"align": false
 	},
 	"editorScript": "file:./edit.js",
-	"style": "file:./style.css",
+	"editorStyle": "file:./style.css",
 	"render": "file:./render.php"
 }

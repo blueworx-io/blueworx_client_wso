@@ -2,6 +2,17 @@ const { test, expect } = require('@playwright/test');
 const { createPageWithBlocks, blockMarkup, deletePageBySlug, wpEval } = require('./helpers');
 
 const SLUG = 'support-chat-test';
+
+// Only the support_chat choice is changed by these tests; every other saved choice is left as it was,
+// and the whole stored value is put back afterwards.
+let savedFeatures = '';
+function setChat(value) {
+  wpEval(
+    `$f = get_option( 'blueworx_labs_features', array() ); $f = is_array( $f ) ? $f : array();
+    if ( null === ${value === null ? 'null' : "'" + value + "'"} ) { unset( $f['support_chat'] ); } else { $f['support_chat'] = ${value === null ? 'null' : "'" + value + "'"}; }
+    update_option( 'blueworx_labs_features', $f );`
+  );
+}
 const WIDGET = 'https://handover.support/widget/v1mpQUvwYkpwcGZ8KA1N3mGA.js';
 const EMBED = 'https://wso.handover.support/?embed=1';
 
@@ -18,12 +29,13 @@ test.beforeEach(async ({ page }) => {
 test.describe('Support chat', () => {
   test.beforeAll(() => {
     createPageWithBlocks(SLUG, 'Support chat test', blockMarkup('wso/support-chat'));
-    wpEval(`delete_option( 'blueworx_labs_features' );`);
+    savedFeatures = wpEval(`echo base64_encode( serialize( get_option( 'blueworx_labs_features', null ) ) );`).trim();
+    setChat(null);
   });
 
   test.afterAll(() => {
     deletePageBySlug(SLUG);
-    wpEval(`delete_option( 'blueworx_labs_features' );`);
+    wpEval(`$v = unserialize( base64_decode( '${savedFeatures}' ) ); if ( null === $v ) { delete_option( 'blueworx_labs_features' ); } else { update_option( 'blueworx_labs_features', $v ); }`);
   });
 
   test('the chat button script loads on every page, asynchronously', async ({ page }) => {
@@ -37,12 +49,12 @@ test.describe('Support chat', () => {
   });
 
   test('switching the setting off removes the chat script', async ({ page }) => {
-    wpEval(`update_option( 'blueworx_labs_features', array( 'support_chat' => '0' ) );`);
+    setChat('0');
     try {
       await page.goto('/');
       await expect(page.locator('script[src*="handover.support"]')).toHaveCount(0);
     } finally {
-      wpEval(`delete_option( 'blueworx_labs_features' );`);
+      setChat(null);
     }
   });
 
@@ -72,6 +84,13 @@ test.describe('Support chat', () => {
     });
     expect(style.radius).toBe('12px');
     expect(style.border).toBe('0px');
+  });
+
+  test('the block stylesheet loads only on a page that holds the block', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('link[href*="blocks/support-chat/style.css"]')).toHaveCount(0);
+    await page.goto(`/${SLUG}/`);
+    await expect(page.locator('link[href*="blocks/support-chat/style.css"]')).toHaveCount(1);
   });
 
   test('the block is offered in the editor', async ({ page }) => {

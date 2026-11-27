@@ -29,7 +29,15 @@ module.exports = defineConfig({
   projects: [
     {
       name: 'wordpress',
-      use: { ...devices['Desktop Chrome'] },
+      use: {
+        ...devices['Desktop Chrome'],
+        // The support chat is on by default and is somebody else's service. Point its hosts at this
+        // machine so no spec waits on the live service: the connection is refused at once. The
+        // support chat spec answers these hosts itself.
+        launchOptions: {
+          args: ['--host-resolver-rules=MAP handover.support 127.0.0.1, MAP *.handover.support 127.0.0.1'],
+        },
+      },
     },
   ],
 });
