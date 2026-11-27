@@ -4,7 +4,7 @@ Tags: blueworx, users, api
 Requires at least: 6.3
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.23.2
+Stable tag: 1.23.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -25,8 +25,11 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 
 == Changelog ==
 
-= 1.23.2 =
+= 1.23.3 =
 Event Management page: a preview now draws the page you are previewing, not the last saved copy, and the editor checks the layout once per change instead of once per section.
+
+= 1.23.2 =
+The Appraisals page now follows the Figma design more closely: text sizes nearer the design, the hero words at the bottom (and a lighter photo on phones), the blue phrase of the opening statement on its own line on desktop, and no yellow stripe on the face to face photo. Other pages are unchanged.
 
 = 1.23.1 =
 The Event Management page now follows its Figma design more closely: smaller text, the intro's closing line in blue on its own line, the hero headline at the bottom, the proof text centred with stripes on its phone photo, and the steps photo unfaded with its yellow stripe and above the steps on phones.

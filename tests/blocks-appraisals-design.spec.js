@@ -1,0 +1,232 @@
+const { test, expect } = require('@playwright/test');
+const { createPageWithBlocks, pageIdBySlug, wpEval } = require('./helpers');
+
+// The Appraisals page as the Figma design draws it (file IaM3evRwHu0FvMJJq6J4OI, node 319:2693):
+// smaller headings, the hero words at the bottom, the blue phrase of the opening statement on its
+// own line, and no yellow stripe on the face to face photo. Only the page at /appraisals/ looks
+// like this; the other product pages keep their own look.
+
+const SLUG = 'appraisals';
+const OTHER = 'blocks-appraisals-design-other';
+
+// The Appraisals layout exactly as a new page starts from it.
+function layout() {
+  const b64 = wpEval(`echo base64_encode( BlueWorx_Blocks::layout_content( 'appraisals' ) );`).trim();
+  return Buffer.from(b64, 'base64').toString('utf8');
+}
+
+// Every colour stop's opacity in a computed gradient, in order.
+function stopAlphas(gradient) {
+  const stops = gradient.match(/rgba?\([^)]*\)|color\([^)]*\)/g) || [];
+  return stops.map((stop) => {
+    const slash = stop.match(/\/\s*([\d.]+)\s*\)$/);
+    if (slash) return Number(slash[1]);
+    const rgba = stop.match(/^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)$/);
+    return rgba ? Number(rgba[1]) : 1;
+  });
+}
+
+function pseudo(page, selector, which, property) {
+  return page.locator(selector).first().evaluate((el, [w, p]) => getComputedStyle(el, w)[p], [which, property]);
+}
+
+function fontSize(page, selector) {
+  return page.locator(selector).first().evaluate((el) => getComputedStyle(el).fontSize);
+}
+
+test.describe('Appraisals page matches the Figma design', () => {
+  // Only the pages this suite makes are removed, by id. An address that is already taken is never reused,
+  // so a page already on the test site is neither checked in its place nor deleted.
+  const made = [];
+
+  test.beforeAll(() => {
+    for (const slug of [SLUG, OTHER]) {
+      if (pageIdBySlug(slug)) {
+        throw new Error(`The test site already has a page at /${slug}/; remove it before running this suite.`);
+      }
+    }
+    made.push(createPageWithBlocks(SLUG, 'Appraisals', layout()));
+    made.push(createPageWithBlocks(OTHER, 'Not the Appraisals page', layout()));
+  });
+
+  test.afterAll(() => {
+    for (const id of made) {
+      wpEval(`wp_delete_post( ${Number(id)}, true );`);
+    }
+  });
+
+  test('desktop: headings are the size the design draws', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/${SLUG}/`);
+    expect(await fontSize(page, '.wso-hero__heading')).toBe('64px');
+    expect(await fontSize(page, '.wso-statement__heading')).toBe('34px');
+    expect(await fontSize(page, '.wso-framework__heading')).toBe('48px');
+    expect(await fontSize(page, '.wso-cta__heading')).toBe('48px');
+    expect(await fontSize(page, '.wso-options__title')).toBe('28px');
+  });
+
+  test('desktop and phone: body, card and eyebrow text are the size the design draws', async ({ page }) => {
+    for (const width of [1440, 375]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`/${SLUG}/`);
+      expect(await fontSize(page, '.wso-statement__text')).toBe('14px');
+      expect(await fontSize(page, '.wso-options__intro')).toBe('14px');
+      expect(await fontSize(page, '.wso-statement__card-text')).toBe('13px');
+      expect(await fontSize(page, '.wso-options__step')).toBe('13px');
+      expect(await fontSize(page, '.wso-statement__eyebrow')).toBe('13px');
+      expect(await fontSize(page, '.wso-hero__eyebrow')).toBe('13px');
+    }
+  });
+
+  test('phone: the headings keep the shared sizes the design check has not measured', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto(`/${SLUG}/`);
+    expect(await fontSize(page, '.wso-statement__heading')).toBe('28px');
+    expect(await fontSize(page, '.wso-hero__heading')).toBe('34px');
+  });
+
+  test('desktop: the hero words sit at the bottom of the hero', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/${SLUG}/`);
+    const hero = await page.locator('.wso-hero').boundingBox();
+    const button = await page.locator('.wso-hero__buttons').boundingBox();
+    const breadcrumb = await page.locator('.wso-hero__breadcrumb').boundingBox();
+    // The buttons end one padding above the bottom edge; the breadcrumb stays at the top.
+    expect(hero.y + hero.height - (button.y + button.height)).toBeLessThan(100);
+    expect(breadcrumb.y - hero.y).toBeLessThan(100);
+  });
+
+  test('phone: the hero words sit at the bottom and the photo is no longer almost black', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto(`/${SLUG}/`);
+    const hero = await page.locator('.wso-hero').boundingBox();
+    const button = await page.locator('.wso-hero__buttons').boundingBox();
+    expect(hero.y + hero.height - (button.y + button.height)).toBeLessThan(100);
+    // Two washes are laid over the photo: a short one across the top for the breadcrumb, and the main
+    // one running up from the bottom. The main one alone has to leave the photo showing at the top.
+    const layers = (await pseudo(page, '.wso-hero', '::before', 'backgroundImage')).split(/\),\s*(?=linear-gradient)/);
+    expect(layers.length).toBe(2);
+    const topWash = stopAlphas(layers[0]);
+    const mainWash = stopAlphas(layers[1]);
+    // Dark behind the words at the bottom, clear enough at the top for the photo to show.
+    expect(Math.max(...mainWash)).toBeGreaterThan(0.85);
+    expect(Math.min(...mainWash)).toBeLessThan(0.4);
+    // The top wash is heavy where the breadcrumb sits and gone by the time the photo is meant to show.
+    expect(topWash[0]).toBeGreaterThan(0.8);
+    expect(topWash[topWash.length - 1]).toBe(0);
+    // The breadcrumb link is a light grey on the dark wash.
+    const link = await page.locator('.wso-hero__breadcrumb a').evaluate((el) => getComputedStyle(el).color);
+    expect(link).toBe('rgb(207, 211, 226)');
+
+    // Both washes together, as drawn: a band of the photo just below the top wash keeps a good part of
+    // its brightness compared with the same band with no wash at all, so it is not nearly black.
+    const meanBrightness = async () => {
+      const box = await page.locator('.wso-hero').boundingBox();
+      const shot = await page.screenshot({ clip: { x: 0, y: box.y + 230, width: 375, height: 100 } });
+      return page.evaluate(async (b64) => {
+        const img = new Image();
+        img.src = `data:image/png;base64,${b64}`;
+        await img.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = img.width;
+        canvas.height = img.height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+        let sum = 0;
+        for (let i = 0; i < data.length; i += 4) sum += data[i] * 0.2126 + data[i + 1] * 0.7152 + data[i + 2] * 0.0722;
+        return sum / (data.length / 4);
+      }, shot.toString('base64'));
+    };
+    const withWash = await meanBrightness();
+    await page.addStyleTag({ content: '.wso-hero::before { display: none !important; }' });
+    const withoutWash = await meanBrightness();
+    expect(withoutWash).toBeGreaterThan(0);
+    expect(withWash / withoutWash).toBeGreaterThan(0.3);
+  });
+
+  test('desktop: the blue phrase of the opening statement starts its own line', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/${SLUG}/`);
+    // The blue phrase starts below the words before it, and the full stop after it stays on its last line.
+    const lines = await page.locator('.wso-statement__heading').evaluate((el) => {
+      const blue = el.querySelector('strong');
+      const rect = (node, from, to) => {
+        const range = document.createRange();
+        range.setStart(node, from);
+        range.setEnd(node, to);
+        return range.getBoundingClientRect();
+      };
+      const before = blue.previousSibling;
+      const after = blue.nextSibling;
+      const blueText = blue.firstChild;
+      return {
+        beforeBottom: rect(before, before.length - 2, before.length - 1).bottom,
+        blueTop: rect(blueText, 0, 1).top,
+        blueLastTop: rect(blueText, blueText.length - 1, blueText.length).top,
+        stopTop: after ? rect(after, 0, 1).top : null,
+        stop: after ? after.textContent.charAt(0) : '',
+      };
+    });
+    expect(lines.blueTop).toBeGreaterThanOrEqual(lines.beforeBottom - 1);
+    if (lines.stop === '.') {
+      expect(Math.abs(lines.stopTop - lines.blueLastTop)).toBeLessThan(2);
+    }
+  });
+
+  test('desktop: a heading that starts with the blue phrase, or already breaks before it, gets no extra blank line', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/${SLUG}/`);
+    const gaps = await page.locator('.wso-statement__heading').evaluate((el) => {
+      const rect = (node, from, to) => {
+        const range = document.createRange();
+        range.setStart(node, from);
+        range.setEnd(node, to);
+        return range.getBoundingClientRect();
+      };
+      const lineHeight = parseFloat(getComputedStyle(el).lineHeight);
+      el.innerHTML = '<strong>Starts bold</strong> and carries on.';
+      const first = el.querySelector('strong').firstChild;
+      const startGap = rect(first, 0, 1).top - el.getBoundingClientRect().top;
+      el.innerHTML = 'Words<br><strong>Bold after a break</strong>.';
+      const words = el.firstChild;
+      const bold = el.querySelector('strong').firstChild;
+      const breakGap = rect(bold, 0, 1).top - rect(words, 0, 1).bottom;
+      return { startGap, breakGap, lineHeight };
+    });
+    // The first words sit at the very top, and the bold words on the line straight under the break.
+    expect(gaps.startGap).toBeLessThan(gaps.lineHeight / 2);
+    expect(gaps.breakGap).toBeLessThan(gaps.lineHeight / 2);
+  });
+
+  test('phone: the blue phrase still runs on in the heading', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto(`/${SLUG}/`);
+    expect(await page.locator('.wso-statement__heading strong').evaluate((el) => getComputedStyle(el).display)).toBe('inline');
+    expect(await pseudo(page, '.wso-statement__heading strong', '::before', 'content')).toBe('none');
+  });
+
+  test('desktop: the face to face photo has no yellow stripe, only the blue panel', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/${SLUG}/`);
+    const stripe = await pseudo(page, '.wso-options__media', '::before', 'content');
+    const stripeShown = await pseudo(page, '.wso-options__media', '::before', 'display');
+    expect(stripe === 'none' || stripeShown === 'none').toBe(true);
+    expect(await pseudo(page, '.wso-options__media', '::after', 'backgroundImage')).toContain('linear-gradient');
+  });
+
+  test('a page that is not the Appraisals page keeps the shared sizes and look', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/${OTHER}/`);
+    expect(await fontSize(page, '.wso-statement__heading')).toBe('44px');
+    expect(await page.locator('.wso-statement__heading strong').evaluate((el) => getComputedStyle(el).display)).toBe('inline');
+    expect(await pseudo(page, '.wso-options__media', '::before', 'display')).toBe('block');
+  });
+
+  test('no sideways scrolling on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto(`/${SLUG}/`);
+    const wider = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+    expect(wider).toBe(false);
+  });
+});
