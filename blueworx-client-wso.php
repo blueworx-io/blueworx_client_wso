@@ -2,7 +2,7 @@
 /**
  * Plugin Name: BlueWorx Labs | World Squash Officiating
  * Description: Custom BlueWorx WordPress functions, including DataTalks user registration sync.
- * Version: 1.21.0
+ * Version: 1.22.0
  * Author: BlueWorx
  * License: GPLv2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -13,7 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'BLUEWORX_CLIENT_WSO_VERSION', '1.21.0' );
+define( 'BLUEWORX_CLIENT_WSO_VERSION', '1.22.0' );
 define( 'BLUEWORX_CLIENT_WSO_FILE', __FILE__ );
 define( 'BLUEWORX_CLIENT_WSO_DIR', plugin_dir_path( __FILE__ ) );
 define( 'BLUEWORX_CLIENT_WSO_URL', plugin_dir_url( __FILE__ ) );
@@ -38,6 +38,80 @@ if (
 
 	return;
 }
+
+/*
+ * Updates. The update checker watches this repo's GitHub Releases and offers the
+ * zip attached to the newest one; includes/auto-updates.php then makes WordPress
+ * install it without anybody pressing Update. See docs/wordpress-auto-updates.md
+ * in the foundation.
+ *
+ * File scope on purpose: the library's `use` import cannot sit inside a function.
+ */
+require_once plugin_dir_path( __FILE__ ) . 'plugin-update-checker/plugin-update-checker.php';
+
+use YahnisElsts\PluginUpdateChecker\v5\PucFactory;
+
+$blueworx_update_checker = PucFactory::buildUpdateChecker(
+	'https://github.com/blueworx-io/blueworx_client_wso/',
+	__FILE__,
+	'blueworx-client-wso' // Must equal the plugin's folder name on the site and the release zip's folder.
+);
+
+// Our repos are public, so no token is needed. Only if a repo is ever made private: a read-only token in wp-config.php.
+if ( defined( 'BLUEWORX_PLUGIN_UPDATE_TOKEN' ) && BLUEWORX_PLUGIN_UPDATE_TOKEN ) {
+	$blueworx_update_checker->setAuthentication( BLUEWORX_PLUGIN_UPDATE_TOKEN );
+}
+
+// Install only the zip this plugin's release workflow attaches to a GitHub Release. Never GitHub's
+// source archive (wrong folder name, ships dev files), and never a release without that zip.
+$blueworx_update_checker->getVcsApi()->enableReleaseAssets(
+	'/^blueworx-client-wso-[0-9][^\/]*\.zip$/',
+	\YahnisElsts\PluginUpdateChecker\v5p7\Vcs\Api::REQUIRE_RELEASE_ASSETS
+);
+
+// Look at published releases only, and take the zip named for the release's own version.
+// By default the checker falls back to the newest tag, or to the branch itself, when no release is
+// found; a tag that never went through the release workflow has no checked zip, and an install
+// nobody presses must never run one. And it takes the first zip whose name looks right, so an older
+// or backup zip attached to the same release could be installed in place of the real one.
+add_filter(
+	'puc_vcs_update_detection_strategies-blueworx-client-wso',
+	static function ( $strategies ) use ( $blueworx_update_checker ) {
+		if ( ! is_array( $strategies ) || ! isset( $strategies['latest_release'] ) ) {
+			return array();
+		}
+		$find_release = $strategies['latest_release'];
+
+		return array(
+			'latest_release' => static function () use ( $find_release, $blueworx_update_checker ) {
+				$reference = call_user_func( $find_release );
+				if ( empty( $reference ) ) {
+					return null;
+				}
+
+				$wanted = 'blueworx-client-wso-' . $reference->version . '.zip';
+				$api    = $reference->apiResponse;  // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- the update checker library names this property.
+				$assets = ( is_object( $api ) && isset( $api->assets ) && is_array( $api->assets ) ) ? $api->assets : array();
+				foreach ( $assets as $asset ) {
+					if ( isset( $asset->name ) && $wanted === $asset->name ) {
+						$reference->downloadUrl = $blueworx_update_checker->getVcsApi()->isAuthenticationEnabled()  // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- the update checker library names this property.
+							? $asset->url
+							: $asset->browser_download_url;
+						return $reference;
+					}
+				}
+
+				return null;
+			},
+		);
+	}
+);
+
+// WordPress installs automatic updates in its own twice-daily pass, separate from the checker's own
+// schedule. Look for a new release at the start of that pass so a release is installed in that same pass.
+add_action( 'wp_maybe_auto_update', array( $blueworx_update_checker, 'checkForUpdates' ), 5 );
+
+require_once __DIR__ . '/includes/auto-updates.php';
 
 require_once __DIR__ . '/includes/trait-blueworx-admin-settings-style.php';
 require_once __DIR__ . '/includes/class-blueworx-config.php';
