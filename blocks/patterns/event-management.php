@@ -9,8 +9,9 @@ defined( 'ABSPATH' ) || exit;
 
 $wso_images = BLUEWORX_CLIENT_WSO_URL . 'assets/images/products/';
 
-// Every section on this page uses the design's smaller text sizes (see assets/theme-names.css).
-$wso_scaled = array( 'className' => 'wso-text-scaled' );
+// Every section on this page uses the design's smaller text sizes (see assets/theme-names.css). The
+// setting has no control in the editor, so only this layout switches it on.
+$wso_scaled = array( 'smallText' => true );
 
 return BlueWorx_Blocks::block_markup(
 	'wso/section-hero',

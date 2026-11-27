@@ -62,10 +62,10 @@
 
 /*
  * The Event Management design is drawn with text a fifth smaller than the sizes above (Figma file
- * IaM3evRwHu0FvMJJq6J4OI). A section on that page carries the class wso-text-scaled, which swaps in
+ * IaM3evRwHu0FvMJJq6J4OI). A section on that page is marked data-wso-small-text (by its page layout, not by anything a client can type), which swaps in
  * the smaller sizes. The smallest are held at 12px so phone text stays readable.
  */
-.wso-section.wso-text-scaled {
+.wso-section[data-wso-small-text] {
 	--text-xs: 12px;
 	--text-sm: 12px;
 	--text-base: 12px;

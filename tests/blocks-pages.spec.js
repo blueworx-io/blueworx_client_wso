@@ -275,7 +275,7 @@ test.describe('page specifics', () => {
     // wrapping rule on the same page at the normal text sizes.
     const slug = 'blocks-page-em-wrap';
     deletePageBySlug(slug);
-    createPageWithBlocks(slug, 'EM wrap', patternContent('wso/page-event-management').replace(/,"className":"wso-text-scaled"/g, ''));
+    createPageWithBlocks(slug, 'EM wrap', patternContent('wso/page-event-management').replace(/,"smallText":true/g, ''));
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto(`/${slug}/`);
     const r = await page.evaluate(() => {

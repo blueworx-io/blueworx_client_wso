@@ -2,7 +2,7 @@
 
 .wso-hero.wso-hero {
 	display: flex;
-	align-items: stretch;
+	align-items: center;
 	min-height: var(--hero-height);
 	padding-block: var(--space-8);
 	isolation: isolate;
@@ -61,10 +61,17 @@
 	clip-path: polygon(90.12% 0, 100% 0, 100% 100%, 79.72% 100%);
 }
 
-/* The breadcrumb stays at the top of the band; the headline, words and buttons sit at the bottom. */
 .wso-section .wso-hero__inner {
 	position: relative;
 	z-index: 3;
+}
+
+/* The Event Management design: the breadcrumb stays at the top of the band; the headline, words and buttons sit at the bottom. */
+.wso-hero[data-wso-small-text] {
+	align-items: stretch;
+}
+
+.wso-section[data-wso-small-text] .wso-hero__inner {
 	display: flex;
 	flex-direction: column;
 	justify-content: flex-end;
@@ -72,10 +79,14 @@
 }
 
 .wso-section .wso-hero__breadcrumb {
-	margin: 0 0 auto;
-	padding-bottom: var(--space-4);
+	margin: 0 0 var(--space-4);
 	font-size: var(--text-xs);
 	line-height: 1.4;
+}
+
+.wso-section[data-wso-small-text] .wso-hero__breadcrumb {
+	margin: 0 0 auto;
+	padding-bottom: var(--space-4);
 }
 
 .wso-section .wso-hero__breadcrumb ol {

@@ -7,6 +7,7 @@ const { createPageWithBlocks, deletePageBySlug, wpEval } = require('./helpers');
 const SLUG = 'blocks-em-figma';
 const ACCENT = 'rgb(244, 231, 37)';
 const PRIMARY = 'rgb(35, 170, 255)';
+const DEEP_BLUE = 'rgb(15, 108, 176)';
 
 function patternContent(name) {
   const b64 = wpEval(
@@ -110,13 +111,44 @@ test.describe('Event Management page matches its Figma design', () => {
         };
       });
       expect(r.blue).toBe('— to make the process as seamless as possible.');
-      expect(r.colour).toBe(PRIMARY);
-      expect(r.plainColour).not.toBe(PRIMARY);
+      // The deeper blue: the light blue is only 2.5:1 on white, too faint for large text.
+      expect(r.colour).toBe(DEEP_BLUE);
+      expect(r.plainColour).not.toBe(DEEP_BLUE);
       expect(r.lead).toContain('single-fee, turnkey solution for appointing referees');
       expect(r.brBeforeStrong).toBe('BR');
       expect(r.strongTop).toBeGreaterThan(r.headingTop + 5);
     });
   }
+
+  test('the smaller text comes from a setting only the layout sets, not an Additional CSS class', async ({ page }) => {
+    const layout = patternContent('wso/page-event-management');
+    expect(layout).toContain('"smallText":true');
+    expect(layout).not.toContain('className');
+    // Typing the class by hand, as a client could, does not turn the smaller text on.
+    const slug = 'blocks-em-figma-class';
+    createPageWithBlocks(slug, 'Class only', '<!-- wp:wso/section-hero {"heading":"Hello","className":"wso-text-scaled"} /-->');
+    try {
+      await page.setViewportSize(DESKTOP);
+      await page.goto(`/${slug}/`);
+      expect(await px(page, '.wso-hero__heading', 'fontSize')).toBe('56px');
+    } finally {
+      deletePageBySlug(slug);
+    }
+  });
+
+  test('Appraisals keeps its hero centred, not at the bottom', async ({ page }) => {
+    const slug = 'blocks-em-figma-ap';
+    createPageWithBlocks(slug, 'AP hero', patternContent('wso/page-appraisals'));
+    try {
+      await page.setViewportSize(DESKTOP);
+      await page.goto(`/${slug}/`);
+      const hero = await box(page, '.wso-hero');
+      const inner = await box(page, '.wso-hero__inner');
+      expect(Math.abs((inner.top + inner.bottom) / 2 - (hero.top + hero.bottom) / 2)).toBeLessThanOrEqual(6);
+    } finally {
+      deletePageBySlug(slug);
+    }
+  });
 
   test('hero: the breadcrumb stays at the top', async ({ page }) => {
     await page.setViewportSize(DESKTOP);

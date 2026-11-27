@@ -63,6 +63,8 @@ class BlueWorx_Blocks {
 	public function __construct() {
 		add_action( 'init', array( $this, 'register' ) );
 		add_filter( 'register_block_type_args', array( $this, 'add_shared_styles' ), 10, 2 );
+		add_filter( 'register_block_type_args', array( $this, 'add_small_text_setting' ), 10, 2 );
+		add_filter( 'render_block', array( $this, 'mark_small_text' ), 10, 2 );
 		add_action( 'wp_enqueue_scripts', array( $this, 'drop_unused_styles' ), 100 );
 		add_filter( 'hello_elementor_page_title', array( $this, 'hide_theme_page_title' ) );
 		add_action( 'wp_head', array( $this, 'print_title_swap_style' ), 20 );
@@ -475,6 +477,49 @@ class BlueWorx_Blocks {
 		}
 
 		return $args;
+	}
+
+	/**
+	 * Gives each section a hidden setting for the smaller text sizes of the Event Management design.
+	 * It has no control in the editor: only a page layout sets it, so a client login cannot switch it
+	 * from the block's settings the way it could an Additional CSS class.
+	 *
+	 * @param array  $args       Block arguments.
+	 * @param string $block_type Block name.
+	 * @return array
+	 */
+	public function add_small_text_setting( array $args, string $block_type ): array {
+		if ( 0 === strpos( $block_type, 'wso/section-' ) ) {
+			$attributes              = isset( $args['attributes'] ) && is_array( $args['attributes'] ) ? $args['attributes'] : array();
+			$attributes['smallText'] = array(
+				'type'    => 'boolean',
+				'default' => false,
+			);
+			$args['attributes']      = $attributes;
+		}
+
+		return $args;
+	}
+
+	/**
+	 * Marks a section whose layout asked for it.
+	 *
+	 * @param string $content Rendered block.
+	 * @param array  $block   Parsed block.
+	 * @return string
+	 */
+	public function mark_small_text( $content, $block ) {
+		$name = isset( $block['blockName'] ) && is_string( $block['blockName'] ) ? $block['blockName'] : '';
+		if ( 0 !== strpos( $name, 'wso/section-' ) || true !== ( $block['attrs']['smallText'] ?? false ) || '' === trim( (string) $content ) ) {
+			return $content;
+		}
+
+		$tags = new WP_HTML_Tag_Processor( (string) $content );
+		if ( $tags->next_tag() ) {
+			$tags->set_attribute( 'data-wso-small-text', 'true' );
+		}
+
+		return $tags->get_updated_html();
 	}
 
 	/**

@@ -16,6 +16,12 @@
 	font-weight: 700;
 }
 
+/* Light blue on white is too faint for large text; the Event Management page uses the deeper blue for the highlight. */
+.wso-section[data-wso-small-text] .wso-statement__heading strong,
+.wso-section[data-wso-small-text] .wso-statement__heading b {
+	color: var(--color-plus);
+}
+
 /* The columns sit to the right, under a rule, leaving the left third empty. */
 .wso-section .wso-statement__columns {
 	display: grid;
