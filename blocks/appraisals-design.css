@@ -72,10 +72,19 @@ html body .wso-section .wso-hero__breadcrumb {
 	padding-bottom: var(--space-4);
 }
 
-/* On a phone the words are at the bottom, so the wash is heavy there and thins towards the top, letting the photo show. */
+/*
+ * On a phone the words are at the bottom, so the wash is heavy there and thins towards the top,
+ * letting the photo show. A second, short wash across the very top keeps the breadcrumb readable
+ * over a bright part of the photo.
+ */
 @media (max-width: 782px) {
 	html body .wso-section.wso-hero::before {
 		background: linear-gradient(
+			to bottom,
+			color-mix(in srgb, var(--color-ink) 85%, transparent),
+			transparent 140px
+		),
+		linear-gradient(
 			to top,
 			color-mix(in srgb, var(--color-ink) 94%, transparent),
 			color-mix(in srgb, var(--color-ink) 75%, transparent) 50%,
@@ -84,10 +93,14 @@ html body .wso-section .wso-hero__breadcrumb {
 	}
 }
 
-/* The blue phrase of the opening statement starts its own line; on a phone it runs on. */
+/*
+ * The blue phrase of the opening statement starts its own line; on a phone it runs on. The break
+ * goes before the phrase only, so a full stop after it stays on the phrase's last line.
+ */
 @media (min-width: 783px) {
-	html body .wso-section .wso-statement__heading :is(strong, b) {
-		display: block;
+	html body .wso-section .wso-statement__heading :is(strong, b)::before {
+		content: "\A";
+		white-space: pre;
 	}
 }
 

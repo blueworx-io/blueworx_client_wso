@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { createPageWithBlocks, deletePageBySlug, wpEval } = require('./helpers');
+const { createPageWithBlocks, pageIdBySlug, wpEval } = require('./helpers');
 
 // The Appraisals page as the Figma design draws it (file IaM3evRwHu0FvMJJq6J4OI, node 319:2693):
 // smaller headings, the hero words at the bottom, the blue phrase of the opening statement on its
@@ -35,14 +35,24 @@ function fontSize(page, selector) {
 }
 
 test.describe('Appraisals page matches the Figma design', () => {
+  // Only the pages this suite makes are removed, by id. An address that is already taken is never reused,
+  // so a page already on the test site is neither checked in its place nor deleted.
+  const made = [];
+
   test.beforeAll(() => {
-    createPageWithBlocks(SLUG, 'Appraisals', layout());
-    createPageWithBlocks(OTHER, 'Not the Appraisals page', layout());
+    for (const slug of [SLUG, OTHER]) {
+      if (pageIdBySlug(slug)) {
+        throw new Error(`The test site already has a page at /${slug}/; remove it before running this suite.`);
+      }
+    }
+    made.push(createPageWithBlocks(SLUG, 'Appraisals', layout()));
+    made.push(createPageWithBlocks(OTHER, 'Not the Appraisals page', layout()));
   });
 
   test.afterAll(() => {
-    deletePageBySlug(SLUG);
-    deletePageBySlug(OTHER);
+    for (const id of made) {
+      wpEval(`wp_delete_post( ${Number(id)}, true );`);
+    }
   });
 
   test('desktop: headings are the size the design draws', async ({ page }) => {
@@ -102,22 +112,37 @@ test.describe('Appraisals page matches the Figma design', () => {
   test('desktop: the blue phrase of the opening statement starts its own line', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`/${SLUG}/`);
-    // Where the words before the blue phrase end, and where the blue phrase begins.
-    const { before, blueTop } = await page.locator('.wso-statement__heading').evaluate((el) => {
+    // The blue phrase starts below the words before it, and the full stop after it stays on its last line.
+    const lines = await page.locator('.wso-statement__heading').evaluate((el) => {
       const blue = el.querySelector('strong');
-      const text = blue.previousSibling;
-      const range = document.createRange();
-      range.setStart(text, text.length - 1);
-      range.setEnd(text, text.length);
-      return { before: range.getBoundingClientRect().bottom, blueTop: blue.getClientRects()[0].top };
+      const rect = (node, from, to) => {
+        const range = document.createRange();
+        range.setStart(node, from);
+        range.setEnd(node, to);
+        return range.getBoundingClientRect();
+      };
+      const before = blue.previousSibling;
+      const after = blue.nextSibling;
+      const blueText = blue.firstChild;
+      return {
+        beforeBottom: rect(before, before.length - 2, before.length - 1).bottom,
+        blueTop: rect(blueText, 0, 1).top,
+        blueLastTop: rect(blueText, blueText.length - 1, blueText.length).top,
+        stopTop: after ? rect(after, 0, 1).top : null,
+        stop: after ? after.textContent.charAt(0) : '',
+      };
     });
-    expect(blueTop).toBeGreaterThanOrEqual(before - 1);
+    expect(lines.blueTop).toBeGreaterThanOrEqual(lines.beforeBottom - 1);
+    if (lines.stop === '.') {
+      expect(Math.abs(lines.stopTop - lines.blueLastTop)).toBeLessThan(2);
+    }
   });
 
   test('phone: the blue phrase still runs on in the heading', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto(`/${SLUG}/`);
     expect(await page.locator('.wso-statement__heading strong').evaluate((el) => getComputedStyle(el).display)).toBe('inline');
+    expect(await pseudo(page, '.wso-statement__heading strong', '::before', 'content')).toBe('none');
   });
 
   test('desktop: the face to face photo has no yellow stripe, only the blue panel', async ({ page }) => {
