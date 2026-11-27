@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Entries up to 1.10.2 were carried over from `readme.txt`, which stays as the
 WordPress-facing copy of the same history.
 
+## 1.23.2
+
+- The Appraisals page (/appraisals/) now follows the Figma design more closely, on desktop and phone. Text sizes are estimates measured from screenshots of the design, set to the nearest of the theme's named sizes: the hero headline is 64px, the opening statement heading 34px, the "Book an appraisal" heading 48px, option titles 28px, body text 14px, card and list text 13px and eyebrow labels 13px (headings only on desktop; a phone keeps its current heading sizes). The hero's breadcrumb stays at the top and its words sit at the bottom; on a phone the dark wash over the hero photo is now heavy only behind the words and thins towards the top, so the photo shows. On desktop the blue phrase of the opening statement starts its own line. The yellow stripe on the face to face photo is gone.
+- These changes are loaded only on the page with the slug `appraisals`; Event Management, Workshops and every other page keep their look. The video panel and stats band below "Also from WSO" are site-wide and untouched.
+- The page lock copy was compared with the foundation's `page-lock/` and already matches it exactly (shared page lock 1.0.1); nothing needed copying.
+
 ## 1.23.1
 
 - Event Management page, checked again against its Figma design. Text on every section is a fifth smaller (the sections draw themselves smaller on any page holding the proof and steps sections, so pages already made from the layout get it too and nothing in the editor can switch it; the sizes are in `assets/theme-names.css`, and nothing is smaller than 12px). The editor preview matches. A page made before this version keeps its old intro wording: change the blue words in the editor.

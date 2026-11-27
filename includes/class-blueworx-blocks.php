@@ -51,6 +51,14 @@ class BlueWorx_Blocks {
 	const INTER_URL = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap';
 
 	/**
+	 * Pages (by slug) drawn to their own Figma design, on top of the shared section styles. Each
+	 * loads the stylesheet blocks/<slug>-design.css, and only on that page.
+	 *
+	 * @var string[]
+	 */
+	const DESIGN_PAGES = array( 'appraisals' );
+
+	/**
 	 * The screen sizes WordPress's Hide can name.
 	 *
 	 * @var string[]
@@ -63,6 +71,7 @@ class BlueWorx_Blocks {
 	public function __construct() {
 		add_action( 'init', array( $this, 'register' ) );
 		add_filter( 'register_block_type_args', array( $this, 'add_shared_styles' ), 10, 2 );
+		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_page_design' ), 20 );
 		add_filter( 'render_block', array( $this, 'mark_event_page' ), 10, 2 );
 		add_action( 'wp_enqueue_scripts', array( $this, 'drop_unused_styles' ), 100 );
 		add_filter( 'hello_elementor_page_title', array( $this, 'hide_theme_page_title' ) );
@@ -476,6 +485,27 @@ class BlueWorx_Blocks {
 		}
 
 		return $args;
+	}
+
+	/**
+	 * Loads a page's own design stylesheet, when the page being viewed has one and holds sections.
+	 */
+	public function enqueue_page_design(): void {
+		if ( ! is_page() || ! self::page_has_sections() ) {
+			return;
+		}
+
+		$post = get_queried_object();
+		if ( ! ( $post instanceof WP_Post ) || ! in_array( $post->post_name, self::DESIGN_PAGES, true ) ) {
+			return;
+		}
+
+		wp_enqueue_style(
+			'wso-design-' . $post->post_name,
+			BLUEWORX_CLIENT_WSO_URL . 'blocks/' . $post->post_name . '-design.css',
+			array( 'wso-block-section' ),
+			BLUEWORX_CLIENT_WSO_VERSION
+		);
 	}
 
 	/**

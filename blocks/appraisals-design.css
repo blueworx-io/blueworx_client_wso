@@ -1,0 +1,123 @@
+/*
+ * The Appraisals page as the Figma design draws it (file IaM3evRwHu0FvMJJq6J4OI, node 319:2693).
+ * Loaded only on that page (see BlueWorx_Blocks::enqueue_page_design()), so the other product pages
+ * keep their own look. Each rule starts "html body" so it outranks the blocks' own rules whichever
+ * stylesheet is printed last. Colours, fonts and spacing stay the shared names; only what the design
+ * draws differently is here.
+ */
+
+/*
+ * Text sizes, measured from the Figma design (estimates, to the theme's nearest named size). Each
+ * names a size from assets/theme-names.css rather than typing one. Anything not listed here keeps
+ * the shared size.
+ */
+
+/* Body text: 14px on a line of 1.5, on desktop and phone. */
+html body .wso-section :is(.wso-statement__text, .wso-framework__text, .wso-options__intro, .wso-cta__text, .wso-cta__side-text) {
+	font-size: var(--text-sm);
+	line-height: 1.5;
+}
+
+/* Card and list text: 13px. */
+html body .wso-section :is(
+	.wso-statement__card-text,
+	.wso-framework__note-text,
+	.wso-options__detail,
+	.wso-options__step,
+	.wso-options__cost-text,
+	.wso-options__aside-text,
+	.wso-related__text
+) {
+	font-size: var(--text-xs);
+}
+
+/* Eyebrow labels: 13px. */
+html body .wso-section .wso-eyebrow {
+	font-size: var(--text-xs);
+}
+
+/* Headings, on desktop. A phone keeps the shared sizes, which the design check has not measured. */
+@media (min-width: 783px) {
+	html body .wso-section .wso-hero__heading {
+		font-size: var(--text-hero-lg);
+	}
+
+	html body .wso-section .wso-statement__heading {
+		font-size: var(--text-statement);
+		line-height: 1.2;
+	}
+
+	html body .wso-section .wso-cta__heading {
+		font-size: var(--text-heading-lg);
+	}
+
+	html body .wso-section .wso-options__title {
+		font-size: var(--text-2xl);
+	}
+}
+
+/* The hero: the breadcrumb stays at the top and the words sit at the bottom, on a phone as well. */
+html body .wso-section.wso-hero {
+	align-items: stretch;
+}
+
+html body .wso-section .wso-hero__inner {
+	display: flex;
+	flex-direction: column;
+	justify-content: flex-end;
+}
+
+html body .wso-section .wso-hero__breadcrumb {
+	margin: 0 0 auto;
+	padding-bottom: var(--space-4);
+}
+
+/*
+ * On a phone the words are at the bottom, so the wash is heavy there and thins towards the top,
+ * letting the photo show. A second, short wash across the very top keeps the breadcrumb readable
+ * over a bright part of the photo.
+ */
+@media (max-width: 782px) {
+	html body .wso-section.wso-hero::before {
+		background: linear-gradient(
+			to bottom,
+			color-mix(in srgb, var(--color-ink) 88%, transparent),
+			color-mix(in srgb, var(--color-ink) 88%, transparent) 110px,
+			transparent 220px
+		),
+		linear-gradient(
+			to top,
+			color-mix(in srgb, var(--color-ink) 94%, transparent),
+			color-mix(in srgb, var(--color-ink) 75%, transparent) 50%,
+			color-mix(in srgb, var(--color-ink) 10%, transparent)
+		);
+	}
+
+	/* The breadcrumb's links are the lighter of the theme's two soft greys, for contrast over the photo. */
+	html body .wso-section .wso-hero__breadcrumb a,
+	html body .wso-section .wso-hero__breadcrumb a:is(:link, :visited, :active) {
+		color: var(--color-on-dark-soft);
+	}
+
+	html body .wso-section .wso-hero__breadcrumb a:is(:hover, :focus) {
+		color: var(--color-on-primary);
+	}
+}
+
+/*
+ * The blue phrase of the opening statement starts its own line; on a phone it runs on. An empty block
+ * before the phrase breaks the line there and takes no height of its own, so a heading that starts
+ * with the phrase, or already breaks before it, gets no blank line. Nothing is forced after the phrase,
+ * so a full stop following it stays on its last line.
+ */
+@media (min-width: 783px) {
+	html body .wso-section .wso-statement__heading :is(strong, b)::before {
+		content: "";
+		display: block;
+	}
+}
+
+/* The face to face photo has only the blue panel on its right edge, no yellow stripe. */
+html body .wso-section .wso-options__media::before {
+	display: none;
+}
