@@ -780,21 +780,34 @@ final class BlueWorx_DataTalks_Sync {
 	}
 
 	private function key_is_field( string $key, array $field ): bool {
-		$key = ltrim( $key, '/' );
+		// A field inside a repeater or group is nested ("repeater/0/srfm-email-…"), and a
+		// list of values adds an index after it: the field's own name is one part of the path.
+		foreach ( explode( '/', $key ) as $part ) {
+			if ( $part !== '' && $this->name_is_field( $part, $field ) ) {
+				return true;
+			}
+		}
 
+		return false;
+	}
+
+	/**
+	 * Whether one part of a submitted key is the name of the given field.
+	 */
+	private function name_is_field( string $name, array $field ): bool {
 		$type = preg_replace( '#^srfm/#', '', (string) $field['type'] );
 
-		if ( $field['block_id'] !== '' && $type !== '' && preg_match( '/^srfm-' . preg_quote( $type, '/' ) . '-' . preg_quote( $field['block_id'], '/' ) . '(?:-lbl-|$)/', $key ) ) {
+		if ( $field['block_id'] !== '' && $type !== '' && preg_match( '/^srfm-' . preg_quote( $type, '/' ) . '-' . preg_quote( $field['block_id'], '/' ) . '(?:-lbl-|-\d+$|$)/', $name ) ) {
 			return true;
 		}
 
-		// A SureForms key that carries a label marker is named by block ID, never by slug alone.
-		if ( strpos( $key, 'srfm-' ) === 0 && strpos( $key, '-lbl-' ) !== false ) {
+		// A SureForms name that carries a label marker is named by block ID, never by slug alone.
+		if ( strpos( $name, 'srfm-' ) === 0 && strpos( $name, '-lbl-' ) !== false ) {
 			return false;
 		}
 
 		// Without a block ID in the name, only a slug no other field shares can be trusted.
-		return ! empty( $field['slug_unique'] ) && $key === $field['slug'];
+		return ! empty( $field['slug_unique'] ) && $name === $field['slug'];
 	}
 
 	private function flatten_submission( array $data, string $prefix, array &$flat ): void {
@@ -860,17 +873,33 @@ final class BlueWorx_DataTalks_Sync {
 			'slug_unique' => false,
 		);
 		$eligible = array();
+		$filtered = array_filter( is_array( $filtered ) ? $filtered : array(), 'is_array' );
+		$on_form  = $this->form_fields( $form_id );
+		$slugs    = array_count_values( array_map( 'strtolower', array_map( 'strval', array_column( $filtered, 'slug' ) ) ) );
 
 		// The same rules for every box, built in or offered by a site.
-		foreach ( is_array( $filtered ) ? $filtered : array() as $field ) {
-			if ( ! is_array( $field ) ) {
-				continue;
-			}
+		foreach ( $filtered as $field ) {
 			$field = array_merge( $defaults, $field );
+
+			// A custom box with no block ID (older SureForms, or a site's own block) is named by
+			// its slug in the submission. That is only safe when no other field shares the slug.
+			if ( '' === (string) $field['block_id'] ) {
+				$slug   = strtolower( (string) $field['slug'] );
+				$shared = array_filter(
+					$on_form,
+					static function ( array $other ) use ( $field, $slug ): bool {
+						return $other['slug'] === $slug && $other['type'] !== $field['type'];
+					}
+				);
+
+				$field['slug']        = $slug;
+				$field['slug_unique'] = '' !== $slug && empty( $shared ) && 1 === ( $slugs[ $slug ] ?? 0 );
+			}
+
 			// SureForms' GDPR block is always a required box; a checkbox is only when it is set to be.
 			$required = $field['required'] || 'srfm/gdpr' === $field['type'];
 
-			if ( $required && ! $field['checked'] && '' !== $field['block_id'] && $this->label_asks_for_marketing( (string) $field['label'] ) ) {
+			if ( $required && ! $field['checked'] && '' !== $this->consent_id( $field ) && $this->label_asks_for_marketing( (string) $field['label'] ) ) {
 				$eligible[] = $field;
 			}
 		}
@@ -879,13 +908,57 @@ final class BlueWorx_DataTalks_Sync {
 	}
 
 	/**
-	 * Whether a checkbox's wording asks for agreement to marketing: something to
-	 * receive, hear or be kept informed. "I am over 18" and "my email is correct" do not.
+	 * The name a consent box is picked by: its block ID, or its slug when the box has
+	 * no block ID and no other field shares the slug.
+	 */
+	private function consent_id( array $field ): string {
+		if ( ! empty( $field['block_id'] ) ) {
+			return (string) $field['block_id'];
+		}
+
+		return ! empty( $field['slug_unique'] ) ? (string) $field['slug'] : '';
+	}
+
+	/**
+	 * Whether a checkbox's wording is an explicit agreement to hear from WSO: it names
+	 * WSO and asks for marketing, news, offers or contact. "I am over 18", "I accept the
+	 * terms", a box about some other organisation's updates, and a box worded as a
+	 * refusal ("do not send me marketing") do not count.
 	 */
 	private function label_asks_for_marketing( string $label ): bool {
+		$text = strtolower( trim( preg_replace( '/\s+/u', ' ', html_entity_decode( wp_strip_all_tags( $label ), ENT_QUOTES, 'UTF-8' ) ) ) );
+		$text = str_replace( '’', "'", $text );
+
+		if ( '' === $text ) {
+			return false;
+		}
+
+		// A refusal is not an opt-in, whatever else it says.
+		if ( preg_match( "/\b(do not|don't|dont|never|no thanks|not want)\b/u", $text ) ) {
+			return false;
+		}
+
+		/**
+		 * The names that mean the organisation in a consent box's wording.
+		 *
+		 * @param string[] $names Lower case names.
+		 */
+		$names = apply_filters( 'blueworx_datatalks_consent_organisation_names', array( 'wso', 'world squash officiating', 'world squash' ) );
+		$names = array_filter( array_map( 'strtolower', array_map( 'strval', is_array( $names ) ? $names : array() ) ) );
+
+		if ( empty( $names ) ) {
+			return false;
+		}
+
+		$named = '/(?<![\p{L}\p{N}])(' . implode( '|', array_map( static fn( $name ) => preg_quote( $name, '/' ), $names ) ) . ')(?![\p{L}\p{N}])/u';
+
+		if ( ! preg_match( $named, $text ) ) {
+			return false;
+		}
+
 		return (bool) preg_match(
-			'/marketing|newsletter|promotion|special offers|news\b|updates|subscrib|opt[- ]?in|keep me (informed|posted|updated)|hear from|(receive|send me)\b.*\b(e-?mails?|messages?|communications?|offers)/i',
-			wp_strip_all_tags( $label )
+			'/marketing|newsletter|promotion|offers|\bnews\b|updates|communications?|mailing list|subscrib|opt[- ]?in|keep me (informed|posted|updated|in the loop)|kept (informed|up to date)|hear from|in touch|(e-?mail|contact|message|text|call|write to|inform|notify|update) me\b|sign me up|(receive|get)\b.*\b(e-?mails?|messages?|information)/u',
+			$text
 		);
 	}
 
@@ -903,7 +976,7 @@ final class BlueWorx_DataTalks_Sync {
 		}
 
 		foreach ( $this->consent_fields( $form_id ) as $field ) {
-			if ( isset( $field['block_id'] ) && $field['block_id'] === $picked ) {
+			if ( '' !== $this->consent_id( $field ) && $this->consent_id( $field ) === $picked ) {
 				return $field;
 			}
 		}
@@ -1028,7 +1101,7 @@ final class BlueWorx_DataTalks_Sync {
 								<select name="<?php echo esc_attr( self::OPTION_NAME . '[sureforms_consent][' . $form_id . ']' ); ?>" aria-label="<?php echo esc_attr( sprintf( /* translators: %s: form title */ __( 'Marketing consent checkbox for %s', 'blueworx-client-wso' ), $title ) ); ?>">
 									<option value=""><?php echo esc_html__( 'Choose the box', 'blueworx-client-wso' ); ?></option>
 									<?php foreach ( $boxes as $box ) : ?>
-										<option value="<?php echo esc_attr( (string) $box['block_id'] ); ?>" <?php selected( $chosen['block_id'] ?? '', $box['block_id'] ); ?>><?php echo esc_html( wp_strip_all_tags( (string) ( $box['label'] !== '' ? $box['label'] : $box['block_id'] ) ) ); ?></option>
+										<option value="<?php echo esc_attr( $this->consent_id( $box ) ); ?>" <?php selected( $this->consent_id( $chosen ), $this->consent_id( $box ) ); ?>><?php echo esc_html( wp_strip_all_tags( (string) ( $box['label'] !== '' ? $box['label'] : $this->consent_id( $box ) ) ) ); ?></option>
 									<?php endforeach; ?>
 								</select>
 							<?php endif; ?>

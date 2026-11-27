@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Entries up to 1.10.2 were carried over from `readme.txt`, which stays as the
 WordPress-facing copy of the same history.
 
+## 1.23.3
+
+- Marketing consent wording must now be explicit about WSO. A box qualifies only when it names WSO (or World Squash Officiating) and asks to hear from WSO: marketing, news, offers, updates, a newsletter, or being kept in touch or contacted. A box about anything else, about another organisation, or worded as a refusal ("do not send me marketing") no longer qualifies. Clear opt-ins such as "WSO may email me about events" or "Keep me posted on WSO news" now do. A site can add other names for the organisation with the `blueworx_datatalks_consent_organisation_names` filter.
+- An Email field inside a repeater or group is read again, and so is a consent box there, including when the value is sent as a list.
+- A custom consent box offered by a site's own code with no block ID (it is named by its slug) can be picked as a form's consent box, as long as no other field on the form shares the slug. It follows the same rules as every other box: required, not pre-ticked, explicit wording, and ticked in the submission.
+- Only a form whose picked, compulsory consent box was ticked in the submission sends anyone to DataTalks. Tests cover each change.
+
 ## 1.23.2
 
 - The Appraisals page (/appraisals/) now follows the Figma design more closely, on desktop and phone. Text sizes are estimates measured from screenshots of the design, set to the nearest of the theme's named sizes: the hero headline is 64px, the opening statement heading 34px, the "Book an appraisal" heading 48px, option titles 28px, body text 14px, card and list text 13px and eyebrow labels 13px (headings only on desktop; a phone keeps its current heading sizes). The hero's breadcrumb stays at the top and its words sit at the bottom; on a phone the dark wash over the hero photo is now heavy only behind the words and thins towards the top, so the photo shows. On desktop the blue phrase of the opening statement starts its own line. The yellow stripe on the face to face photo is gone.
