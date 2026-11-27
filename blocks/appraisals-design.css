@@ -6,26 +6,54 @@
  * draws differently is here.
  */
 
-/* Headings and large figures, smaller than the shared sizes (the design sets the intro heading at 34px, not 44px). */
-html body [class*="wp-block-wso-section-"] {
-	--text-xl: 20px;
-	--text-2xl: 22px;
-	--text-stat: 49px;
-	--text-stat-label: 19px;
-	--text-title: 25px;
-	--text-price: 28px;
-	--text-heading: 34px;
-	--text-heading-lg: 37px;
-	--text-hero: 43px;
-	--text-display: 74px;
-	--text-intro-heading: 31px;
-	--text-quote: 28px;
-	--text-quote-mark: 93px;
-	--text-heading-mobile: 22px;
-	--text-heading-lg-mobile: 26px;
-	--text-hero-mobile: 26px;
-	--text-display-mobile: 56px;
-	--text-title-mobile: 20px;
+/*
+ * Text sizes, measured from the Figma design (estimates, to the theme's nearest named size). Each
+ * names a size from assets/theme-names.css rather than typing one. Anything not listed here keeps
+ * the shared size.
+ */
+
+/* Body text: 14px on a line of 1.5, on desktop and phone. */
+html body .wso-section :is(.wso-statement__text, .wso-framework__text, .wso-options__intro, .wso-cta__text, .wso-cta__side-text) {
+	font-size: var(--text-sm);
+	line-height: 1.5;
+}
+
+/* Card and list text: 13px. */
+html body .wso-section :is(
+	.wso-statement__card-text,
+	.wso-framework__note-text,
+	.wso-options__detail,
+	.wso-options__step,
+	.wso-options__cost-text,
+	.wso-options__aside-text,
+	.wso-related__text
+) {
+	font-size: var(--text-xs);
+}
+
+/* Eyebrow labels: 13px. */
+html body .wso-section .wso-eyebrow {
+	font-size: var(--text-xs);
+}
+
+/* Headings, on desktop. A phone keeps the shared sizes, which the design check has not measured. */
+@media (min-width: 783px) {
+	html body .wso-section .wso-hero__heading {
+		font-size: var(--text-hero-lg);
+	}
+
+	html body .wso-section .wso-statement__heading {
+		font-size: var(--text-statement);
+		line-height: 1.2;
+	}
+
+	html body .wso-section .wso-cta__heading {
+		font-size: var(--text-heading-lg);
+	}
+
+	html body .wso-section .wso-options__title {
+		font-size: var(--text-2xl);
+	}
 }
 
 /* The hero: the breadcrumb stays at the top and the words sit at the bottom, on a phone as well. */

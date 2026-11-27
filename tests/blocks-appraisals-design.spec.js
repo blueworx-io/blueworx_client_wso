@@ -48,16 +48,31 @@ test.describe('Appraisals page matches the Figma design', () => {
   test('desktop: headings are the size the design draws', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`/${SLUG}/`);
+    expect(await fontSize(page, '.wso-hero__heading')).toBe('64px');
     expect(await fontSize(page, '.wso-statement__heading')).toBe('34px');
-    expect(await fontSize(page, '.wso-options__heading')).toBe('34px');
-    expect(await fontSize(page, '.wso-cta__heading')).toBe('34px');
+    expect(await fontSize(page, '.wso-framework__heading')).toBe('48px');
+    expect(await fontSize(page, '.wso-cta__heading')).toBe('48px');
+    expect(await fontSize(page, '.wso-options__title')).toBe('28px');
   });
 
-  test('phone: headings are the size the design draws', async ({ page }) => {
+  test('desktop and phone: body, card and eyebrow text are the size the design draws', async ({ page }) => {
+    for (const width of [1440, 375]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`/${SLUG}/`);
+      expect(await fontSize(page, '.wso-statement__text')).toBe('14px');
+      expect(await fontSize(page, '.wso-options__intro')).toBe('14px');
+      expect(await fontSize(page, '.wso-statement__card-text')).toBe('13px');
+      expect(await fontSize(page, '.wso-options__step')).toBe('13px');
+      expect(await fontSize(page, '.wso-statement__eyebrow')).toBe('13px');
+      expect(await fontSize(page, '.wso-hero__eyebrow')).toBe('13px');
+    }
+  });
+
+  test('phone: the headings keep the shared sizes the design check has not measured', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto(`/${SLUG}/`);
-    expect(await fontSize(page, '.wso-statement__heading')).toBe('22px');
-    expect(await fontSize(page, '.wso-hero__heading')).toBe('26px');
+    expect(await fontSize(page, '.wso-statement__heading')).toBe('28px');
+    expect(await fontSize(page, '.wso-hero__heading')).toBe('34px');
   });
 
   test('desktop: the hero words sit at the bottom of the hero', async ({ page }) => {

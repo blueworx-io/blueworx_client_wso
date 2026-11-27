@@ -26,7 +26,7 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 == Changelog ==
 
 = 1.23.1 =
-The Appraisals page now follows the Figma design more closely: smaller headings, the hero words at the bottom (and a lighter photo on phones), the blue phrase of the opening statement on its own line on desktop, and no yellow stripe on the face to face photo. Other pages are unchanged.
+The Appraisals page now follows the Figma design more closely: text sizes nearer the design, the hero words at the bottom (and a lighter photo on phones), the blue phrase of the opening statement on its own line on desktop, and no yellow stripe on the face to face photo. Other pages are unchanged.
 
 = 1.23.0 =
 Sign-up forms: on the DataTalks Sync screen you can now pick which SureForms forms send their sign-ups to DataTalks. Active forms send the person to WSO marketing; Inactive forms send nothing. Each Active form needs its marketing consent checkbox chosen.
