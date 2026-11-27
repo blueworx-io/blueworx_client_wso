@@ -526,16 +526,20 @@ class BlueWorx_Blocks {
 			return false;
 		}
 
+		// The answer is kept with the content it was worked out from. Every section on the page asks, so an
+		// unchanged page is answered by one comparison, with no hashing or parsing; changed content (a preview) is read again.
 		static $known = array();
-		$key = $post_id . ':' . md5( $post->post_content );
-		if ( ! isset( $known[ $key ] ) ) {
+		if ( ! isset( $known[ $post_id ] ) || $known[ $post_id ]['content'] !== $post->post_content ) {
 			$names = array();
 			// Read the way WordPress reads blocks, so spacing in the saved comments or a Group around a section changes nothing.
 			self::collect_block_names( parse_blocks( $post->post_content ), $names );
-			$known[ $key ] = isset( $names['wso/section-proof'], $names['wso/section-steps'] );
+			$known[ $post_id ] = array(
+				'content' => $post->post_content,
+				'result'  => isset( $names['wso/section-proof'], $names['wso/section-steps'] ),
+			);
 		}
 
-		return $known[ $key ];
+		return $known[ $post_id ]['result'];
 	}
 
 	/**
