@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Entries up to 1.10.2 were carried over from `readme.txt`, which stays as the
 WordPress-facing copy of the same history.
 
+## 1.23.0
+
+- DataTalks Sync has a new "Sign-up forms" list. Tick the SureForms forms that should send their sign-ups to DataTalks (WSO marketing) and save: those forms are Active, the rest are Inactive and send nothing. Untick a form to take it off the Active list. Only forms with a required consent checkbox can be made Active. People who submit an Active form are added to DataTalks with the name and email from the form.
+- Each Active form needs a marketing consent checkbox chosen for it on the DataTalks Sync screen. Only a required checkbox (SureForms' GDPR box counts as required) that does not start ticked and whose wording asks for marketing, news or updates from WSO can be chosen, and it is checked again on every sign-up. A person is sent only when that box was ticked in their submission, so a form with no chosen box, a pre-ticked box, or a box missing from the submission sends nothing. The email comes from the form's own Email field and the name from fields labelled as a person's name, so a company name is never sent as the person's name.
+
 ## 1.22.0
 
 - The plugin now finds and installs its own updates. When a new version is released on GitHub, WordPress installs it by itself within about twelve hours; nobody has to press Update. Other plugins' update settings are not touched. This first version has to be installed by hand once; every later one arrives on its own.
