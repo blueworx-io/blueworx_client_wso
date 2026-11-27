@@ -112,17 +112,17 @@ test.describe('Appraisals page matches the Figma design', () => {
     expect(Math.max(...mainWash)).toBeGreaterThan(0.85);
     expect(Math.min(...mainWash)).toBeLessThan(0.4);
     // The top wash is heavy where the breadcrumb sits and gone by the time the photo is meant to show.
-    expect(topWash[0]).toBeGreaterThan(0.8);
+    expect(topWash[0]).toBeGreaterThan(0.5);
     expect(topWash[topWash.length - 1]).toBe(0);
     // The breadcrumb link is a light grey on the dark wash.
     const link = await page.locator('.wso-hero__breadcrumb a').evaluate((el) => getComputedStyle(el).color);
     expect(link).toBe('rgb(207, 211, 226)');
 
-    // Both washes together, as drawn: a band of the photo just below the top wash keeps a good part of
+    // Both washes together, as drawn: the band of the photo just below the breadcrumb keeps about two thirds of
     // its brightness compared with the same band with no wash at all, so it is not nearly black.
     const meanBrightness = async () => {
       const box = await page.locator('.wso-hero').boundingBox();
-      const shot = await page.screenshot({ clip: { x: 0, y: box.y + 230, width: 375, height: 100 } });
+      const shot = await page.screenshot({ clip: { x: 0, y: box.y + 100, width: 375, height: 50 } });
       return page.evaluate(async (b64) => {
         const img = new Image();
         img.src = `data:image/png;base64,${b64}`;
@@ -142,7 +142,7 @@ test.describe('Appraisals page matches the Figma design', () => {
     await page.addStyleTag({ content: '.wso-hero::before { display: none !important; }' });
     const withoutWash = await meanBrightness();
     expect(withoutWash).toBeGreaterThan(0);
-    expect(withWash / withoutWash).toBeGreaterThan(0.3);
+    expect(withWash / withoutWash).toBeGreaterThan(0.65);
   });
 
   test('desktop: the blue phrase of the opening statement starts its own line', async ({ page }) => {

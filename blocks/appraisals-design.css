@@ -81,15 +81,15 @@ html body .wso-section .wso-hero__breadcrumb {
 	html body .wso-section.wso-hero::before {
 		background: linear-gradient(
 			to bottom,
-			color-mix(in srgb, var(--color-ink) 88%, transparent),
-			color-mix(in srgb, var(--color-ink) 88%, transparent) 110px,
-			transparent 220px
+			color-mix(in srgb, var(--color-ink) 70%, transparent),
+			color-mix(in srgb, var(--color-ink) 60%, transparent) 70px,
+			transparent 150px
 		),
 		linear-gradient(
 			to top,
 			color-mix(in srgb, var(--color-ink) 94%, transparent),
-			color-mix(in srgb, var(--color-ink) 75%, transparent) 50%,
-			color-mix(in srgb, var(--color-ink) 10%, transparent)
+			color-mix(in srgb, var(--color-ink) 72%, transparent) 50%,
+			transparent
 		);
 	}
 

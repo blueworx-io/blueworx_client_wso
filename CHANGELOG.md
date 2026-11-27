@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Entries up to 1.10.2 were carried over from `readme.txt`, which stays as the
 WordPress-facing copy of the same history.
 
+## 1.23.3
+
+- Appraisals page, round 2 check against Figma. The page was taken through the full process again: text sizes, the hero words at the bottom, the blue phrase on its own line on desktop and the face to face photo with only its blue panel all match and are unchanged. One fix: on a phone the dark wash over the hero photo was still so heavy that the photo was close to black at the top. It is now light at the top and heavy only behind the words, and the breadcrumb keeps a short dark wash so it stays readable. The test now checks the photo just under the breadcrumb keeps about two thirds of its brightness. Desktop, Event Management and Workshops are untouched.
+- The page lock copy was compared again with the foundation's `page-lock/` at tag v1 and is already identical (shared page lock 1.0.1); nothing needed copying.
+
 ## 1.23.2
 
 - The Appraisals page (/appraisals/) now follows the Figma design more closely, on desktop and phone. Text sizes are estimates measured from screenshots of the design, set to the nearest of the theme's named sizes: the hero headline is 64px, the opening statement heading 34px, the "Book an appraisal" heading 48px, option titles 28px, body text 14px, card and list text 13px and eyebrow labels 13px (headings only on desktop; a phone keeps its current heading sizes). The hero's breadcrumb stays at the top and its words sit at the bottom; on a phone the dark wash over the hero photo is now heavy only behind the words and thins towards the top, so the photo shows. On desktop the blue phrase of the opening statement starts its own line. The yellow stripe on the face to face photo is gone.
