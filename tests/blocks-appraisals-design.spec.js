@@ -112,17 +112,17 @@ test.describe('Appraisals page matches the Figma design', () => {
     expect(Math.max(...mainWash)).toBeGreaterThan(0.85);
     expect(Math.min(...mainWash)).toBeLessThan(0.4);
     // The top wash is heavy where the breadcrumb sits and gone by the time the photo is meant to show.
-    expect(topWash[0]).toBeGreaterThan(0.5);
+    expect(topWash[0]).toBeGreaterThan(0.8);
     expect(topWash[topWash.length - 1]).toBe(0);
     // The breadcrumb link is a light grey on the dark wash.
     const link = await page.locator('.wso-hero__breadcrumb a').evaluate((el) => getComputedStyle(el).color);
     expect(link).toBe('rgb(207, 211, 226)');
 
-    // Both washes together, as drawn: the band of the photo just below the breadcrumb keeps about two thirds of
+    // Both washes together, as drawn: the band of the photo below the breadcrumb's wash keeps about two thirds of
     // its brightness compared with the same band with no wash at all, so it is not nearly black.
     const meanBrightness = async () => {
       const box = await page.locator('.wso-hero').boundingBox();
-      const shot = await page.screenshot({ clip: { x: 0, y: box.y + 100, width: 375, height: 50 } });
+      const shot = await page.screenshot({ clip: { x: 0, y: box.y + 190, width: 375, height: 50 } });
       return page.evaluate(async (b64) => {
         const img = new Image();
         img.src = `data:image/png;base64,${b64}`;
@@ -143,6 +143,34 @@ test.describe('Appraisals page matches the Figma design', () => {
     const withoutWash = await meanBrightness();
     expect(withoutWash).toBeGreaterThan(0);
     expect(withWash / withoutWash).toBeGreaterThan(0.65);
+  });
+
+  test('phone: the breadcrumb links keep 4.5:1 contrast even over a white photo', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto(`/${SLUG}/`);
+    // A white photo is the worst case: hide the real one and the link text, then read what is behind the link.
+    await page.addStyleTag({ content: '.wso-hero { background: #fff !important; } .wso-hero__image { visibility: hidden !important; } .wso-hero__breadcrumb a { color: transparent !important; }' });
+    const link = page.locator('.wso-hero__breadcrumb a').first();
+    const box = await link.boundingBox();
+    const shot = await page.screenshot({ clip: { x: box.x, y: box.y, width: box.width, height: box.height } });
+    const lightest = await page.evaluate(async (b64) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${b64}`;
+      await img.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = img.width;
+      canvas.height = img.height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      const lin = (v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+      let max = 0;
+      for (let i = 0; i < data.length; i += 4) max = Math.max(max, 0.2126 * lin(data[i]) + 0.7152 * lin(data[i + 1]) + 0.0722 * lin(data[i + 2]));
+      return max;
+    }, shot.toString('base64'));
+    // The link colour, rgb(207, 211, 226), against the lightest pixel behind it.
+    const linkLum = 0.2126 * Math.pow((207 / 255 + 0.055) / 1.055, 2.4) + 0.7152 * Math.pow((211 / 255 + 0.055) / 1.055, 2.4) + 0.0722 * Math.pow((226 / 255 + 0.055) / 1.055, 2.4);
+    expect((linkLum + 0.05) / (lightest + 0.05)).toBeGreaterThanOrEqual(4.5);
   });
 
   test('desktop: the blue phrase of the opening statement starts its own line', async ({ page }) => {

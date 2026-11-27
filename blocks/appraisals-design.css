@@ -74,16 +74,16 @@ html body .wso-section .wso-hero__breadcrumb {
 
 /*
  * On a phone the words are at the bottom, so the wash is heavy there and thins towards the top,
- * letting the photo show. A second, short wash across the very top keeps the breadcrumb readable
- * over a bright part of the photo.
+ * letting the photo show. A second, short wash across the very top, heavy enough for the breadcrumb's
+ * grey links to keep 4.5:1 contrast even over a white photo, fades out just below the breadcrumb.
  */
 @media (max-width: 782px) {
 	html body .wso-section.wso-hero::before {
 		background: linear-gradient(
 			to bottom,
-			color-mix(in srgb, var(--color-ink) 70%, transparent),
-			color-mix(in srgb, var(--color-ink) 60%, transparent) 70px,
-			transparent 150px
+			color-mix(in srgb, var(--color-ink) 85%, transparent),
+			color-mix(in srgb, var(--color-ink) 85%, transparent) 100px,
+			transparent 170px
 		),
 		linear-gradient(
 			to top,
