@@ -313,3 +313,13 @@
     margin-left: 12px;
     white-space: nowrap;
 }
+
+.blueworx-history-status.is-inactive {
+    background: #f0f0f1;
+    color: #50575e;
+}
+
+.blueworx-forms-table th,
+.blueworx-forms-table td {
+    vertical-align: middle;
+}

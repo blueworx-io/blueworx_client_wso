@@ -13,6 +13,15 @@ final class BlueWorx_DataTalks_Sync {
 	private const MAX_LOG_RECORDS  = 250;
 	private const HISTORY_PER_PAGE = 25;
 	private const SYNC_ACTION      = 'blueworx_datatalks_process_sync';
+	private const FORM_SYNC_ACTION = 'blueworx_datatalks_process_form_sync';
+	private const FORM_POST_TYPE   = 'sureforms_form';
+
+	/**
+	 * Form + email pairs already queued during this request.
+	 *
+	 * @var array<string,bool>
+	 */
+	private array $handled = array();
 
 	public function __construct() {
 		add_action( 'admin_menu', array( $this, 'add_settings_page' ) );
@@ -24,6 +33,13 @@ final class BlueWorx_DataTalks_Sync {
 		add_action( 'acf/save_post', array( $this, 'sync_acf_user_profile' ), 20, 1 );
 		add_action( 'learndash_course_completed', array( $this, 'sync_completed_learndash_course' ), 20, 1 );
 		add_action( self::SYNC_ACTION, array( $this, 'process_queued_sync' ), 10, 4 );
+		// SureForms fires this in the submission request itself, once it has accepted the
+		// submission (stored or not), with the entry ID, the form ID and the submitted fields.
+		add_action( 'srfm_submission_accepted', array( $this, 'sync_form_submission' ), 20, 3 );
+		// Older SureForms versions do not have the hook above, but all of them fire this one in
+		// the submission request. Newer versions fire both; the same person is only queued once.
+		add_action( 'srfm_form_submit', array( $this, 'sync_form_response' ), 20, 1 );
+		add_action( self::FORM_SYNC_ACTION, array( $this, 'process_queued_form_sync' ), 10, 4 );
 	}
 
 	public function add_settings_page(): void {
@@ -65,9 +81,31 @@ final class BlueWorx_DataTalks_Sync {
 			$secret_key = $existing['secret_key'];
 		}
 
+		// A form is only made Active with a marketing consent box picked for it.
+		$consent = $this->sanitize_consent_picks( $settings['sureforms_consent'] ?? array() );
+		$forms   = array();
+		foreach ( $this->sanitize_form_ids( $settings['sureforms_forms'] ?? array() ) as $form_id ) {
+			$box = $this->chosen_consent_field( $form_id, array( 'sureforms_consent' => $consent ) );
+			if ( ! empty( $box ) ) {
+				$forms[] = $form_id;
+				continue;
+			}
+			add_settings_error(
+				'blueworx_datatalks_sync',
+				'blueworx_form_' . $form_id,
+				sprintf(
+					/* translators: %s: form title */
+					__( '%s was not made Active: choose its marketing consent checkbox first.', 'blueworx-client-wso' ),
+					get_the_title( $form_id ) !== '' ? get_the_title( $form_id ) : '#' . $form_id
+				)
+			);
+		}
+
 		return array(
 			'enabled'           => ! empty( $settings['enabled'] ) ? '1' : '0',
 			'learndash_enabled' => ! empty( $settings['learndash_enabled'] ) ? '1' : '0',
+			'sureforms_forms'   => $forms,
+			'sureforms_consent' => $consent,
 			'access_key'        => sanitize_text_field( $settings['access_key'] ?? '' ),
 			'secret_key'        => $secret_key,
 			'region'            => sanitize_text_field( $settings['region'] ?? 'eu-west-1' ),
@@ -96,6 +134,7 @@ final class BlueWorx_DataTalks_Sync {
 		?>
 		<div class="wrap">
 			<h1>DataTalks Sync</h1>
+			<?php settings_errors( 'blueworx_datatalks_sync' ); ?>
 
 			<form method="post" action="options.php">
 				<?php settings_fields( 'blueworx_datatalks_sync' ); ?>
@@ -171,6 +210,18 @@ final class BlueWorx_DataTalks_Sync {
 									<span class="blueworx-toggle-message" aria-live="polite"></span>
 								</div>
 							</div>
+						</div>
+					</div>
+
+					<div class="blueworx-panel" id="blueworx-datatalks-forms">
+						<div class="blueworx-panel-header">
+							<div>
+								<h2><?php echo esc_html__( 'Sign-up forms', 'blueworx-client-wso' ); ?></h2>
+								<p><?php echo esc_html__( 'People who submit an Active form are added to WSO marketing in DataTalks. An Inactive form sends nothing. Choose each form’s marketing consent checkbox to make it Active.', 'blueworx-client-wso' ); ?></p>
+							</div>
+						</div>
+						<div class="blueworx-panel-body">
+							<?php $this->render_forms_picker( $settings ); ?>
 						</div>
 					</div>
 				</div>
@@ -369,6 +420,18 @@ final class BlueWorx_DataTalks_Sync {
 
 		$args = array( $user_id, $trigger, $payload_overrides, $enabled_setting );
 
+		if ( ! $this->queue_job( self::SYNC_ACTION, $args ) ) {
+			// Last resort: no async runner accepted the job, so run it now.
+			$this->process_queued_sync( $user_id, $trigger, $payload_overrides, $enabled_setting );
+		}
+	}
+
+	/**
+	 * Queues a background job. Returns true when the job is scheduled (or an
+	 * identical one already is), false when nothing accepted it and the caller
+	 * should run it inline.
+	 */
+	private function queue_job( string $action, array $args ): bool {
 		if ( function_exists( 'as_enqueue_async_action' ) ) {
 			try {
 				// The enqueue is marked unique, so a falsy id can mean either
@@ -376,38 +439,33 @@ final class BlueWorx_DataTalks_Sync {
 				// pending" (0). Both mean the work is scheduled; only a genuine
 				// failure should fall through to WP-Cron, otherwise we would
 				// double-schedule the same push.
-				$action_id = as_enqueue_async_action( self::SYNC_ACTION, $args, 'blueworx-datatalks', true );
+				$action_id = as_enqueue_async_action( $action, $args, 'blueworx-datatalks', true );
 
 				if ( $action_id ) {
-					return;
+					return true;
 				}
 
 				if (
 					function_exists( 'as_has_scheduled_action' )
-					&& as_has_scheduled_action( self::SYNC_ACTION, $args, 'blueworx-datatalks' )
+					&& as_has_scheduled_action( $action, $args, 'blueworx-datatalks' )
 				) {
-					return;
+					return true;
 				}
 			} catch ( Throwable $exception ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- Falling through to WordPress Cron below IS the handling.
 				unset( $exception );
 			}
 		}
 
-		$scheduled = wp_schedule_single_event( time(), self::SYNC_ACTION, $args, true );
+		$scheduled = wp_schedule_single_event( time(), $action, $args, true );
 
 		if ( ! is_wp_error( $scheduled ) && $scheduled ) {
-			return;
+			return true;
 		}
 
 		// WP-Cron suppresses an identical event already due within ~10 minutes
 		// and returns a duplicate error/false. That is not a failure: the sync
 		// is already queued, so there is nothing to run inline.
-		if ( wp_next_scheduled( self::SYNC_ACTION, $args ) ) {
-			return;
-		}
-
-		// Last resort: no async runner accepted the job, so run it now.
-		$this->process_queued_sync( $user_id, $trigger, $payload_overrides, $enabled_setting );
+		return (bool) wp_next_scheduled( $action, $args );
 	}
 
 	public function process_queued_sync( int $user_id, string $trigger, array $payload_overrides = array(), string $enabled_setting = 'enabled' ): void {
@@ -422,7 +480,13 @@ final class BlueWorx_DataTalks_Sync {
 			return;
 		}
 
-		$payload  = $this->build_payload( $user, $payload_overrides );
+		$this->deliver( $settings, $this->build_payload( $user, $payload_overrides ), $trigger, $user_id, $user->user_email );
+	}
+
+	/**
+	 * Sends one signed payload to DataTalks and records the outcome in the API history.
+	 */
+	private function deliver( array $settings, array $payload, string $trigger, int $user_id, string $email ): void {
 		$response = $this->send_signed_request( $settings, $payload );
 
 		if ( is_wp_error( $response ) ) {
@@ -430,7 +494,7 @@ final class BlueWorx_DataTalks_Sync {
 				array(
 					'trigger'       => $trigger,
 					'user_id'       => $user_id,
-					'email'         => $user->user_email,
+					'email'         => $email,
 					'status'        => 'Failed',
 					'response_code' => '',
 					'message'       => $response->get_error_message(),
@@ -447,12 +511,537 @@ final class BlueWorx_DataTalks_Sync {
 			array(
 				'trigger'       => $trigger,
 				'user_id'       => $user_id,
-				'email'         => $user->user_email,
+				'email'         => $email,
 				'status'        => $status,
 				'response_code' => (string) $code,
 				'message'       => $this->shorten_message( $body ),
 			)
 		);
+	}
+
+	/**
+	 * Fallback for SureForms versions without srfm_submission_accepted.
+	 *
+	 * @param mixed $response The response array SureForms passes (form_id, entry_id, data).
+	 */
+	public function sync_form_response( $response ): void {
+		if ( is_array( $response ) && is_array( $response['data'] ?? null ) ) {
+			$this->sync_form_submission( $response['entry_id'] ?? 0, $response['form_id'] ?? 0, $response['data'] );
+		}
+	}
+
+	/**
+	 * A SureForms form was submitted. Sends the person to DataTalks only when the
+	 * form is on the Active list and has a required consent checkbox.
+	 *
+	 * @param mixed $entry_id   The SureForms entry ID (0 when the form does not store entries).
+	 * @param mixed $form_id    The SureForms form ID.
+	 * @param mixed $submission The submitted fields.
+	 */
+	public function sync_form_submission( $entry_id = 0, $form_id = 0, $submission = array() ): void {
+		unset( $entry_id );
+
+		if ( ! is_array( $submission ) ) {
+			return;
+		}
+
+		$form_id  = absint( $form_id );
+		$settings = $this->get_settings();
+
+		if ( ! $this->is_form_sendable( $form_id, $settings ) || ! $this->has_required_settings( $settings ) ) {
+			return;
+		}
+
+		$flat = array();
+		$this->flatten_submission( $submission, '', $flat );
+
+		if ( ! $this->has_marketing_consent( $form_id, $flat, $settings ) ) {
+			$this->add_history_record(
+				array(
+					'trigger' => $this->form_trigger( $form_id ),
+					'status'  => 'Failed',
+					'message' => 'The marketing consent box was not ticked in the submission, so nothing was sent.',
+				)
+			);
+			return;
+		}
+
+		$contact = $this->extract_contact( $form_id, $submission );
+
+		if ( $contact['email'] === '' ) {
+			$this->add_history_record(
+				array(
+					'trigger' => $this->form_trigger( $form_id ),
+					'status'  => 'Failed',
+					'message' => 'The submission had no single email address, so nothing was sent.',
+				)
+			);
+			return;
+		}
+
+		// Both SureForms hooks can fire for one submission: send each person once per request.
+		$once = $form_id . '|' . $contact['email'];
+		if ( isset( $this->handled[ $once ] ) ) {
+			return;
+		}
+		$this->handled[ $once ] = true;
+
+		$args = array( $form_id, $contact['email'], $contact['first_name'], $contact['last_name'] );
+
+		if ( ! $this->queue_job( self::FORM_SYNC_ACTION, $args ) ) {
+			$this->process_queued_form_sync( ...$args );
+		}
+	}
+
+	public function process_queued_form_sync( int $form_id, string $email, string $first_name = '', string $last_name = '' ): void {
+		$settings = $this->get_settings();
+
+		// Checked again here: the form may have been taken off the Active list while the job waited.
+		if ( ! $this->is_form_sendable( $form_id, $settings ) || ! $this->has_required_settings( $settings ) || ! is_email( $email ) ) {
+			return;
+		}
+
+		// Only what the person typed into the form. Account details (membership,
+		// courses) stay with the profile sync, which has its own switches.
+		$full_name = trim( $first_name . ' ' . $last_name );
+		$payload   = array(
+			'type' => 'wso_profile',
+			'data' => array(
+				'name'            => $full_name !== '' ? $full_name : $email,
+				'first_name'      => $first_name,
+				'last_name'       => $last_name,
+				'email'           => $email,
+				'profile_updated' => gmdate( 'Y-m-d H:i:s' ),
+			),
+		);
+
+		$this->deliver( $settings, $payload, $this->form_trigger( $form_id ), 0, $email );
+	}
+
+	private function form_trigger( int $form_id ): string {
+		$title = get_the_title( $form_id );
+
+		return 'Form: ' . ( $title !== '' ? $title : '#' . $form_id );
+	}
+
+	/**
+	 * Pulls the email and name out of a submission, going by the form's own
+	 * fields: the Email field(s) and the field(s) labelled as the person's name.
+	 * A key that merely contains "email" or "name" is never trusted. Forms that
+	 * do it differently can use the 'blueworx_datatalks_form_contact' filter.
+	 *
+	 * @param int   $form_id    The SureForms form ID.
+	 * @param array $submission The submitted fields.
+	 * @return array{email:string,first_name:string,last_name:string}
+	 */
+	private function extract_contact( int $form_id, array $submission ): array {
+		$flat   = array();
+		$fields = $this->form_fields( $form_id );
+		$this->flatten_submission( $submission, '', $flat );
+
+		// Only the form's Email field counts. An address typed into some other
+		// field (a notes box, say) is never taken as the sign-up.
+		$emails = array();
+		foreach ( $this->submitted_values( $fields, array( 'srfm/email' ), $flat ) as $value ) {
+			if ( is_email( $value ) ) {
+				$emails[ strtolower( sanitize_email( $value ) ) ] = sanitize_email( $value );
+			}
+		}
+		// Two different addresses (say a billing one as well) cannot be told apart, so send neither.
+		$email = count( $emails ) === 1 ? reset( $emails ) : '';
+
+		// The registrant's name comes only from a field labelled as a person's name
+		// ("Company name" is not one). Two fields for the same part: leave it blank.
+		$first_name = $this->name_part( $fields, $flat, array( 'first name', 'given name', 'forename' ) );
+		$last_name  = $this->name_part( $fields, $flat, array( 'last name', 'surname', 'family name' ) );
+		$full_name  = $this->name_part( $fields, $flat, array( 'name', 'full name', 'your name', 'contact name' ) );
+
+		if ( $first_name === '' && $last_name === '' && $full_name !== '' ) {
+			$parts      = explode( ' ', $full_name, 2 );
+			$first_name = $parts[0];
+			$last_name  = $parts[1] ?? '';
+		}
+
+		$contact = array(
+			'email'      => $email,
+			'first_name' => $first_name,
+			'last_name'  => $last_name,
+		);
+
+		/**
+		 * Lets a site correct what was read from a form submission.
+		 *
+		 * @param array $contact    The email, first_name and last_name found.
+		 * @param array $submission The raw SureForms submission.
+		 */
+		$filtered = apply_filters( 'blueworx_datatalks_form_contact', $contact, $submission );
+
+		return array(
+			'email'      => is_array( $filtered ) ? sanitize_email( (string) ( $filtered['email'] ?? '' ) ) : '',
+			'first_name' => is_array( $filtered ) ? sanitize_text_field( (string) ( $filtered['first_name'] ?? '' ) ) : '',
+			'last_name'  => is_array( $filtered ) ? sanitize_text_field( (string) ( $filtered['last_name'] ?? '' ) ) : '',
+		);
+	}
+
+	/**
+	 * The one value for a person's name part, or '' when no field, or more than one, is labelled that way.
+	 *
+	 * @param array[]  $fields The form's fields.
+	 * @param string[] $flat   The flattened submission.
+	 * @param string[] $labels Accepted labels, lower case.
+	 */
+	private function name_part( array $fields, array $flat, array $labels ): string {
+		$named = array_values(
+			array_filter(
+				$fields,
+				static function ( array $field ) use ( $labels ): bool {
+					$label = strtolower( trim( preg_replace( '/\s+/', ' ', str_replace( array( '*', ':' ), '', $field['label'] ) ) ) );
+
+					return in_array( $field['type'], array( 'srfm/input', 'srfm/name' ), true ) && in_array( $label, $labels, true );
+				}
+			)
+		);
+		$found = array_values( array_unique( $this->submitted_values( $named, array(), $flat ) ) );
+
+		return count( $found ) === 1 ? sanitize_text_field( $found[0] ) : '';
+	}
+
+	/**
+	 * The form's input fields, read from its blocks: type, block ID, slug and label.
+	 *
+	 * @return array<int,array{type:string,block_id:string,slug:string,label:string,required:bool,checked:bool,slug_unique:bool}>
+	 */
+	private function form_fields( int $form_id ): array {
+		$post = get_post( $form_id );
+
+		$fields = $post instanceof WP_Post ? $this->collect_fields( parse_blocks( $post->post_content ) ) : array();
+		$slugs  = array_count_values( array_column( $fields, 'slug' ) );
+
+		// A slug shared by two fields cannot say which one a submitted value came from.
+		foreach ( $fields as $i => $field ) {
+			$fields[ $i ]['slug_unique'] = $field['slug'] !== '' && 1 === $slugs[ $field['slug'] ];
+		}
+
+		return $fields;
+	}
+
+	private function collect_fields( array $blocks ): array {
+		$fields = array();
+
+		foreach ( $blocks as $block ) {
+			$name = (string) ( $block['blockName'] ?? '' );
+			$attr = is_array( $block['attrs'] ?? null ) ? $block['attrs'] : array();
+
+			if ( strpos( $name, 'srfm/' ) === 0 ) {
+				$fields[] = array(
+					'type'     => $name,
+					'block_id' => strtolower( (string) ( $attr['block_id'] ?? '' ) ),
+					'slug'     => strtolower( (string) ( $attr['slug'] ?? '' ) ),
+					'label'    => (string) ( $attr['label'] ?? '' ),
+					'required' => ! empty( $attr['required'] ),
+					'checked'  => ! empty( $attr['checked'] ),
+				);
+			}
+
+			if ( ! empty( $block['innerBlocks'] ) ) {
+				$fields = array_merge( $fields, $this->collect_fields( $block['innerBlocks'] ) );
+			}
+		}
+
+		return $fields;
+	}
+
+	/**
+	 * What was submitted for the given fields. SureForms names a submitted field
+	 * after its block ID ("srfm-email-<id>-lbl-…-<slug>"); older versions use the
+	 * slug alone, and then only a slug no other field shares. Names are matched
+	 * exactly, never by a part of the name.
+	 *
+	 * @param array[]  $fields Fields to look up.
+	 * @param string[] $types  Only fields of these block types (all when empty).
+	 * @param string[] $flat   The flattened submission.
+	 * @return string[] Values that were submitted and are not empty.
+	 */
+	private function submitted_values( array $fields, array $types, array $flat ): array {
+		$values = array();
+
+		foreach ( $fields as $field ) {
+			if ( ! empty( $types ) && ! in_array( $field['type'], $types, true ) ) {
+				continue;
+			}
+			foreach ( $flat as $key => $value ) {
+				if ( $value !== '' && $this->key_is_field( (string) $key, $field ) ) {
+					$values[] = $value;
+				}
+			}
+		}
+
+		return $values;
+	}
+
+	private function key_is_field( string $key, array $field ): bool {
+		$key = ltrim( $key, '/' );
+
+		$type = preg_replace( '#^srfm/#', '', (string) $field['type'] );
+
+		if ( $field['block_id'] !== '' && $type !== '' && preg_match( '/^srfm-' . preg_quote( $type, '/' ) . '-' . preg_quote( $field['block_id'], '/' ) . '(?:-lbl-|$)/', $key ) ) {
+			return true;
+		}
+
+		// A SureForms key that carries a label marker is named by block ID, never by slug alone.
+		if ( strpos( $key, 'srfm-' ) === 0 && strpos( $key, '-lbl-' ) !== false ) {
+			return false;
+		}
+
+		// Without a block ID in the name, only a slug no other field shares can be trusted.
+		return ! empty( $field['slug_unique'] ) && $key === $field['slug'];
+	}
+
+	private function flatten_submission( array $data, string $prefix, array &$flat ): void {
+		foreach ( $data as $key => $value ) {
+			$path = strtolower( $prefix . '/' . $key );
+
+			if ( is_array( $value ) ) {
+				$this->flatten_submission( $value, $path, $flat );
+			} elseif ( is_scalar( $value ) ) {
+				$flat[ $path ] = trim( (string) $value );
+			}
+		}
+	}
+
+	/**
+	 * Active means: the admin ticked the form, it still exists, and the admin
+	 * has identified a marketing consent checkbox on it that is still there.
+	 */
+	private function is_form_sendable( int $form_id, array $settings ): bool {
+		return $form_id > 0
+			&& in_array( $form_id, $this->sanitize_form_ids( $settings['sureforms_forms'] ?? array() ), true )
+			&& get_post_type( $form_id ) === self::FORM_POST_TYPE
+			&& ! empty( $this->chosen_consent_field( $form_id, $settings ) );
+	}
+
+	/**
+	 * The checkboxes on a form that can be its marketing consent box: SureForms'
+	 * GDPR block or a checkbox block, required, not ticked before the person
+	 * touches the form (a box that starts ticked is not consent), and worded as
+	 * agreement to marketing. Checked again on every sign-up, so a box whose
+	 * wording changes stops qualifying.
+	 *
+	 * @return array[] Fields, as form_fields() returns them.
+	 */
+	private function consent_fields( int $form_id ): array {
+		$fields = array_values(
+			array_filter(
+				$this->form_fields( $form_id ),
+				static function ( array $field ): bool {
+					return in_array( $field['type'], array( 'srfm/gdpr', 'srfm/checkbox' ), true );
+				}
+			)
+		);
+
+		/**
+		 * Lets a site offer other checkboxes (a custom block, say) as the consent box.
+		 * Each field needs a type, block_id, slug and label, and must be required, start
+		 * unticked and be worded as agreement to marketing: the same rules as the
+		 * built-in boxes. What the person submitted for it is checked on every sign-up.
+		 *
+		 * @param array[] $fields  The consent boxes found on the form.
+		 * @param int     $form_id The SureForms form ID.
+		 */
+		$filtered = apply_filters( 'blueworx_datatalks_form_consent_fields', $fields, $form_id );
+
+		$defaults = array(
+			'type'        => '',
+			'block_id'    => '',
+			'slug'        => '',
+			'label'       => '',
+			'required'    => false,
+			'checked'     => false,
+			'slug_unique' => false,
+		);
+		$eligible = array();
+
+		// The same rules for every box, built in or offered by a site.
+		foreach ( is_array( $filtered ) ? $filtered : array() as $field ) {
+			if ( ! is_array( $field ) ) {
+				continue;
+			}
+			$field = array_merge( $defaults, $field );
+			// SureForms' GDPR block is always a required box; a checkbox is only when it is set to be.
+			$required = $field['required'] || 'srfm/gdpr' === $field['type'];
+
+			if ( $required && ! $field['checked'] && '' !== $field['block_id'] && $this->label_asks_for_marketing( (string) $field['label'] ) ) {
+				$eligible[] = $field;
+			}
+		}
+
+		return $eligible;
+	}
+
+	/**
+	 * Whether a checkbox's wording asks for agreement to marketing: something to
+	 * receive, hear or be kept informed. "I am over 18" and "my email is correct" do not.
+	 */
+	private function label_asks_for_marketing( string $label ): bool {
+		return (bool) preg_match(
+			'/marketing|newsletter|promotion|special offers|news\b|updates|subscrib|opt[- ]?in|keep me (informed|posted|updated)|hear from|(receive|send me)\b.*\b(e-?mails?|messages?|communications?|offers)/i',
+			wp_strip_all_tags( $label )
+		);
+	}
+
+	/**
+	 * The consent box the admin picked for a form, or an empty array when none
+	 * is picked or it is no longer on the form.
+	 *
+	 * @return array Field, as form_fields() returns it.
+	 */
+	private function chosen_consent_field( int $form_id, array $settings ): array {
+		$picked = (string) ( $settings['sureforms_consent'][ $form_id ] ?? '' );
+
+		if ( $picked === '' ) {
+			return array();
+		}
+
+		foreach ( $this->consent_fields( $form_id ) as $field ) {
+			if ( isset( $field['block_id'] ) && $field['block_id'] === $picked ) {
+				return $field;
+			}
+		}
+
+		return array();
+	}
+
+	/**
+	 * Whether the person ticked the form's marketing consent checkbox in this
+	 * submission. A box that is missing from the submission (hidden, or never
+	 * ticked) is not consent, and neither is one that cannot be found.
+	 *
+	 * @param int      $form_id  The SureForms form ID.
+	 * @param string[] $flat     The flattened submission.
+	 * @param array    $settings The sync settings.
+	 */
+	private function has_marketing_consent( int $form_id, array $flat, array $settings ): bool {
+		$field = $this->chosen_consent_field( $form_id, $settings );
+
+		if ( empty( $field ) ) {
+			return false;
+		}
+
+		foreach ( $this->submitted_values( array( $field ), array(), $flat ) as $value ) {
+			if ( ! in_array( strtolower( $value ), array( '0', 'false', 'off', 'no', 'unchecked' ), true ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * The consent box picked for each form, kept only where it is still a box the form can use.
+	 *
+	 * @param mixed $picks Form ID => block ID, as submitted.
+	 * @return array<int,string>
+	 */
+	private function sanitize_consent_picks( $picks ): array {
+		$clean = array();
+
+		if ( ! is_array( $picks ) ) {
+			return $clean;
+		}
+
+		foreach ( $picks as $form_id => $block_id ) {
+			$form_id  = absint( $form_id );
+			$block_id = strtolower( preg_replace( '/[^A-Za-z0-9_-]/', '', (string) $block_id ) );
+
+			if ( $form_id > 0 && $block_id !== '' && get_post_type( $form_id ) === self::FORM_POST_TYPE ) {
+				$clean[ $form_id ] = $block_id;
+			}
+		}
+
+		return $clean;
+	}
+
+	private function sanitize_form_ids( $ids ): array {
+		if ( ! is_array( $ids ) ) {
+			return array();
+		}
+
+		return array_values( array_unique( array_filter( array_map( 'absint', $ids ) ) ) );
+	}
+
+	/**
+	 * @return WP_Post[]
+	 */
+	private function get_forms(): array {
+		return get_posts(
+			array(
+				'post_type'      => self::FORM_POST_TYPE,
+				'post_status'    => array( 'publish', 'draft', 'private' ),
+				'posts_per_page' => -1, // Every form, so a saved pick is never dropped for not being on the list.
+				'no_found_rows'  => true,
+				'orderby'        => 'title',
+				'order'          => 'ASC',
+			)
+		);
+	}
+
+	private function render_forms_picker( array $settings ): void {
+		$forms  = $this->get_forms();
+		$active = $this->sanitize_form_ids( $settings['sureforms_forms'] ?? array() );
+		$name   = self::OPTION_NAME . '[sureforms_forms][]';
+
+		if ( empty( $forms ) ) {
+			echo '<p class="blueworx-empty-history">' . esc_html__( 'No SureForms forms found. Make sure SureForms is active and has at least one form.', 'blueworx-client-wso' ) . '</p>';
+			return;
+		}
+		?>
+		<table class="widefat striped blueworx-forms-table">
+			<thead>
+				<tr>
+					<th scope="col"><?php echo esc_html__( 'Send', 'blueworx-client-wso' ); ?></th>
+					<th scope="col"><?php echo esc_html__( 'Form', 'blueworx-client-wso' ); ?></th>
+					<th scope="col"><?php echo esc_html__( 'ID', 'blueworx-client-wso' ); ?></th>
+					<th scope="col"><?php echo esc_html__( 'Marketing consent checkbox', 'blueworx-client-wso' ); ?></th>
+					<th scope="col"><?php echo esc_html__( 'Status', 'blueworx-client-wso' ); ?></th>
+				</tr>
+			</thead>
+			<tbody>
+				<?php foreach ( $forms as $form ) : ?>
+					<?php
+					$form_id   = (int) $form->ID;
+					$boxes     = $this->consent_fields( $form_id );
+					$chosen    = $this->chosen_consent_field( $form_id, $settings );
+					$is_active = ! empty( $chosen ) && in_array( $form_id, $active, true );
+					/* translators: %d: form ID */
+					$title = $form->post_title !== '' ? $form->post_title : sprintf( __( 'Form #%d', 'blueworx-client-wso' ), $form_id );
+					?>
+					<tr data-form-id="<?php echo esc_attr( (string) $form_id ); ?>">
+						<td>
+							<input type="checkbox" id="blueworx-form-<?php echo esc_attr( (string) $form_id ); ?>" name="<?php echo esc_attr( $name ); ?>" value="<?php echo esc_attr( (string) $form_id ); ?>" <?php checked( $is_active ); ?> <?php disabled( empty( $boxes ) ); ?>>
+						</td>
+						<td><label for="blueworx-form-<?php echo esc_attr( (string) $form_id ); ?>"><?php echo esc_html( $title ); ?></label></td>
+						<td><?php echo esc_html( (string) $form_id ); ?></td>
+						<td>
+							<?php if ( empty( $boxes ) ) : ?>
+								<?php echo esc_html__( 'None: needs a required checkbox that starts unticked', 'blueworx-client-wso' ); ?>
+							<?php else : ?>
+								<select name="<?php echo esc_attr( self::OPTION_NAME . '[sureforms_consent][' . $form_id . ']' ); ?>" aria-label="<?php echo esc_attr( sprintf( /* translators: %s: form title */ __( 'Marketing consent checkbox for %s', 'blueworx-client-wso' ), $title ) ); ?>">
+									<option value=""><?php echo esc_html__( 'Choose the box', 'blueworx-client-wso' ); ?></option>
+									<?php foreach ( $boxes as $box ) : ?>
+										<option value="<?php echo esc_attr( (string) $box['block_id'] ); ?>" <?php selected( $chosen['block_id'] ?? '', $box['block_id'] ); ?>><?php echo esc_html( wp_strip_all_tags( (string) ( $box['label'] !== '' ? $box['label'] : $box['block_id'] ) ) ); ?></option>
+									<?php endforeach; ?>
+								</select>
+							<?php endif; ?>
+						</td>
+						<td>
+							<span class="blueworx-history-status blueworx-form-status <?php echo $is_active ? 'is-success is-active' : 'is-inactive'; ?>"><?php echo $is_active ? esc_html__( 'Active', 'blueworx-client-wso' ) : esc_html__( 'Inactive', 'blueworx-client-wso' ); ?></span>
+						</td>
+					</tr>
+				<?php endforeach; ?>
+			</tbody>
+		</table>
+		<p class="description"><?php echo esc_html__( 'For each form, choose the checkbox whose wording says the person agrees to marketing from WSO, tick the form, then save. Untick a form and save to take it off the Active list.', 'blueworx-client-wso' ); ?></p>
+		<?php
 	}
 
 	private function get_settings(): array {
@@ -463,6 +1052,8 @@ final class BlueWorx_DataTalks_Sync {
 			array(
 				'enabled'           => '0',
 				'learndash_enabled' => '0',
+				'sureforms_forms'   => array(),
+				'sureforms_consent' => array(),
 				'access_key'        => '',
 				'secret_key'        => '',
 				'region'            => 'eu-west-1',

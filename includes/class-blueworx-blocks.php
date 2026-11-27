@@ -490,13 +490,33 @@ class BlueWorx_Blocks {
 	public static function is_event_page( int $post_id ): bool {
 		static $known = array();
 		if ( ! isset( $known[ $post_id ] ) ) {
-			$post              = get_post( $post_id );
-			$known[ $post_id ] = $post instanceof WP_Post
-				&& false !== strpos( $post->post_content, '<!-- wp:wso/section-proof' )
-				&& false !== strpos( $post->post_content, '<!-- wp:wso/section-steps' );
+			$post  = get_post( $post_id );
+			$names = array();
+			if ( $post instanceof WP_Post ) {
+				// Read the way WordPress reads blocks, so spacing in the saved comments or a Group around a section changes nothing.
+				self::collect_block_names( parse_blocks( $post->post_content ), $names );
+			}
+			$known[ $post_id ] = isset( $names['wso/section-proof'], $names['wso/section-steps'] );
 		}
 
 		return $known[ $post_id ];
+	}
+
+	/**
+	 * The names of the blocks in a list of blocks, however deeply nested, as the keys of $names.
+	 *
+	 * @param array $blocks Parsed blocks.
+	 * @param array $names  Collected names, by reference.
+	 */
+	private static function collect_block_names( array $blocks, array &$names ): void {
+		foreach ( $blocks as $block ) {
+			if ( ! empty( $block['blockName'] ) ) {
+				$names[ $block['blockName'] ] = true;
+			}
+			if ( ! empty( $block['innerBlocks'] ) && is_array( $block['innerBlocks'] ) ) {
+				self::collect_block_names( $block['innerBlocks'], $names );
+			}
+		}
 	}
 
 	/**

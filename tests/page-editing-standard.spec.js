@@ -261,7 +261,8 @@ test.describe('every page is locked by the shared page lock', () => {
     await openLockPanel(page);
     await expect(page.getByRole('checkbox', { name: 'Locked' })).toBeChecked();
 
-    // The administrator has the page open, which WordPress would tell the client about; let it go.
+    // The administrator has the page open, which WordPress would tell the client about; close it so its heartbeat cannot take the lock back, then let it go.
+    await page.goto('about:blank');
     wpEval(`delete_post_meta( ${id}, '_edit_lock' );`);
     await signInAsClient(page);
     await openEditorById(page, id);

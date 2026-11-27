@@ -151,6 +151,21 @@ test.describe('Event Management page matches its Figma design', () => {
     }
   });
 
+  test('spacing in the saved comments, or a Group around the sections, does not drop the design', async ({ page }) => {
+    const slug = 'blocks-em-figma-shape';
+    const layout = patternContent('wso/page-event-management');
+    // The comments rewritten with extra spaces, and the whole page inside a Group.
+    const spaced = layout.replace(/<!-- wp:/g, '<!--   wp:');
+    createPageWithBlocks(slug, 'Shape', '<!-- wp:group -->\n<div class="wp-block-group">' + spaced + '</div>\n<!-- /wp:group -->');
+    try {
+      await page.setViewportSize(DESKTOP);
+      await page.goto(`/${slug}/`);
+      expect(await px(page, '.wso-hero__heading', 'fontSize')).toBe('44.8px');
+    } finally {
+      deletePageBySlug(slug);
+    }
+  });
+
   test('the editor preview matches the published page', async ({ page }) => {
     const canvas = await openEditor(page, SLUG);
     const hero = canvas.locator('.wp-block-wso-section-hero').first();

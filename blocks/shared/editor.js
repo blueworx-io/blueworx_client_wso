@@ -16,15 +16,26 @@
 
 	// The Event Management page draws its sections with smaller text (assets/theme-names.css), marked by a
 	// data attribute. On the page the server marks them; here the editor marks them the same way, so the preview
-	// matches. A page is that page when it holds both the proof and the steps section.
+	// matches. A page is that page when it holds both the proof and the steps section, at any depth (a Group
+	// around a section still counts, as on the page).
+	function holdsBlocks( blocks, wanted ) {
+		var found = {};
+		( function walk( list ) {
+			list.forEach( function ( b ) {
+				found[ b.name ] = true;
+				if ( b.innerBlocks && b.innerBlocks.length ) { walk( b.innerBlocks ); }
+			} );
+		}( blocks ) );
+		return wanted.every( function ( name ) { return found[ name ]; } );
+	}
+
 	wp.hooks.addFilter(
 		'editor.BlockListBlock',
 		'blueworx-client-wso/small-text',
 		wp.compose.createHigherOrderComponent( function ( BlockListBlock ) {
 			return function ( props ) {
 				var isEventPage = wp.data.useSelect( function ( select ) {
-					var names = select( 'core/block-editor' ).getBlocks().map( function ( b ) { return b.name; } );
-					return names.indexOf( 'wso/section-proof' ) !== -1 && names.indexOf( 'wso/section-steps' ) !== -1;
+					return holdsBlocks( select( 'core/block-editor' ).getBlocks(), [ 'wso/section-proof', 'wso/section-steps' ] );
 				}, [] );
 				if ( ! isEventPage || 0 !== String( props.name ).indexOf( 'wso/section-' ) ) {
 					return el( BlockListBlock, props );
