@@ -27,7 +27,7 @@ return BlueWorx_Blocks::block_markup(
 	'wso/section-statement',
 	array(
 		'eyebrow' => 'What WSO does for you',
-		'heading' => 'A hassle-free, <strong>single-fee, turnkey solution</strong> for appointing referees — to make the process as seamless as possible.',
+		'heading' => 'A hassle-free, single-fee, turnkey solution for appointing referees<br><strong>— to make the process as seamless as possible.</strong>',
 		'textOne' => 'If you are running an event and are not sure which referees to use because of their current level and activity, their availability, or the logistics around getting them to your event, WSO Event Management is an ideal solution.',
 		'textTwo' => 'WSO also works closely with many PSA Challenger Tour events, collaborating with you to appoint the best officiating team available for the event.',
 	) + $wso_scaled

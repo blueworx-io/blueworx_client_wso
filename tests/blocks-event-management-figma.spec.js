@@ -92,6 +92,32 @@ test.describe('Event Management page matches its Figma design', () => {
     });
   }
 
+  for (const [name, size] of [['desktop', DESKTOP], ['phone', PHONE]]) {
+    test(`intro: only the closing line is blue, on its own line (${name})`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await page.goto(`/${SLUG}/`);
+      const r = await page.locator('.wso-statement__heading').evaluate((h) => {
+        const strong = h.querySelector('strong');
+        const first = h.firstChild.textContent;
+        return {
+          blue: strong.textContent,
+          colour: getComputedStyle(strong).color,
+          plainColour: getComputedStyle(h).color,
+          lead: first,
+          strongTop: strong.getBoundingClientRect().top,
+          headingTop: h.getBoundingClientRect().top,
+          brBeforeStrong: strong.previousElementSibling && strong.previousElementSibling.tagName,
+        };
+      });
+      expect(r.blue).toBe('— to make the process as seamless as possible.');
+      expect(r.colour).toBe(PRIMARY);
+      expect(r.plainColour).not.toBe(PRIMARY);
+      expect(r.lead).toContain('single-fee, turnkey solution for appointing referees');
+      expect(r.brBeforeStrong).toBe('BR');
+      expect(r.strongTop).toBeGreaterThan(r.headingTop + 5);
+    });
+  }
+
   test('hero: the breadcrumb stays at the top', async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     await page.goto(`/${SLUG}/`);

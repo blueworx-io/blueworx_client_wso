@@ -26,7 +26,7 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 == Changelog ==
 
 = 1.22.1 =
-The Event Management page now follows its Figma design more closely: smaller text, the hero headline at the bottom, the proof text centred with stripes on its phone photo, and the steps photo unfaded with its yellow stripe and above the steps on phones.
+The Event Management page now follows its Figma design more closely: smaller text, the intro's closing line in blue on its own line, the hero headline at the bottom, the proof text centred with stripes on its phone photo, and the steps photo unfaded with its yellow stripe and above the steps on phones.
 
 = 1.22.0 =
 The plugin now finds and installs its own updates from its GitHub releases, with nobody pressing Update. This first version has to be installed by hand.

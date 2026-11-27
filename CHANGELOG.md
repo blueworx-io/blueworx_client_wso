@@ -11,6 +11,7 @@ WordPress-facing copy of the same history.
 ## 1.22.1
 
 - Event Management page, checked again against its Figma design. Text on every section is a fifth smaller (the sections on this page carry the class `wso-text-scaled`, set in the page layout, with the smaller sizes in `assets/theme-names.css`; nothing is smaller than 12px). Pages already made from the layout need the class added, or to be made again from the layout.
+- Intro: the blue part is now the closing line, "— to make the process as seamless as possible.", on its own line.
 - Hero: the headline, words and button sit at the bottom of the band, with the breadcrumb at the top.
 - Proof: on desktop the text is centred in the band; on a phone the photo has its blue and yellow stripes along the top.
 - Steps: on desktop the photo is no longer faded and has its yellow stripe beside the blue line; on a phone the photo sits above the steps.
