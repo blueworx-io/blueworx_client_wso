@@ -11,6 +11,7 @@ WordPress-facing copy of the same history.
 ## 1.22.0
 
 - DataTalks Sync has a new "Sign-up forms" list. Tick the SureForms forms that should send their sign-ups to DataTalks (WSO marketing) and save: those forms are Active, the rest are Inactive and send nothing. Untick a form to take it off the Active list. Only forms with a required consent checkbox can be made Active. People who submit an Active form are added to DataTalks with the name and email from the form.
+- The page lock is updated to the foundation's latest copy (1.0.1), so every page change passes the page lock sync check.
 
 ## 1.21.0
 
