@@ -782,12 +782,14 @@ final class BlueWorx_DataTalks_Sync {
 	private function key_is_field( string $key, array $field ): bool {
 		$key = ltrim( $key, '/' );
 
-		if ( $field['block_id'] !== '' && preg_match( '/(?:^|-)' . preg_quote( $field['block_id'], '/' ) . '(?:-lbl-|$)/', $key ) ) {
+		$type = preg_replace( '#^srfm/#', '', (string) $field['type'] );
+
+		if ( $field['block_id'] !== '' && $type !== '' && preg_match( '/^srfm-' . preg_quote( $type, '/' ) . '-' . preg_quote( $field['block_id'], '/' ) . '(?:-lbl-|$)/', $key ) ) {
 			return true;
 		}
 
-		// A SureForms key that carries a block ID belongs to that block only.
-		if ( preg_match( '/^srfm-[a-z]+-[a-z0-9]{6,}(?:-lbl-|$)/', $key ) ) {
+		// A SureForms key that carries a label marker is named by block ID, never by slug alone.
+		if ( strpos( $key, 'srfm-' ) === 0 && strpos( $key, '-lbl-' ) !== false ) {
 			return false;
 		}
 
@@ -820,8 +822,10 @@ final class BlueWorx_DataTalks_Sync {
 
 	/**
 	 * The checkboxes on a form that can be its marketing consent box: SureForms'
-	 * GDPR block or a checkbox block, required, and not ticked before the person
-	 * touches the form (a box that starts ticked is not consent).
+	 * GDPR block or a checkbox block, required, not ticked before the person
+	 * touches the form (a box that starts ticked is not consent), and worded as
+	 * agreement to marketing. Checked again on every sign-up, so a box whose
+	 * wording changes stops qualifying.
 	 *
 	 * @return array[] Fields, as form_fields() returns them.
 	 */
@@ -830,25 +834,59 @@ final class BlueWorx_DataTalks_Sync {
 			array_filter(
 				$this->form_fields( $form_id ),
 				static function ( array $field ): bool {
-					return in_array( $field['type'], array( 'srfm/gdpr', 'srfm/checkbox' ), true )
-						&& $field['required']
-						&& ! $field['checked']
-						&& $field['block_id'] !== '';
+					return in_array( $field['type'], array( 'srfm/gdpr', 'srfm/checkbox' ), true );
 				}
 			)
 		);
 
 		/**
 		 * Lets a site offer other checkboxes (a custom block, say) as the consent box.
-		 * Each field needs a block_id, a slug and a label, and must be required and
-		 * start unticked. What the person submitted for it is checked on every sign-up.
+		 * Each field needs a type, block_id, slug and label, and must be required, start
+		 * unticked and be worded as agreement to marketing: the same rules as the
+		 * built-in boxes. What the person submitted for it is checked on every sign-up.
 		 *
 		 * @param array[] $fields  The consent boxes found on the form.
 		 * @param int     $form_id The SureForms form ID.
 		 */
 		$filtered = apply_filters( 'blueworx_datatalks_form_consent_fields', $fields, $form_id );
 
-		return is_array( $filtered ) ? array_values( array_filter( $filtered, 'is_array' ) ) : array();
+		$defaults = array(
+			'type'        => '',
+			'block_id'    => '',
+			'slug'        => '',
+			'label'       => '',
+			'required'    => false,
+			'checked'     => false,
+			'slug_unique' => false,
+		);
+		$eligible = array();
+
+		// The same rules for every box, built in or offered by a site.
+		foreach ( is_array( $filtered ) ? $filtered : array() as $field ) {
+			if ( ! is_array( $field ) ) {
+				continue;
+			}
+			$field = array_merge( $defaults, $field );
+			// SureForms' GDPR block is always a required box; a checkbox is only when it is set to be.
+			$required = $field['required'] || 'srfm/gdpr' === $field['type'];
+
+			if ( $required && ! $field['checked'] && '' !== $field['block_id'] && $this->label_asks_for_marketing( (string) $field['label'] ) ) {
+				$eligible[] = $field;
+			}
+		}
+
+		return $eligible;
+	}
+
+	/**
+	 * Whether a checkbox's wording asks for agreement to marketing: something to
+	 * receive, hear or be kept informed. "I am over 18" and "my email is correct" do not.
+	 */
+	private function label_asks_for_marketing( string $label ): bool {
+		return (bool) preg_match(
+			'/marketing|newsletter|promotion|special offers|news\b|updates|subscrib|opt[- ]?in|keep me (informed|posted|updated)|hear from|(receive|send me)\b.*\b(e-?mails?|messages?|communications?|offers)/i',
+			wp_strip_all_tags( $label )
+		);
 	}
 
 	/**
