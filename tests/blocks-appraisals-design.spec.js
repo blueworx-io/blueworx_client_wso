@@ -102,11 +102,21 @@ test.describe('Appraisals page matches the Figma design', () => {
     const hero = await page.locator('.wso-hero').boundingBox();
     const button = await page.locator('.wso-hero__buttons').boundingBox();
     expect(hero.y + hero.height - (button.y + button.height)).toBeLessThan(100);
-    const alphas = stopAlphas(await pseudo(page, '.wso-hero', '::before', 'backgroundImage'));
-    expect(alphas.length).toBeGreaterThan(1);
+    // Two washes are laid over the photo: a short one across the top for the breadcrumb, and the main
+    // one running up from the bottom. The main one alone has to leave the photo showing at the top.
+    const layers = (await pseudo(page, '.wso-hero', '::before', 'backgroundImage')).split(/\),\s*(?=linear-gradient)/);
+    expect(layers.length).toBe(2);
+    const topWash = stopAlphas(layers[0]);
+    const mainWash = stopAlphas(layers[1]);
     // Dark behind the words at the bottom, clear enough at the top for the photo to show.
-    expect(Math.max(...alphas)).toBeGreaterThan(0.85);
-    expect(Math.min(...alphas)).toBeLessThan(0.4);
+    expect(Math.max(...mainWash)).toBeGreaterThan(0.85);
+    expect(Math.min(...mainWash)).toBeLessThan(0.4);
+    // The top wash is heavy where the breadcrumb sits and gone by the time the photo is meant to show.
+    expect(topWash[0]).toBeGreaterThan(0.8);
+    expect(topWash[topWash.length - 1]).toBe(0);
+    // The breadcrumb link is a light grey on the dark wash.
+    const link = await page.locator('.wso-hero__breadcrumb a').evaluate((el) => getComputedStyle(el).color);
+    expect(link).toBe('rgb(207, 211, 226)');
   });
 
   test('desktop: the blue phrase of the opening statement starts its own line', async ({ page }) => {
@@ -136,6 +146,31 @@ test.describe('Appraisals page matches the Figma design', () => {
     if (lines.stop === '.') {
       expect(Math.abs(lines.stopTop - lines.blueLastTop)).toBeLessThan(2);
     }
+  });
+
+  test('desktop: a heading that starts with the blue phrase, or already breaks before it, gets no extra blank line', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/${SLUG}/`);
+    const gaps = await page.locator('.wso-statement__heading').evaluate((el) => {
+      const rect = (node, from, to) => {
+        const range = document.createRange();
+        range.setStart(node, from);
+        range.setEnd(node, to);
+        return range.getBoundingClientRect();
+      };
+      const lineHeight = parseFloat(getComputedStyle(el).lineHeight);
+      el.innerHTML = '<strong>Starts bold</strong> and carries on.';
+      const first = el.querySelector('strong').firstChild;
+      const startGap = rect(first, 0, 1).top - el.getBoundingClientRect().top;
+      el.innerHTML = 'Words<br><strong>Bold after a break</strong>.';
+      const words = el.firstChild;
+      const bold = el.querySelector('strong').firstChild;
+      const breakGap = rect(bold, 0, 1).top - rect(words, 0, 1).bottom;
+      return { startGap, breakGap, lineHeight };
+    });
+    // The first words sit at the very top, and the bold words on the line straight under the break.
+    expect(gaps.startGap).toBeLessThan(gaps.lineHeight / 2);
+    expect(gaps.breakGap).toBeLessThan(gaps.lineHeight / 2);
   });
 
   test('phone: the blue phrase still runs on in the heading', async ({ page }) => {

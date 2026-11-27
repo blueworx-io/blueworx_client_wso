@@ -81,8 +81,9 @@ html body .wso-section .wso-hero__breadcrumb {
 	html body .wso-section.wso-hero::before {
 		background: linear-gradient(
 			to bottom,
-			color-mix(in srgb, var(--color-ink) 85%, transparent),
-			transparent 140px
+			color-mix(in srgb, var(--color-ink) 88%, transparent),
+			color-mix(in srgb, var(--color-ink) 88%, transparent) 110px,
+			transparent 220px
 		),
 		linear-gradient(
 			to top,
@@ -91,16 +92,28 @@ html body .wso-section .wso-hero__breadcrumb {
 			color-mix(in srgb, var(--color-ink) 10%, transparent)
 		);
 	}
+
+	/* The breadcrumb's links are the lighter of the theme's two soft greys, for contrast over the photo. */
+	html body .wso-section .wso-hero__breadcrumb a,
+	html body .wso-section .wso-hero__breadcrumb a:is(:link, :visited, :active) {
+		color: var(--color-on-dark-soft);
+	}
+
+	html body .wso-section .wso-hero__breadcrumb a:is(:hover, :focus) {
+		color: var(--color-on-primary);
+	}
 }
 
 /*
- * The blue phrase of the opening statement starts its own line; on a phone it runs on. The break
- * goes before the phrase only, so a full stop after it stays on the phrase's last line.
+ * The blue phrase of the opening statement starts its own line; on a phone it runs on. An empty block
+ * before the phrase breaks the line there and takes no height of its own, so a heading that starts
+ * with the phrase, or already breaks before it, gets no blank line. Nothing is forced after the phrase,
+ * so a full stop following it stays on its last line.
  */
 @media (min-width: 783px) {
 	html body .wso-section .wso-statement__heading :is(strong, b)::before {
-		content: "\A";
-		white-space: pre;
+		content: "";
+		display: block;
 	}
 }
 
