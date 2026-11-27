@@ -1,0 +1,22 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "wso/support-chat",
+	"title": "Support chat",
+	"category": "widgets",
+	"icon": "format-chat",
+	"description": "The Handover support chat window, shown on the page at full width.",
+	"keywords": [ "chat", "support", "help", "handover" ],
+	"textdomain": "blueworx-client-wso",
+	"attributes": {},
+	"supports": {
+		"html": false,
+		"color": false,
+		"typography": false,
+		"spacing": false,
+		"align": false
+	},
+	"editorScript": "file:./edit.js",
+	"style": "file:./style.css",
+	"render": "file:./render.php"
+}

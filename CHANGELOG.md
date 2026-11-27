@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Entries up to 1.10.2 were carried over from `readme.txt`, which stays as the
 WordPress-facing copy of the same history.
 
+## 1.24.0
+
+- The Handover support chat button now shows on every page of the public site (not in wp-admin). The plugin loads Handover's chat script itself, so nothing is pasted into a page. It can be switched off on the BlueWorx Labs screen under Plugin functions, Frontend, "Support chat"; it is on by default.
+- New block "Support chat" (in the Widgets group) for the embedded chat window: full width, 640px tall, rounded corners, no border. The page it goes on is still to be confirmed with WSO. It is a plain block, so it can be placed on a locked page like the sections, and it works whether or not the chat button is switched on.
+- Nothing else on the site changes.
+
 ## 1.23.2
 
 - The Appraisals page (/appraisals/) now follows the Figma design more closely, on desktop and phone. Text sizes are estimates measured from screenshots of the design, set to the nearest of the theme's named sizes: the hero headline is 64px, the opening statement heading 34px, the "Book an appraisal" heading 48px, option titles 28px, body text 14px, card and list text 13px and eyebrow labels 13px (headings only on desktop; a phone keeps its current heading sizes). The hero's breadcrumb stays at the top and its words sit at the bottom; on a phone the dark wash over the hero photo is now heavy only behind the words and thins towards the top, so the photo shows. On desktop the blue phrase of the opening statement starts its own line. The yellow stripe on the face to face photo is gone.
