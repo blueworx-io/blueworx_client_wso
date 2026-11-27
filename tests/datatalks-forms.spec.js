@@ -32,6 +32,14 @@ const OLD_STYLE = [
 ].join('');
 // No field labelled as a person's name at all.
 const NO_NAME = [COMPANY, EMAIL, GDPR].join('');
+// A marketing box that starts ticked is not consent.
+const PRECHECKED = [FIRST, EMAIL, block('gdpr', { block_id: '91a2b3c4', slug: 'consent', label: 'I agree to hear from WSO', required: true, checked: true })].join('');
+// A text field that happens to use the slug "email", next to the real Email field with another slug.
+const TRAP = [
+  block('input', { block_id: '21a2b3c4', slug: 'email', label: 'Email address (text)' }),
+  block('email', { block_id: '22a2b3c4', slug: 'mail-main', label: 'Email', required: true }),
+  block('gdpr', { block_id: '23a2b3c4', slug: 'consent', label: 'I agree to hear from WSO', required: true }),
+].join('');
 
 let formA;
 let formB;
@@ -39,6 +47,10 @@ let formC;
 let formD;
 let formE;
 let formF;
+let formG;
+let formH;
+// The consent box the admin has picked on each form (block ID), where one is picked.
+const PICK = {};
 
 function createForm(title, content) {
   return Number(
@@ -56,11 +68,16 @@ function createForm(title, content) {
 
 // Credentials are fake: the request never leaves WordPress.
 function setSettings(activeIds) {
+  const picks = {};
+  for (const id of activeIds) {
+    if (PICK[id]) picks[id] = PICK[id];
+  }
   wpEval(
     `update_option( ${JSON.stringify(OPTION)}, array(
       'enabled'           => '0',
       'learndash_enabled' => '0',
       'sureforms_forms'   => ${JSON.stringify(activeIds)},
+      'sureforms_consent' => array_map( 'strval', (array) json_decode( ${JSON.stringify(JSON.stringify(picks))}, true ) ),
       'access_key'        => 'test-access',
       'secret_key'        => 'test-secret',
       'region'            => 'eu-west-1',
@@ -127,11 +144,20 @@ test.describe('SureForms sign-ups to DataTalks', () => {
     formD = createForm('Inscription', OLD_STYLE);
     formE = createForm('Company only', NO_NAME);
     formF = createForm('Age check', AGE_ONLY);
+    formG = createForm('Prechecked', PRECHECKED);
+    formH = createForm('Trap slug', TRAP);
+    PICK[formA] = '91a2b3c4';
+    PICK[formB] = '91a2b3c4';
+    PICK[formD] = '13a2b3c4';
+    PICK[formE] = '91a2b3c4';
+    PICK[formG] = '91a2b3c4';
+    PICK[formH] = '23a2b3c4';
+    // formC has no checkbox to pick, and nobody picked the age box on formF.
   });
 
   test.afterAll(() => {
     wpEval(
-      `foreach ( array( ${formA}, ${formB}, ${formC}, ${formD}, ${formE}, ${formF} ) as $id ) { wp_delete_post( $id, true ); }
+      `foreach ( array( ${formA}, ${formB}, ${formC}, ${formD}, ${formE}, ${formF}, ${formG}, ${formH} ) as $id ) { wp_delete_post( $id, true ); }
       delete_option( ${JSON.stringify(OPTION)} );
       delete_option( 'blueworx_datatalks_sync_history' );`
     );
@@ -186,10 +212,34 @@ test.describe('SureForms sign-ups to DataTalks', () => {
     expect(submit(formA, SUBMISSION)).toHaveLength(1);
   });
 
-  test('a required box that is not marketing consent does not make a form sendable', () => {
+  test('a required box nobody picked as the marketing consent does not make a form sendable', () => {
     setSettings([formF]);
 
     expect(submit(formF, { [KEY.email]: 'age@example.test', 'srfm-checkbox-d1a2b3c4-lbl-QWdl-over-18': 'true' })).toHaveLength(0);
+  });
+
+  test('a marketing box that starts ticked makes the form ineligible', () => {
+    setSettings([formG]);
+
+    expect(submit(formG, { [KEY.email]: 'pre@example.test', [KEY.consent]: 'true' })).toHaveLength(0);
+  });
+
+  test('slug-keyed data: a text field called "email" is not the Email field', () => {
+    setSettings([formH]);
+
+    // The real Email field (slug mail-main) is blank; the text field with slug "email" must not stand in for it.
+    expect(submit(formH, { email: 'trap@example.test', 'mail-main': '', consent: 'on' }, 'response')).toHaveLength(0);
+
+    const sent = submit(formH, { email: 'not-used@example.test', 'mail-main': 'real@example.test', consent: 'on' }, 'response');
+    expect(sent).toHaveLength(1);
+    expect(sent[0].body.data.email).toBe('real@example.test');
+  });
+
+  test('a form is not sent when its consent box cannot be found in the submission', () => {
+    setSettings([formA]);
+    wpEval(`update_option( ${JSON.stringify(OPTION)}, array_merge( get_option( ${JSON.stringify(OPTION)} ), array( 'sureforms_consent' => array( ${formA} => 'gone0000' ) ) ) );`);
+
+    expect(submit(formA, SUBMISSION)).toHaveLength(0);
   });
 
   test('a company name is never sent as the person’s name', () => {
@@ -302,8 +352,18 @@ test.describe('SureForms sign-ups to DataTalks', () => {
     await expect(rowB.locator('.blueworx-form-status')).toHaveText('Inactive');
     await expect(rowC.locator('.blueworx-form-status')).toHaveText('Inactive');
     await expect(rowC.locator('input[type="checkbox"]')).toBeDisabled();
+    // A box that starts ticked cannot be picked: the form has no usable box, so it stays off.
+    await expect(page.locator(`tr[data-form-id="${formG}"] input[type="checkbox"]`)).toBeDisabled();
+
+    // A form ticked without a consent box picked is refused, with a message.
+    await rowB.locator('input[type="checkbox"]').check();
+    await page.locator('input#submit').first().click();
+    await page.waitForURL(/settings-updated/);
+    await expect(page.locator('#setting-error-blueworx_form_' + formB)).toContainText('choose its marketing consent checkbox');
+    await expect(rowB.locator('.blueworx-form-status')).toHaveText('Inactive');
 
     // More than one form can be picked, and a form can be taken off again.
+    await rowB.locator('select').selectOption('91a2b3c4');
     await rowB.locator('input[type="checkbox"]').check();
     await page.locator('input#submit').first().click();
     await page.waitForURL(/settings-updated/);

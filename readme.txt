@@ -26,7 +26,7 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 == Changelog ==
 
 = 1.23.0 =
-Sign-up forms: on the DataTalks Sync screen you can now pick which SureForms forms send their sign-ups to DataTalks. Active forms send the person to WSO marketing; Inactive forms send nothing. Only forms with a required consent checkbox can be made Active.
+Sign-up forms: on the DataTalks Sync screen you can now pick which SureForms forms send their sign-ups to DataTalks. Active forms send the person to WSO marketing; Inactive forms send nothing. Each Active form needs its marketing consent checkbox chosen.
 
 = 1.22.0 =
 The plugin now finds and installs its own updates from its GitHub releases, with nobody pressing Update. This first version has to be installed by hand.

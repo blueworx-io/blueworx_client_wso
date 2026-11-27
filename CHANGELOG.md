@@ -11,7 +11,7 @@ WordPress-facing copy of the same history.
 ## 1.23.0
 
 - DataTalks Sync has a new "Sign-up forms" list. Tick the SureForms forms that should send their sign-ups to DataTalks (WSO marketing) and save: those forms are Active, the rest are Inactive and send nothing. Untick a form to take it off the Active list. Only forms with a required consent checkbox can be made Active. People who submit an Active form are added to DataTalks with the name and email from the form.
-- A form only counts as having consent when it has SureForms' consent (GDPR) block, or a required checkbox whose label asks for consent to hear from WSO; another required box such as an age check does not count. Someone is only sent when that box was ticked in their submission. The email comes from the form's own Email field and the name from fields labelled as a person's name, so a company name is never sent as the person's name.
+- Each Active form needs a marketing consent checkbox chosen for it on the DataTalks Sync screen. Only required checkboxes that do not start ticked can be chosen. A person is sent only when that box was ticked in their submission, so a form with no chosen box, a pre-ticked box, or a box missing from the submission sends nothing. The email comes from the form's own Email field and the name from fields labelled as a person's name, so a company name is never sent as the person's name.
 
 ## 1.22.0
 
