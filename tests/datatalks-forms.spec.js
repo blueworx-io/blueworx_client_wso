@@ -10,12 +10,35 @@ const { loginAsAdmin, wpEval, readOption } = require('./helpers');
 const OPTION = 'blueworx_datatalks_sync_settings';
 const SCREEN = '/wp-admin/admin.php?page=blueworx-datatalks-sync';
 
-const CONSENT = '<!-- wp:srfm/input {"required":true} /--><!-- wp:srfm/gdpr {"required":true} /-->';
-const NO_CONSENT = '<!-- wp:srfm/input {"required":true} /-->';
+// Forms are stored as SureForms stores them: one block per field, each with a block ID, slug and label.
+const block = (type, attrs) => `<!-- wp:srfm/${type} ${JSON.stringify(attrs)} /-->`;
+const EMAIL = block('email', { block_id: 'e1a2b3c4', slug: 'email', label: 'Email', required: true });
+const BILLING_EMAIL = block('email', { block_id: 'b1a2b3c4', slug: 'billing-email', label: 'Billing email' });
+const COMPANY = block('input', { block_id: 'c0a2b3c4', slug: 'company-name', label: 'Company Name' });
+const FIRST = block('input', { block_id: 'f1a2b3c4', slug: 'first-name', label: 'First name', required: true });
+const LAST = block('input', { block_id: 'a1a2b3c4', slug: 'last-name', label: 'Last name' });
+const NOTES = block('textarea', { block_id: '71a2b3c4', slug: 'notes', label: 'Notes' });
+const GDPR = block('gdpr', { block_id: '91a2b3c4', slug: 'consent', label: 'I agree to hear from WSO', required: true });
+const AGE_BOX = block('checkbox', { block_id: 'd1a2b3c4', slug: 'over-18', label: 'I am over 18', required: true });
+
+const CONSENT = [COMPANY, FIRST, LAST, EMAIL, BILLING_EMAIL, NOTES, GDPR].join('');
+const NO_CONSENT = [FIRST, EMAIL].join('');
+const AGE_ONLY = [FIRST, EMAIL, AGE_BOX].join('');
+// An older SureForms names submitted fields by their slug alone, and a French site's Email field has a French slug.
+const OLD_STYLE = [
+  block('input', { block_id: '11a2b3c4', slug: 'prenom', label: 'Prénom' }),
+  block('email', { block_id: '12a2b3c4', slug: 'courriel', label: 'Courriel', required: true }),
+  block('gdpr', { block_id: '13a2b3c4', slug: 'accord', label: 'J’accepte', required: true }),
+].join('');
+// No field labelled as a person's name at all.
+const NO_NAME = [COMPANY, EMAIL, GDPR].join('');
 
 let formA;
 let formB;
 let formC;
+let formD;
+let formE;
+let formF;
 
 function createForm(title, content) {
   return Number(
@@ -79,10 +102,21 @@ function submit(formId, data, hooks = 'accepted') {
   return JSON.parse(out);
 }
 
+// SureForms names a submitted field after its block ID, then its label (base64) and slug.
+const KEY = {
+  email: 'srfm-email-e1a2b3c4-lbl-RW1haWw-email',
+  billing: 'srfm-email-b1a2b3c4-lbl-QmlsbGluZw-billing-email',
+  company: 'srfm-input-c0a2b3c4-lbl-Q29tcGFueQ-company-name',
+  first: 'srfm-input-f1a2b3c4-lbl-Rmlyc3Q-first-name',
+  last: 'srfm-input-a1a2b3c4-lbl-TGFzdA-last-name',
+  notes: 'srfm-textarea-71a2b3c4-lbl-Tm90ZXM-notes',
+  consent: 'srfm-gdpr-91a2b3c4-lbl-Q29uc2VudA-consent',
+};
 const SUBMISSION = {
-  'srfm-input-email-1': 'ref.sign.up@example.test',
-  'srfm-input-first-name-2': 'Ada',
-  'srfm-input-last-name-3': 'Lovelace',
+  [KEY.email]: 'ref.sign.up@example.test',
+  [KEY.first]: 'Ada',
+  [KEY.last]: 'Lovelace',
+  [KEY.consent]: 'true',
 };
 
 test.describe('SureForms sign-ups to DataTalks', () => {
@@ -90,11 +124,14 @@ test.describe('SureForms sign-ups to DataTalks', () => {
     formA = createForm('Refinar Spring', CONSENT);
     formB = createForm('Refinar Autumn', CONSENT);
     formC = createForm('Contact us', NO_CONSENT);
+    formD = createForm('Inscription', OLD_STYLE);
+    formE = createForm('Company only', NO_NAME);
+    formF = createForm('Age check', AGE_ONLY);
   });
 
   test.afterAll(() => {
     wpEval(
-      `foreach ( array( ${formA}, ${formB}, ${formC} ) as $id ) { wp_delete_post( $id, true ); }
+      `foreach ( array( ${formA}, ${formB}, ${formC}, ${formD}, ${formE}, ${formF} ) as $id ) { wp_delete_post( $id, true ); }
       delete_option( ${JSON.stringify(OPTION)} );
       delete_option( 'blueworx_datatalks_sync_history' );`
     );
@@ -120,11 +157,74 @@ test.describe('SureForms sign-ups to DataTalks', () => {
     expect(submit(formB, SUBMISSION, 'response')).toHaveLength(0);
   });
 
+  test('the two real hook formats both work, including slug-only field names and a non-English Email slug', () => {
+    setSettings([formD]);
+    const oldKeys = { prenom: 'Zoé', courriel: 'zoe@example.test', accord: 'on' };
+
+    for (const hooks of ['accepted', 'response']) {
+      const sent = submit(formD, oldKeys, hooks);
+      expect(sent).toHaveLength(1);
+      expect(sent[0].body.data.email).toBe('zoe@example.test');
+    }
+
+    // The same form, with the newer block-ID names.
+    const sent = submit(formD, {
+      'srfm-email-12a2b3c4-lbl-Q291cnJpZWw-courriel': 'zoe@example.test',
+      'srfm-gdpr-13a2b3c4-lbl-QWNjb3Jk-accord': 'true',
+    });
+    expect(sent).toHaveLength(1);
+  });
+
+  test('consent must be ticked in the submission itself', () => {
+    setSettings([formA]);
+
+    const left = { ...SUBMISSION };
+    delete left[KEY.consent];
+    expect(submit(formA, left)).toHaveLength(0); // box hidden or missing
+    expect(submit(formA, { ...SUBMISSION, [KEY.consent]: '' })).toHaveLength(0);
+    expect(submit(formA, { ...SUBMISSION, [KEY.consent]: 'false' })).toHaveLength(0);
+    expect(submit(formA, SUBMISSION)).toHaveLength(1);
+  });
+
+  test('a required box that is not marketing consent does not make a form sendable', () => {
+    setSettings([formF]);
+
+    expect(submit(formF, { [KEY.email]: 'age@example.test', 'srfm-checkbox-d1a2b3c4-lbl-QWdl-over-18': 'true' })).toHaveLength(0);
+  });
+
+  test('a company name is never sent as the person’s name', () => {
+    setSettings([formA, formE]);
+
+    const sent = submit(formA, { ...SUBMISSION, [KEY.company]: 'Acme Ltd' });
+    expect(sent).toHaveLength(1);
+    expect(sent[0].body.data.first_name).toBe('Ada');
+    expect(JSON.stringify(sent[0].body)).not.toContain('Acme');
+
+    // Only a company name on the form: the name is left blank, not guessed.
+    const none = submit(formE, {
+      'srfm-input-c0a2b3c4-lbl-Q29tcGFueQ-company-name': 'Acme Ltd',
+      'srfm-email-e1a2b3c4-lbl-RW1haWw-email': 'who@example.test',
+      'srfm-gdpr-91a2b3c4-lbl-Q29uc2VudA-consent': 'true',
+    });
+    expect(none).toHaveLength(1);
+    expect(none[0].body.data.first_name).toBe('');
+    expect(none[0].body.data.last_name).toBe('');
+    expect(JSON.stringify(none[0].body)).not.toContain('Acme');
+  });
+
+  test('an unrelated text field with "email" in its name is not the sign-up address', () => {
+    setSettings([formA]);
+
+    expect(
+      submit(formA, { ...SUBMISSION, [KEY.email]: '', 'srfm-input-77a2b3c4-lbl-eHg-email-me-later': 'other@example.test' })
+    ).toHaveLength(0);
+  });
+
   test('two different emails in one submission send nothing', () => {
     setSettings([formA]);
 
     expect(
-      submit(formA, { 'srfm-input-email-1': 'one@example.test', 'srfm-input-billing-email-2': 'two@example.test' })
+      submit(formA, { [KEY.email]: 'one@example.test', [KEY.billing]: 'two@example.test', [KEY.consent]: 'true' })
     ).toHaveLength(0);
   });
 
@@ -133,13 +233,14 @@ test.describe('SureForms sign-ups to DataTalks', () => {
 
     // An address typed in a notes field is not the sign-up.
     expect(
-      submit(formA, { 'srfm-input-email-1': '', 'srfm-textarea-9': 'Call me on ref.other@example.test' })
+      submit(formA, { [KEY.email]: '', [KEY.notes]: 'Call me on ref.other@example.test', [KEY.consent]: 'true' })
     ).toHaveLength(0);
 
     const sent = submit(formA, {
-      'srfm-input-email-1': 'oconnor@example.test',
-      'srfm-input-first-name-2': 'Sean',
-      'srfm-input-last-name-3': 'A &amp; B',
+      [KEY.email]: 'oconnor@example.test',
+      [KEY.first]: 'Sean',
+      [KEY.last]: 'A &amp; B',
+      [KEY.consent]: 'true',
     });
     expect(sent).toHaveLength(1);
     expect(sent[0].body.data.last_name).toBe('A &amp; B');
@@ -155,7 +256,7 @@ test.describe('SureForms sign-ups to DataTalks', () => {
       }`
     );
 
-    const sent = submit(formA, { 'srfm-input-email-1': 'member.match@example.test', 'srfm-input-first-name-2': 'Mia' });
+    const sent = submit(formA, { [KEY.email]: 'member.match@example.test', [KEY.first]: 'Mia', [KEY.consent]: 'true' });
 
     wpEval(
       `require_once ABSPATH . 'wp-admin/includes/user.php';

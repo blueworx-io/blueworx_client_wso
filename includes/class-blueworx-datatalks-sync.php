@@ -530,7 +530,21 @@ final class BlueWorx_DataTalks_Sync {
 			return;
 		}
 
-		$contact = $this->extract_contact( $submission );
+		$flat = array();
+		$this->flatten_submission( $submission, '', $flat );
+
+		if ( ! $this->has_marketing_consent( $form_id, $flat ) ) {
+			$this->add_history_record(
+				array(
+					'trigger' => $this->form_trigger( $form_id ),
+					'status'  => 'Failed',
+					'message' => 'The marketing consent box was not ticked in the submission, so nothing was sent.',
+				)
+			);
+			return;
+		}
+
+		$contact = $this->extract_contact( $form_id, $submission );
 
 		if ( $contact['email'] === '' ) {
 			$this->add_history_record(
@@ -589,43 +603,36 @@ final class BlueWorx_DataTalks_Sync {
 	}
 
 	/**
-	 * Pulls the email and name out of a submission. SureForms keys fields by an
-	 * ID that carries the field type, so this goes by what the key says it is
-	 * rather than a fixed key. Forms that do it differently can use the
-	 * 'blueworx_datatalks_form_contact' filter.
+	 * Pulls the email and name out of a submission, going by the form's own
+	 * fields: the Email field(s) and the field(s) labelled as the person's name.
+	 * A key that merely contains "email" or "name" is never trusted. Forms that
+	 * do it differently can use the 'blueworx_datatalks_form_contact' filter.
 	 *
+	 * @param int   $form_id    The SureForms form ID.
+	 * @param array $submission The submitted fields.
 	 * @return array{email:string,first_name:string,last_name:string}
 	 */
-	private function extract_contact( array $submission ): array {
-		$flat = array();
+	private function extract_contact( int $form_id, array $submission ): array {
+		$flat   = array();
+		$fields = $this->form_fields( $form_id );
 		$this->flatten_submission( $submission, '', $flat );
 
-		// Only a field that says it is the email counts. An address typed into some
-		// other field (a notes box, say) is never taken as the sign-up.
+		// Only the form's Email field counts. An address typed into some other
+		// field (a notes box, say) is never taken as the sign-up.
 		$emails = array();
-		foreach ( $flat as $key => $value ) {
-			if ( strpos( $key, 'email' ) !== false && is_email( $value ) ) {
+		foreach ( $this->submitted_values( $fields, array( 'srfm/email' ), $flat ) as $value ) {
+			if ( is_email( $value ) ) {
 				$emails[ strtolower( sanitize_email( $value ) ) ] = sanitize_email( $value );
 			}
 		}
 		// Two different addresses (say a billing one as well) cannot be told apart, so send neither.
 		$email = count( $emails ) === 1 ? reset( $emails ) : '';
 
-		$first_name = '';
-		$last_name  = '';
-		$full_name  = '';
-		foreach ( $flat as $key => $value ) {
-			if ( $value === '' || is_email( $value ) ) {
-				continue;
-			}
-			if ( $first_name === '' && preg_match( '/first[-_ ]?name|given[-_ ]?name/', $key ) ) {
-				$first_name = sanitize_text_field( $value );
-			} elseif ( $last_name === '' && preg_match( '/last[-_ ]?name|surname|family[-_ ]?name/', $key ) ) {
-				$last_name = sanitize_text_field( $value );
-			} elseif ( $full_name === '' && strpos( $key, 'name' ) !== false && ! preg_match( '/user|file|form|club|federation/', $key ) ) {
-				$full_name = sanitize_text_field( $value );
-			}
-		}
+		// The registrant's name comes only from a field labelled as a person's name
+		// ("Company name" is not one). Two fields for the same part: leave it blank.
+		$first_name = $this->name_part( $fields, $flat, array( 'first name', 'given name', 'forename' ) );
+		$last_name  = $this->name_part( $fields, $flat, array( 'last name', 'surname', 'family name' ) );
+		$full_name  = $this->name_part( $fields, $flat, array( 'name', 'full name', 'your name', 'contact name' ) );
 
 		if ( $first_name === '' && $last_name === '' && $full_name !== '' ) {
 			$parts      = explode( ' ', $full_name, 2 );
@@ -654,6 +661,108 @@ final class BlueWorx_DataTalks_Sync {
 		);
 	}
 
+	/**
+	 * The one value for a person's name part, or '' when no field, or more than one, is labelled that way.
+	 *
+	 * @param array[]  $fields The form's fields.
+	 * @param string[] $flat   The flattened submission.
+	 * @param string[] $labels Accepted labels, lower case.
+	 */
+	private function name_part( array $fields, array $flat, array $labels ): string {
+		$named = array_values(
+			array_filter(
+				$fields,
+				static function ( array $field ) use ( $labels ): bool {
+					$label = strtolower( trim( preg_replace( '/\s+/', ' ', str_replace( array( '*', ':' ), '', $field['label'] ) ) ) );
+
+					return in_array( $field['type'], array( 'srfm/input', 'srfm/name' ), true ) && in_array( $label, $labels, true );
+				}
+			)
+		);
+		$found = array_values( array_unique( $this->submitted_values( $named, array(), $flat ) ) );
+
+		return count( $found ) === 1 ? sanitize_text_field( $found[0] ) : '';
+	}
+
+	/**
+	 * The form's input fields, read from its blocks: type, block ID, slug and label.
+	 *
+	 * @return array<int,array{type:string,block_id:string,slug:string,label:string,required:bool}>
+	 */
+	private function form_fields( int $form_id ): array {
+		$post = get_post( $form_id );
+
+		return $post instanceof WP_Post ? $this->collect_fields( parse_blocks( $post->post_content ) ) : array();
+	}
+
+	private function collect_fields( array $blocks ): array {
+		$fields = array();
+
+		foreach ( $blocks as $block ) {
+			$name = (string) ( $block['blockName'] ?? '' );
+			$attr = is_array( $block['attrs'] ?? null ) ? $block['attrs'] : array();
+
+			if ( strpos( $name, 'srfm/' ) === 0 ) {
+				$fields[] = array(
+					'type'     => $name,
+					'block_id' => strtolower( (string) ( $attr['block_id'] ?? '' ) ),
+					'slug'     => strtolower( (string) ( $attr['slug'] ?? '' ) ),
+					'label'    => (string) ( $attr['label'] ?? '' ),
+					'required' => ! empty( $attr['required'] ),
+				);
+			}
+
+			if ( ! empty( $block['innerBlocks'] ) ) {
+				$fields = array_merge( $fields, $this->collect_fields( $block['innerBlocks'] ) );
+			}
+		}
+
+		return $fields;
+	}
+
+	/**
+	 * What was submitted for the given fields. SureForms names a submitted field
+	 * after its block ID ("srfm-email-<id>-lbl-…-<slug>"); older versions use the
+	 * slug or the label alone. Both are matched exactly, never by a part of the name.
+	 *
+	 * @param array[]  $fields Fields to look up.
+	 * @param string[] $types  Only fields of these block types (all when empty).
+	 * @param string[] $flat   The flattened submission.
+	 * @return string[] Values that were submitted and are not empty.
+	 */
+	private function submitted_values( array $fields, array $types, array $flat ): array {
+		$values = array();
+
+		foreach ( $fields as $field ) {
+			if ( ! empty( $types ) && ! in_array( $field['type'], $types, true ) ) {
+				continue;
+			}
+			foreach ( $flat as $key => $value ) {
+				if ( $value !== '' && $this->key_is_field( (string) $key, $field ) ) {
+					$values[] = $value;
+				}
+			}
+		}
+
+		return $values;
+	}
+
+	private function key_is_field( string $key, array $field ): bool {
+		$key = ltrim( $key, '/' );
+
+		if ( $field['block_id'] !== '' && preg_match( '/(?:^|-)' . preg_quote( $field['block_id'], '/' ) . '(?:-lbl-|$)/', $key ) ) {
+			return true;
+		}
+
+		// A SureForms key that carries a block ID belongs to that block only.
+		if ( preg_match( '/^srfm-[a-z]+-[a-z0-9]{6,}(?:-lbl-|$)/', $key ) ) {
+			return false;
+		}
+
+		return ( $field['slug'] !== '' && $key === $field['slug'] )
+			|| ( $field['label'] !== '' && $key === strtolower( $field['label'] ) );
+	}
+
 	private function flatten_submission( array $data, string $prefix, array &$flat ): void {
 		foreach ( $data as $key => $value ) {
 			$path = strtolower( $prefix . '/' . $key );
@@ -677,12 +786,12 @@ final class BlueWorx_DataTalks_Sync {
 	}
 
 	/**
-	 * Whether a form carries a required consent checkbox (SureForms' GDPR block,
-	 * or a checkbox block set to required).
+	 * Whether a form carries a required marketing consent checkbox: SureForms'
+	 * GDPR block, or a required checkbox whose label asks for consent to hear
+	 * from the organisation. Another required box (an age confirmation) does not count.
 	 */
 	private function form_has_consent( int $form_id ): bool {
-		$post = get_post( $form_id );
-		$has  = $post instanceof WP_Post && $this->blocks_have_consent( parse_blocks( $post->post_content ) );
+		$has = ! empty( $this->consent_fields( $form_id ) );
 
 		/**
 		 * Lets a site say a form has its consent checkbox when the block names differ.
@@ -693,21 +802,52 @@ final class BlueWorx_DataTalks_Sync {
 		return (bool) apply_filters( 'blueworx_datatalks_form_has_consent', $has, $form_id );
 	}
 
-	private function blocks_have_consent( array $blocks ): bool {
-		foreach ( $blocks as $block ) {
-			$name = $block['blockName'] ?? '';
-			$attr = is_array( $block['attrs'] ?? null ) ? $block['attrs'] : array();
+	/**
+	 * @return array[] The form's marketing consent fields.
+	 */
+	private function consent_fields( int $form_id ): array {
+		return array_values(
+			array_filter(
+				$this->form_fields( $form_id ),
+				static function ( array $field ): bool {
+					if ( 'srfm/gdpr' === $field['type'] ) {
+						return true;
+					}
 
-			if ( 'srfm/gdpr' === $name || ( 'srfm/checkbox' === $name && ! empty( $attr['required'] ) ) ) {
-				return true;
+					return 'srfm/checkbox' === $field['type'] && $field['required']
+						&& (bool) preg_match( '/consent|marketing|newsletter|subscribe|opt[- ]?in|updates|communications?|e-?mails?/i', $field['label'] );
+				}
+			)
+		);
+	}
+
+	/**
+	 * Whether the person ticked the form's consent checkbox(es) in this submission.
+	 * A box that is missing from the submission (hidden, or never ticked) is not consent.
+	 *
+	 * @param string[] $flat The flattened submission.
+	 */
+	private function has_marketing_consent( int $form_id, array $flat ): bool {
+		$fields = $this->consent_fields( $form_id );
+
+		if ( empty( $fields ) ) {
+			// Only reachable when a site's filter vouches for a form whose consent box we cannot see.
+			return true;
+		}
+
+		foreach ( $fields as $field ) {
+			$ticked = false;
+			foreach ( $this->submitted_values( array( $field ), array(), $flat ) as $value ) {
+				if ( ! in_array( strtolower( $value ), array( '0', 'false', 'off', 'no', 'unchecked' ), true ) ) {
+					$ticked = true;
+				}
 			}
-
-			if ( ! empty( $block['innerBlocks'] ) && $this->blocks_have_consent( $block['innerBlocks'] ) ) {
-				return true;
+			if ( ! $ticked ) {
+				return false;
 			}
 		}
 
-		return false;
+		return true;
 	}
 
 	private function sanitize_form_ids( $ids ): array {
