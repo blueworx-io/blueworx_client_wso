@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Entries up to 1.10.2 were carried over from `readme.txt`, which stays as the
 WordPress-facing copy of the same history.
 
+## 1.23.1
+
+- The Appraisals page (/appraisals/) now follows the Figma design more closely, on desktop and phone. Headings are smaller (the opening statement heading is 34px, not 44px, and the other large headings and figures shrink in proportion). The hero's breadcrumb stays at the top and its words sit at the bottom; on a phone the dark wash over the hero photo is now heavy only behind the words and thins towards the top, so the photo shows. On desktop the blue phrase of the opening statement starts its own line. The yellow stripe on the face to face photo is gone.
+- These changes are loaded only on the page with the slug `appraisals`; Event Management, Workshops and every other page keep their look. The video panel and stats band below "Also from WSO" are site-wide and untouched.
+- The page lock copy was compared with the foundation's `page-lock/` and already matches it exactly (shared page lock 1.0.1); nothing needed copying.
+
 ## 1.23.0
 
 - DataTalks Sync has a new "Sign-up forms" list. Tick the SureForms forms that should send their sign-ups to DataTalks (WSO marketing) and save: those forms are Active, the rest are Inactive and send nothing. Untick a form to take it off the Active list. Only forms with a required consent checkbox can be made Active. People who submit an Active form are added to DataTalks with the name and email from the form.

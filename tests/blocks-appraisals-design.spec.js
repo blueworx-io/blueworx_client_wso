@@ -1,0 +1,131 @@
+const { test, expect } = require('@playwright/test');
+const { createPageWithBlocks, deletePageBySlug, wpEval } = require('./helpers');
+
+// The Appraisals page as the Figma design draws it (file IaM3evRwHu0FvMJJq6J4OI, node 319:2693):
+// smaller headings, the hero words at the bottom, the blue phrase of the opening statement on its
+// own line, and no yellow stripe on the face to face photo. Only the page at /appraisals/ looks
+// like this; the other product pages keep their own look.
+
+const SLUG = 'appraisals';
+const OTHER = 'blocks-appraisals-design-other';
+
+// The Appraisals layout exactly as a new page starts from it.
+function layout() {
+  const b64 = wpEval(`echo base64_encode( BlueWorx_Blocks::layout_content( 'appraisals' ) );`).trim();
+  return Buffer.from(b64, 'base64').toString('utf8');
+}
+
+// Every colour stop's opacity in a computed gradient, in order.
+function stopAlphas(gradient) {
+  const stops = gradient.match(/rgba?\([^)]*\)|color\([^)]*\)/g) || [];
+  return stops.map((stop) => {
+    const slash = stop.match(/\/\s*([\d.]+)\s*\)$/);
+    if (slash) return Number(slash[1]);
+    const rgba = stop.match(/^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)$/);
+    return rgba ? Number(rgba[1]) : 1;
+  });
+}
+
+function pseudo(page, selector, which, property) {
+  return page.locator(selector).first().evaluate((el, [w, p]) => getComputedStyle(el, w)[p], [which, property]);
+}
+
+function fontSize(page, selector) {
+  return page.locator(selector).first().evaluate((el) => getComputedStyle(el).fontSize);
+}
+
+test.describe('Appraisals page matches the Figma design', () => {
+  test.beforeAll(() => {
+    createPageWithBlocks(SLUG, 'Appraisals', layout());
+    createPageWithBlocks(OTHER, 'Not the Appraisals page', layout());
+  });
+
+  test.afterAll(() => {
+    deletePageBySlug(SLUG);
+    deletePageBySlug(OTHER);
+  });
+
+  test('desktop: headings are the size the design draws', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/${SLUG}/`);
+    expect(await fontSize(page, '.wso-statement__heading')).toBe('34px');
+    expect(await fontSize(page, '.wso-options__heading')).toBe('34px');
+    expect(await fontSize(page, '.wso-cta__heading')).toBe('34px');
+  });
+
+  test('phone: headings are the size the design draws', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto(`/${SLUG}/`);
+    expect(await fontSize(page, '.wso-statement__heading')).toBe('22px');
+    expect(await fontSize(page, '.wso-hero__heading')).toBe('26px');
+  });
+
+  test('desktop: the hero words sit at the bottom of the hero', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/${SLUG}/`);
+    const hero = await page.locator('.wso-hero').boundingBox();
+    const button = await page.locator('.wso-hero__buttons').boundingBox();
+    const breadcrumb = await page.locator('.wso-hero__breadcrumb').boundingBox();
+    // The buttons end one padding above the bottom edge; the breadcrumb stays at the top.
+    expect(hero.y + hero.height - (button.y + button.height)).toBeLessThan(100);
+    expect(breadcrumb.y - hero.y).toBeLessThan(100);
+  });
+
+  test('phone: the hero words sit at the bottom and the photo is no longer almost black', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto(`/${SLUG}/`);
+    const hero = await page.locator('.wso-hero').boundingBox();
+    const button = await page.locator('.wso-hero__buttons').boundingBox();
+    expect(hero.y + hero.height - (button.y + button.height)).toBeLessThan(100);
+    const alphas = stopAlphas(await pseudo(page, '.wso-hero', '::before', 'backgroundImage'));
+    expect(alphas.length).toBeGreaterThan(1);
+    // Dark behind the words at the bottom, clear enough at the top for the photo to show.
+    expect(Math.max(...alphas)).toBeGreaterThan(0.85);
+    expect(Math.min(...alphas)).toBeLessThan(0.4);
+  });
+
+  test('desktop: the blue phrase of the opening statement starts its own line', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/${SLUG}/`);
+    // Where the words before the blue phrase end, and where the blue phrase begins.
+    const { before, blueTop } = await page.locator('.wso-statement__heading').evaluate((el) => {
+      const blue = el.querySelector('strong');
+      const text = blue.previousSibling;
+      const range = document.createRange();
+      range.setStart(text, text.length - 1);
+      range.setEnd(text, text.length);
+      return { before: range.getBoundingClientRect().bottom, blueTop: blue.getClientRects()[0].top };
+    });
+    expect(blueTop).toBeGreaterThanOrEqual(before - 1);
+  });
+
+  test('phone: the blue phrase still runs on in the heading', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto(`/${SLUG}/`);
+    expect(await page.locator('.wso-statement__heading strong').evaluate((el) => getComputedStyle(el).display)).toBe('inline');
+  });
+
+  test('desktop: the face to face photo has no yellow stripe, only the blue panel', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/${SLUG}/`);
+    const stripe = await pseudo(page, '.wso-options__media', '::before', 'content');
+    const stripeShown = await pseudo(page, '.wso-options__media', '::before', 'display');
+    expect(stripe === 'none' || stripeShown === 'none').toBe(true);
+    expect(await pseudo(page, '.wso-options__media', '::after', 'backgroundImage')).toContain('linear-gradient');
+  });
+
+  test('a page that is not the Appraisals page keeps the shared sizes and look', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/${OTHER}/`);
+    expect(await fontSize(page, '.wso-statement__heading')).toBe('44px');
+    expect(await page.locator('.wso-statement__heading strong').evaluate((el) => getComputedStyle(el).display)).toBe('inline');
+    expect(await pseudo(page, '.wso-options__media', '::before', 'display')).toBe('block');
+  });
+
+  test('no sideways scrolling on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto(`/${SLUG}/`);
+    const wider = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+    expect(wider).toBe(false);
+  });
+});

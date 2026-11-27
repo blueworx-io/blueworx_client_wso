@@ -1,0 +1,69 @@
+/*
+ * The Appraisals page as the Figma design draws it (file IaM3evRwHu0FvMJJq6J4OI, node 319:2693).
+ * Loaded only on that page (see BlueWorx_Blocks::enqueue_page_design()), so the other product pages
+ * keep their own look. Each rule starts "html body" so it outranks the blocks' own rules whichever
+ * stylesheet is printed last. Colours, fonts and spacing stay the shared names; only what the design
+ * draws differently is here.
+ */
+
+/* Headings and large figures, smaller than the shared sizes (the design sets the intro heading at 34px, not 44px). */
+html body [class*="wp-block-wso-section-"] {
+	--text-xl: 20px;
+	--text-2xl: 22px;
+	--text-stat: 49px;
+	--text-stat-label: 19px;
+	--text-title: 25px;
+	--text-price: 28px;
+	--text-heading: 34px;
+	--text-heading-lg: 37px;
+	--text-hero: 43px;
+	--text-display: 74px;
+	--text-intro-heading: 31px;
+	--text-quote: 28px;
+	--text-quote-mark: 93px;
+	--text-heading-mobile: 22px;
+	--text-heading-lg-mobile: 26px;
+	--text-hero-mobile: 26px;
+	--text-display-mobile: 56px;
+	--text-title-mobile: 20px;
+}
+
+/* The hero: the breadcrumb stays at the top and the words sit at the bottom, on a phone as well. */
+html body .wso-section.wso-hero {
+	align-items: stretch;
+}
+
+html body .wso-section .wso-hero__inner {
+	display: flex;
+	flex-direction: column;
+	justify-content: flex-end;
+}
+
+html body .wso-section .wso-hero__breadcrumb {
+	margin: 0 0 auto;
+	padding-bottom: var(--space-4);
+}
+
+/* On a phone the words are at the bottom, so the wash is heavy there and thins towards the top, letting the photo show. */
+@media (max-width: 782px) {
+	html body .wso-section.wso-hero::before {
+		background: linear-gradient(
+			to top,
+			color-mix(in srgb, var(--color-ink) 94%, transparent),
+			color-mix(in srgb, var(--color-ink) 75%, transparent) 50%,
+			color-mix(in srgb, var(--color-ink) 10%, transparent)
+		);
+	}
+}
+
+/* The blue phrase of the opening statement starts its own line; on a phone it runs on. */
+@media (min-width: 783px) {
+	html body .wso-section .wso-statement__heading :is(strong, b) {
+		display: block;
+	}
+}
+
+/* The face to face photo has only the blue panel on its right edge, no yellow stripe. */
+html body .wso-section .wso-options__media::before {
+	display: none;
+}
