@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Entries up to 1.10.2 were carried over from `readme.txt`, which stays as the
 WordPress-facing copy of the same history.
 
+## 1.23.2
+
+- Event Management design: a preview now shows the smaller text when the unsaved change being previewed is the Event Management layout (and the normal size when it is not), because the page is judged by the content being previewed rather than the last saved copy.
+- Editor: the check for the Event Management layout now runs once for each change to the page instead of once for every section.
+- Test: a page saved by the previous layout (its own intro wording) is now checked to still get the design.
+
 ## 1.23.1
 
 - Event Management page, checked again against its Figma design. Text on every section is a fifth smaller (the sections draw themselves smaller on any page holding the proof and steps sections, so pages already made from the layout get it too and nothing in the editor can switch it; the sizes are in `assets/theme-names.css`, and nothing is smaller than 12px). The editor preview matches. A page made before this version keeps its old intro wording: change the blue words in the editor.

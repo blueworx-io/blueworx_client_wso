@@ -18,8 +18,10 @@
 	// data attribute. On the page the server marks them; here the editor marks them the same way, so the preview
 	// matches. A page is that page when it holds both the proof and the steps section, at any depth (a Group
 	// around a section still counts, as on the page).
+	var eventPageChecks = 0;
 	function holdsBlocks( blocks, wanted ) {
 		var found = {};
+		eventPageChecks++;
 		( function walk( list ) {
 			list.forEach( function ( b ) {
 				found[ b.name ] = true;
@@ -29,13 +31,25 @@
 		return wanted.every( function ( name ) { return found[ name ]; } );
 	}
 
+	// Every section asks whether the page is the Event Management page, on every editor update. The list of blocks
+	// is the same object until something changes, so the answer is worked out once per update and shared.
+	var lastBlocks = null;
+	var lastAnswer = false;
+	function pageHoldsEventSections( blocks ) {
+		if ( blocks !== lastBlocks ) {
+			lastBlocks = blocks;
+			lastAnswer = holdsBlocks( blocks, [ 'wso/section-proof', 'wso/section-steps' ] );
+		}
+		return lastAnswer;
+	}
+
 	wp.hooks.addFilter(
 		'editor.BlockListBlock',
 		'blueworx-client-wso/small-text',
 		wp.compose.createHigherOrderComponent( function ( BlockListBlock ) {
 			return function ( props ) {
 				var isEventPage = wp.data.useSelect( function ( select ) {
-					return holdsBlocks( select( 'core/block-editor' ).getBlocks(), [ 'wso/section-proof', 'wso/section-steps' ] );
+					return pageHoldsEventSections( select( 'core/block-editor' ).getBlocks() );
 				}, [] );
 				if ( ! isEventPage || 0 !== String( props.name ).indexOf( 'wso/section-' ) ) {
 					return el( BlockListBlock, props );
@@ -369,6 +383,7 @@
 	}
 
 	window.wsoBlocks = {
+		eventPageChecks: function () { return eventPageChecks; },
 		listControl: listControl,
 		textListControl: textListControl,
 		pairListControl: pairListControl,

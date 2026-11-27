@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { createPageWithBlocks, deletePageBySlug, openEditor, wpEval } = require('./helpers');
+const { blockMarkup, createPageWithBlocks, deletePageBySlug, openEditor, useAdminSession, wpEval } = require('./helpers');
 
 // The Event Management page against its Figma design (file IaM3evRwHu0FvMJJq6J4OI), desktop and phone:
 // text size, where the hero headline sits, the proof and steps photographs.
@@ -137,15 +137,59 @@ test.describe('Event Management page matches its Figma design', () => {
     }
   });
 
-  test('a page saved with the earlier layout (no styling setting at all) gets the design too', async ({ page }) => {
+  test('a page saved by the previous layout (its own intro wording, no styling setting) gets the design too', async ({ page }) => {
     const slug = 'blocks-em-figma-old';
-    const old = patternContent('wso/page-event-management');
-    createPageWithBlocks(slug, 'Old layout', old);
+    // The layout before this one saved the intro with the blue on the middle words, and nothing about text size.
+    const previous = patternContent('wso/page-event-management').replace(
+      /<!-- wp:wso\/section-statement [\s\S]*? \/-->/,
+      blockMarkup('wso/section-statement', {
+        eyebrow: 'What WSO does for you',
+        heading: 'A hassle-free, <strong>single-fee, turnkey solution</strong> for appointing referees — to make the process as seamless as possible.',
+        textOne: 'If you are running an event and are not sure which referees to use, WSO Event Management is an ideal solution.',
+        textTwo: 'WSO also works closely with many PSA Challenger Tour events.',
+      })
+    );
+    expect(previous).toContain('turnkey solution');
+    expect(previous).not.toContain('smallText');
+    createPageWithBlocks(slug, 'Old layout', previous);
     try {
       await page.setViewportSize(DESKTOP);
-      await page.goto(`/${slug}/`);
+      await page.goto('/' + slug + '/');
       expect(await px(page, '.wso-hero__heading', 'fontSize')).toBe('44.8px');
       expect(await page.locator('[data-wso-small-text]').count()).toBe(6);
+      // Its own wording is kept, and still draws in the new sizes.
+      await expect(page.locator('.wso-statement__heading strong')).toHaveText('single-fee, turnkey solution');
+      expect(await px(page, '.wso-statement__heading', 'fontSize')).toBe('35.2px');
+    } finally {
+      deletePageBySlug(slug);
+    }
+  });
+
+  test('a preview is judged by the content being previewed, not the last saved version', async ({ page }) => {
+    const slug = 'blocks-em-figma-preview';
+    const layout = patternContent('wso/page-event-management');
+    // The saved page is a plain hero; the unsaved change (an autosave, which is what Preview shows) is the Event Management layout.
+    const id = createPageWithBlocks(slug, 'Preview', '<!-- wp:wso/section-hero {"heading":"Hello"} /-->');
+    try {
+      // Save the layout as an autosave the way the editor does (the REST autosave), which hands back the Preview link.
+      await useAdminSession(page);
+      const nonce = (await (await page.request.get('/wp-admin/admin-ajax.php?action=rest-nonce')).text()).trim();
+      const saved = await page.request.post('/?rest_route=/wp/v2/pages/' + id + '/autosaves', {
+        headers: { 'X-WP-Nonce': nonce },
+        data: { content: layout, title: 'Preview' },
+      });
+      expect(saved.ok()).toBe(true);
+      const previewLink = (await saved.json()).preview_link;
+      expect(previewLink).toContain('preview_nonce');
+      await page.setViewportSize(DESKTOP);
+      await page.goto(previewLink);
+      expect(await px(page, '.wso-hero__heading', 'fontSize')).toBe('44.8px');
+      expect(await page.locator('[data-wso-small-text]').count()).toBe(6);
+      // The published page, saved version only, keeps the normal size.
+      await page.context().clearCookies();
+      await page.goto('/' + slug + '/');
+      expect(await px(page, '.wso-hero__heading', 'fontSize')).toBe('56px');
+      expect(await page.locator('[data-wso-small-text]').count()).toBe(0);
     } finally {
       deletePageBySlug(slug);
     }
@@ -172,6 +216,23 @@ test.describe('Event Management page matches its Figma design', () => {
     await expect(hero).toHaveAttribute('data-wso-small-text', 'true');
     await expect(canvas.locator('.wp-block-wso-section-statement').first()).toHaveAttribute('data-wso-small-text', 'true');
     expect(await hero.locator('.wso-hero__heading').evaluate((h) => getComputedStyle(h).fontSize)).toBe('44.8px');
+  });
+
+  test('the editor checks for the Event Management layout once per update, not once per block', async ({ page }) => {
+    await openEditor(page, SLUG);
+    const checks = () => page.evaluate(() => window.wsoBlocks.eventPageChecks());
+    // Let the editor settle after loading, then make one change.
+    await page.waitForTimeout(1000);
+    const before = await checks();
+    await page.evaluate(() => {
+      const first = wp.data.select('core/block-editor').getBlocks()[0];
+      wp.data.dispatch('core/block-editor').updateBlockAttributes(first.clientId, { heading: 'Changed once' });
+    });
+    await page.waitForTimeout(1000);
+    const after = await checks();
+    expect(after - before).toBe(1);
+    // The six sections on this page are all still marked.
+    expect(await page.frameLocator('iframe[name="editor-canvas"]').locator('[data-wso-small-text="true"]').count()).toBe(6);
   });
 
   test('Appraisals keeps its hero centred, not at the bottom', async ({ page }) => {
