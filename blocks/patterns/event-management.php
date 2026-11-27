@@ -9,10 +9,6 @@ defined( 'ABSPATH' ) || exit;
 
 $wso_images = BLUEWORX_CLIENT_WSO_URL . 'assets/images/products/';
 
-// Every section on this page uses the design's smaller text sizes (see assets/theme-names.css). The
-// setting has no control in the editor, so only this layout switches it on.
-$wso_scaled = array( 'smallText' => true );
-
 return BlueWorx_Blocks::block_markup(
 	'wso/section-hero',
 	array(
@@ -23,7 +19,7 @@ return BlueWorx_Blocks::block_markup(
 		'buttonUrl'   => '/contact/',
 		'imageUrl'    => $wso_images . 'hero.jpg',
 		'imageAlt'    => 'A referee officiating a squash match from the front row',
-	) + $wso_scaled
+	)
 ) . "\n\n" . BlueWorx_Blocks::block_markup(
 	'wso/section-statement',
 	array(
@@ -31,7 +27,7 @@ return BlueWorx_Blocks::block_markup(
 		'heading' => 'A hassle-free, single-fee, turnkey solution for appointing referees<br><strong>— to make the process as seamless as possible.</strong>',
 		'textOne' => 'If you are running an event and are not sure which referees to use because of their current level and activity, their availability, or the logistics around getting them to your event, WSO Event Management is an ideal solution.',
 		'textTwo' => 'WSO also works closely with many PSA Challenger Tour events, collaborating with you to appoint the best officiating team available for the event.',
-	) + $wso_scaled
+	)
 ) . "\n\n" . BlueWorx_Blocks::block_markup(
 	'wso/section-proof',
 	array(
@@ -41,7 +37,7 @@ return BlueWorx_Blocks::block_markup(
 		'statLabel' => 'events managed by WSO per season, on average',
 		'imageUrl'  => $wso_images . 'event-proof.jpg',
 		'imageAlt'  => 'A referee seated courtside watching a player during a match',
-	) + $wso_scaled
+	)
 ) . "\n\n" . BlueWorx_Blocks::block_markup(
 	'wso/section-steps',
 	array(
@@ -72,7 +68,7 @@ return BlueWorx_Blocks::block_markup(
 		),
 		'imageUrl' => $wso_images . 'event-steps.jpg',
 		'imageAlt' => 'Two players mid-rally on a glass court',
-	) + $wso_scaled
+	)
 ) . "\n\n" . BlueWorx_Blocks::block_markup(
 	'wso/section-cta',
 	array(
@@ -87,7 +83,7 @@ return BlueWorx_Blocks::block_markup(
 		'sideText'    => 'Tell us about your event and WSO will collaborate closely with you to appoint the best officiating team available.',
 		'buttonLabel' => 'REQUEST A QUOTE',
 		'buttonUrl'   => '/contact/',
-	) + $wso_scaled
+	)
 ) . "\n\n" . BlueWorx_Blocks::block_markup(
 	'wso/section-related',
 	array(
@@ -104,5 +100,5 @@ return BlueWorx_Blocks::block_markup(
 				'url'   => '/products/appraisals/',
 			),
 		),
-	) + $wso_scaled
+	)
 );

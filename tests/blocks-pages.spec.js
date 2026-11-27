@@ -272,10 +272,10 @@ test.describe('page specifics', () => {
 
   test('a call to action factor that wraps starts at the left edge, never with a "/"', async ({ page }) => {
     // The Event Management page's smaller text no longer wraps the factors at 375px, so this checks the
-    // wrapping rule on the same page at the normal text sizes.
+    // wrapping rule on the same page without its proof and steps sections, which draw it at the normal text sizes.
     const slug = 'blocks-page-em-wrap';
     deletePageBySlug(slug);
-    createPageWithBlocks(slug, 'EM wrap', patternContent('wso/page-event-management').replace(/,"smallText":true/g, ''));
+    createPageWithBlocks(slug, 'EM wrap', patternContent('wso/page-event-management').replace(/<!-- wp:wso\/section-(proof|steps) [^\n]*\/-->/g, ''));
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto(`/${slug}/`);
     const r = await page.evaluate(() => {

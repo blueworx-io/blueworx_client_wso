@@ -10,7 +10,7 @@ WordPress-facing copy of the same history.
 
 ## 1.22.1
 
-- Event Management page, checked again against its Figma design. Text on every section is a fifth smaller (a hidden setting on each section, switched on only by the page layout, with the smaller sizes in `assets/theme-names.css`; nothing is smaller than 12px). Pages already made from the layout need to be made again from it.
+- Event Management page, checked again against its Figma design. Text on every section is a fifth smaller (the sections draw themselves smaller on any page holding the proof and steps sections, so pages already made from the layout get it too and nothing in the editor can switch it; the sizes are in `assets/theme-names.css`, and nothing is smaller than 12px). The editor preview matches. A page made before this version keeps its old intro wording: change the blue words in the editor.
 - Intro: the blue part is now the closing line, "— to make the process as seamless as possible.", on its own line.
 - Intro highlight: the blue is the deeper blue on this page, so the closing line reads clearly on white.
 - Hero: on this page only, the headline, words and button sit at the bottom of the band, with the breadcrumb at the top.

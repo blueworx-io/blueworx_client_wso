@@ -63,8 +63,7 @@ class BlueWorx_Blocks {
 	public function __construct() {
 		add_action( 'init', array( $this, 'register' ) );
 		add_filter( 'register_block_type_args', array( $this, 'add_shared_styles' ), 10, 2 );
-		add_filter( 'register_block_type_args', array( $this, 'add_small_text_setting' ), 10, 2 );
-		add_filter( 'render_block', array( $this, 'mark_small_text' ), 10, 2 );
+		add_filter( 'render_block', array( $this, 'mark_event_page' ), 10, 2 );
 		add_action( 'wp_enqueue_scripts', array( $this, 'drop_unused_styles' ), 100 );
 		add_filter( 'hello_elementor_page_title', array( $this, 'hide_theme_page_title' ) );
 		add_action( 'wp_head', array( $this, 'print_title_swap_style' ), 20 );
@@ -95,7 +94,7 @@ class BlueWorx_Blocks {
 		wp_register_script(
 			'wso-blocks-editor',
 			$url . 'shared/editor.js',
-			array( 'wp-blocks', 'wp-block-editor', 'wp-components', 'wp-element', 'wp-i18n', 'wp-server-side-render' ),
+			array( 'wp-blocks', 'wp-block-editor', 'wp-components', 'wp-compose', 'wp-data', 'wp-element', 'wp-hooks', 'wp-i18n', 'wp-server-side-render' ),
 			$ver,
 			true
 		);
@@ -480,37 +479,37 @@ class BlueWorx_Blocks {
 	}
 
 	/**
-	 * Gives each section a hidden setting for the smaller text sizes of the Event Management design.
-	 * It has no control in the editor: only a page layout sets it, so a client login cannot switch it
-	 * from the block's settings the way it could an Additional CSS class.
+	 * Whether a page is the Event Management page. Its design uses smaller text, and the sections draw
+	 * themselves to match. The page is known by what it holds, the proof and steps sections only that
+	 * layout uses, not by a setting: nothing in the editor can switch it, and a page built from an earlier
+	 * version of the layout gets the design as well.
 	 *
-	 * @param array  $args       Block arguments.
-	 * @param string $block_type Block name.
-	 * @return array
+	 * @param int $post_id Page ID.
+	 * @return bool
 	 */
-	public function add_small_text_setting( array $args, string $block_type ): array {
-		if ( 0 === strpos( $block_type, 'wso/section-' ) ) {
-			$attributes              = isset( $args['attributes'] ) && is_array( $args['attributes'] ) ? $args['attributes'] : array();
-			$attributes['smallText'] = array(
-				'type'    => 'boolean',
-				'default' => false,
-			);
-			$args['attributes']      = $attributes;
+	public static function is_event_page( int $post_id ): bool {
+		static $known = array();
+		if ( ! isset( $known[ $post_id ] ) ) {
+			$post              = get_post( $post_id );
+			$known[ $post_id ] = $post instanceof WP_Post
+				&& false !== strpos( $post->post_content, '<!-- wp:wso/section-proof' )
+				&& false !== strpos( $post->post_content, '<!-- wp:wso/section-steps' );
 		}
 
-		return $args;
+		return $known[ $post_id ];
 	}
 
 	/**
-	 * Marks a section whose layout asked for it.
+	 * Marks each section on the Event Management page, for the smaller text sizes and the hero layout
+	 * its design asks for (see assets/theme-names.css).
 	 *
 	 * @param string $content Rendered block.
 	 * @param array  $block   Parsed block.
 	 * @return string
 	 */
-	public function mark_small_text( $content, $block ) {
+	public function mark_event_page( $content, $block ) {
 		$name = isset( $block['blockName'] ) && is_string( $block['blockName'] ) ? $block['blockName'] : '';
-		if ( 0 !== strpos( $name, 'wso/section-' ) || true !== ( $block['attrs']['smallText'] ?? false ) || '' === trim( (string) $content ) ) {
+		if ( 0 !== strpos( $name, 'wso/section-' ) || '' === trim( (string) $content ) || ! self::is_event_page( (int) get_the_ID() ) ) {
 			return $content;
 		}
 

@@ -14,6 +14,28 @@
 	// Any line ending PHP's line-ending match knows: CRLF, LF, CR, vertical tab, form feed, NEL, line and paragraph separators.
 	var LINE_ENDINGS = new RegExp( '\r\n|[\n\r\v\f' + String.fromCharCode( 0x85, 0x2028, 0x2029 ) + ']' );
 
+	// The Event Management page draws its sections with smaller text (assets/theme-names.css), marked by a
+	// data attribute. On the page the server marks them; here the editor marks them the same way, so the preview
+	// matches. A page is that page when it holds both the proof and the steps section.
+	wp.hooks.addFilter(
+		'editor.BlockListBlock',
+		'blueworx-client-wso/small-text',
+		wp.compose.createHigherOrderComponent( function ( BlockListBlock ) {
+			return function ( props ) {
+				var isEventPage = wp.data.useSelect( function ( select ) {
+					var names = select( 'core/block-editor' ).getBlocks().map( function ( b ) { return b.name; } );
+					return names.indexOf( 'wso/section-proof' ) !== -1 && names.indexOf( 'wso/section-steps' ) !== -1;
+				}, [] );
+				if ( ! isEventPage || 0 !== String( props.name ).indexOf( 'wso/section-' ) ) {
+					return el( BlockListBlock, props );
+				}
+				return el( BlockListBlock, Object.assign( {}, props, {
+					wrapperProps: Object.assign( {}, props.wrapperProps, { 'data-wso-small-text': 'true' } ),
+				} ) );
+			};
+		}, 'withSmallText' )
+	);
+
 	function isText( v ) { return typeof v === 'string' || typeof v === 'number'; }
 
 	// A list of words, from what is saved: a list, or (on a page saved before lists existed) one text with an

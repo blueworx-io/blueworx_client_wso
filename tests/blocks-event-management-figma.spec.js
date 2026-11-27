@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { createPageWithBlocks, deletePageBySlug, wpEval } = require('./helpers');
+const { createPageWithBlocks, deletePageBySlug, openEditor, wpEval } = require('./helpers');
 
 // The Event Management page against its Figma design (file IaM3evRwHu0FvMJJq6J4OI), desktop and phone:
 // text size, where the hero headline sits, the proof and steps photographs.
@@ -120,11 +120,12 @@ test.describe('Event Management page matches its Figma design', () => {
     });
   }
 
-  test('the smaller text comes from a setting only the layout sets, not an Additional CSS class', async ({ page }) => {
+  test('the smaller text follows the page, not anything typed on a section', async ({ page }) => {
+    // The layout carries no styling setting: a page is the Event Management page because it holds the proof and steps sections.
     const layout = patternContent('wso/page-event-management');
-    expect(layout).toContain('"smallText":true');
+    expect(layout).not.toContain('smallText');
     expect(layout).not.toContain('className');
-    // Typing the class by hand, as a client could, does not turn the smaller text on.
+    // A hero on its own page, even with the class typed by hand as a client could, keeps the normal size.
     const slug = 'blocks-em-figma-class';
     createPageWithBlocks(slug, 'Class only', '<!-- wp:wso/section-hero {"heading":"Hello","className":"wso-text-scaled"} /-->');
     try {
@@ -134,6 +135,28 @@ test.describe('Event Management page matches its Figma design', () => {
     } finally {
       deletePageBySlug(slug);
     }
+  });
+
+  test('a page saved with the earlier layout (no styling setting at all) gets the design too', async ({ page }) => {
+    const slug = 'blocks-em-figma-old';
+    const old = patternContent('wso/page-event-management');
+    createPageWithBlocks(slug, 'Old layout', old);
+    try {
+      await page.setViewportSize(DESKTOP);
+      await page.goto(`/${slug}/`);
+      expect(await px(page, '.wso-hero__heading', 'fontSize')).toBe('44.8px');
+      expect(await page.locator('[data-wso-small-text]').count()).toBe(6);
+    } finally {
+      deletePageBySlug(slug);
+    }
+  });
+
+  test('the editor preview matches the published page', async ({ page }) => {
+    const canvas = await openEditor(page, SLUG);
+    const hero = canvas.locator('.wp-block-wso-section-hero').first();
+    await expect(hero).toHaveAttribute('data-wso-small-text', 'true');
+    await expect(canvas.locator('.wp-block-wso-section-statement').first()).toHaveAttribute('data-wso-small-text', 'true');
+    expect(await hero.locator('.wso-hero__heading').evaluate((h) => getComputedStyle(h).fontSize)).toBe('44.8px');
   });
 
   test('Appraisals keeps its hero centred, not at the bottom', async ({ page }) => {
