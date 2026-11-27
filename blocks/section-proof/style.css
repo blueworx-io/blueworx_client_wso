@@ -1,6 +1,8 @@
 /* The proof section: a claim and a big number on the left, a photograph with a slanted blue and yellow edge on the right. */
 
 .wso-proof.wso-proof {
+	display: flex;
+	align-items: center;
 	min-height: var(--proof-height);
 	padding-block: var(--space-6);
 	overflow: hidden;
@@ -99,6 +101,12 @@
 
 /* Beside the text only where there is room for both; narrower than this the photograph sits under the text. */
 @media (max-width: 1200px) {
+	.wso-proof.wso-proof {
+		flex-direction: column;
+		align-items: stretch;
+		justify-content: center;
+	}
+
 	.wso-section .wso-proof__media {
 		position: relative;
 		width: 100%;
@@ -116,9 +124,26 @@
 	}
 }
 
-/* Phones: a shorter photograph under the text. */
+/* Phones: a shorter photograph under the text, edged along its top in blue, then yellow, as on a desktop. */
 @media (max-width: 782px) {
 	.wso-section .wso-proof__media {
 		height: var(--photo-height-mobile);
+	}
+
+	.wso-section .wso-proof__media::before,
+	.wso-section .wso-proof__media::after {
+		display: block;
+	}
+
+	.wso-section .wso-proof__media::before {
+		clip-path: none;
+	}
+
+	.wso-section .wso-proof__media::after {
+		clip-path: polygon(0 7%, 100% 3%, 100% 100%, 0 100%);
+	}
+
+	.wso-section .wso-proof__image {
+		clip-path: polygon(0 10%, 100% 6%, 100% 100%, 0 100%);
 	}
 }

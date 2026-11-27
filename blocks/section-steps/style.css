@@ -136,20 +136,14 @@
 	clip-path: polygon(15% 0, 18% 0, 0 100%);
 }
 
-/* The photograph fades into the dark band at its top and bottom. */
+/* The yellow stripe between the blue line and the photograph, running the same slant. */
 .wso-section .wso-steps__media::after {
 	content: "";
 	position: absolute;
 	inset: 0;
 	z-index: 2;
-	background: linear-gradient(
-		to bottom,
-		var(--color-dark),
-		color-mix(in srgb, var(--color-dark) 17.5%, transparent) 32.7%,
-		color-mix(in srgb, var(--color-dark) 17%, transparent) 66.3%,
-		var(--color-dark)
-	);
-	clip-path: polygon(18% 0, 100% 0, 100% 100%, 0 100%);
+	background: var(--color-accent);
+	clip-path: polygon(18% 0, 19.5% 0, 1.5% 100%, 0 100%);
 	pointer-events: none;
 }
 
@@ -161,7 +155,7 @@
 	height: 100%;
 	max-width: none;
 	object-fit: cover;
-	clip-path: polygon(18% 0, 100% 0, 100% 100%, 0 100%);
+	clip-path: polygon(19.5% 0, 100% 0, 100% 100%, 1.5% 100%);
 }
 
 @media (max-width: 782px) {
@@ -187,19 +181,27 @@
 		margin-top: var(--space-7);
 	}
 
-	.wso-section .wso-steps__media::before {
+	.wso-section .wso-steps__media::before,
+	.wso-section .wso-steps__media::after {
 		display: none;
 	}
 
-	.wso-section .wso-steps__image,
-	.wso-section .wso-steps__media::after {
+	.wso-section .wso-steps__image {
 		clip-path: none;
 	}
 }
 
-/* Phones: a shorter photograph under the steps. */
+/* Phones: a shorter photograph, running edge to edge above the heading and the steps. */
 @media (max-width: 782px) {
+	.wso-steps.wso-steps {
+		display: flex;
+		flex-direction: column;
+	}
+
 	.wso-section .wso-steps__media {
+		order: -1;
+		width: calc(100% + var(--space-5) * 2);
 		height: var(--photo-height-mobile);
+		margin: calc(var(--space-8) * -1) calc(var(--space-5) * -1) var(--space-7);
 	}
 }
