@@ -3,6 +3,7 @@ const { createPageWithBlocks, blockMarkup, deletePageBySlug, wpEval } = require(
 
 const SLUG = 'support-chat-test';
 const ROW_SLUG = 'support-chat-row-test';
+const CONSTRAINED_SLUG = 'support-chat-constrained-test';
 
 // Only the support_chat choice is changed by these tests; every other saved choice is left as it was.
 // What was saved for it (or that nothing was) is read before anything else, exactly as stored and
@@ -53,12 +54,18 @@ test.describe('Support chat', () => {
       'Support chat row test',
       '<!-- wp:group {"layout":{"type":"flex","flexWrap":"nowrap"}} --><div class="wp-block-group">' + blockMarkup('wso/support-chat') + '</div><!-- /wp:group -->'
     );
+    createPageWithBlocks(
+      CONSTRAINED_SLUG,
+      'Support chat constrained test',
+      '<!-- wp:group {"layout":{"type":"constrained","contentSize":"300px"}} --><div class="wp-block-group">' + blockMarkup('wso/support-chat') + '</div><!-- /wp:group -->'
+    );
     setChat(null);
   });
 
   test.afterAll(() => {
     deletePageBySlug(SLUG);
     deletePageBySlug(ROW_SLUG);
+    deletePageBySlug(CONSTRAINED_SLUG);
     if (saved !== null) {
       restoreSaved(saved);
     }
@@ -130,6 +137,18 @@ test.describe('Support chat', () => {
     const rowBox = await row.boundingBox();
     const box = await frame.boundingBox();
     expect(Math.round(box.width)).toBe(Math.round(rowBox.width));
+  });
+
+  test('the chat window is not held to the text width inside a Group with a narrow text column', async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 900 });
+    await page.goto(`/${CONSTRAINED_SLUG}/`);
+    const group = page.locator('.wp-block-group.is-layout-constrained:has(> .wp-block-wso-support-chat)');
+    const frame = page.locator('iframe.wso-support-chat__frame');
+    await expect(frame).toHaveCount(1);
+    const groupBox = await group.boundingBox();
+    const box = await frame.boundingBox();
+    expect(groupBox.width).toBeGreaterThan(400);
+    expect(Math.round(box.width)).toBe(Math.round(groupBox.width));
   });
 
   test('the tests cannot reach the live chat service', async ({ page }) => {
