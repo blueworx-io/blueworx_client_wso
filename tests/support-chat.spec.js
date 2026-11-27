@@ -2,10 +2,27 @@ const { test, expect } = require('@playwright/test');
 const { createPageWithBlocks, blockMarkup, deletePageBySlug, wpEval } = require('./helpers');
 
 const SLUG = 'support-chat-test';
+const ROW_SLUG = 'support-chat-row-test';
 
 // Only the support_chat choice is changed by these tests; every other saved choice is left as it was.
-// Its earlier state is read before anything else, and only that one choice is put back afterwards.
-let before = null; // null until read: if setup fails first, cleanup changes nothing.
+// What was saved for it (or that nothing was) is read before anything else, exactly as stored and
+// including its type, and put back exactly afterwards.
+let saved = null; // null until read: if setup fails first, cleanup changes nothing.
+function readSaved() {
+  return wpEval(
+    `$all = get_option( 'blueworx_labs_features', null );
+    $has = is_array( $all ) && array_key_exists( 'support_chat', $all );
+    echo base64_encode( serialize( array( 'option' => null !== $all, 'has' => $has, 'value' => $has ? $all['support_chat'] : null ) ) );`
+  ).trim();
+}
+function restoreSaved(encoded) {
+  wpEval(
+    `$s = unserialize( base64_decode( '${encoded}' ) );
+    $all = get_option( 'blueworx_labs_features', array() ); $all = is_array( $all ) ? $all : array();
+    if ( $s['has'] ) { $all['support_chat'] = $s['value']; } else { unset( $all['support_chat'] ); }
+    if ( ! $s['option'] && ! $all ) { delete_option( 'blueworx_labs_features' ); } else { update_option( 'blueworx_labs_features', $all ); }`
+  );
+}
 function setChat(value) {
   const php = value === null ? 'null' : "'" + value + "'";
   wpEval(
@@ -29,16 +46,21 @@ test.beforeEach(async ({ page }) => {
 
 test.describe('Support chat', () => {
   test.beforeAll(() => {
-    const stored = wpEval(`$f = get_option( 'blueworx_labs_features', array() ); echo ( is_array( $f ) && isset( $f['support_chat'] ) ) ? $f['support_chat'] : '-';`).trim();
-    before = stored === '-' ? 'default' : stored;
+    saved = readSaved();
     createPageWithBlocks(SLUG, 'Support chat test', blockMarkup('wso/support-chat'));
+    createPageWithBlocks(
+      ROW_SLUG,
+      'Support chat row test',
+      '<!-- wp:group {"layout":{"type":"flex","flexWrap":"nowrap"}} --><div class="wp-block-group">' + blockMarkup('wso/support-chat') + '</div><!-- /wp:group -->'
+    );
     setChat(null);
   });
 
   test.afterAll(() => {
     deletePageBySlug(SLUG);
-    if (before !== null) {
-      setChat(before === 'default' ? null : before);
+    deletePageBySlug(ROW_SLUG);
+    if (saved !== null) {
+      restoreSaved(saved);
     }
   });
 
@@ -97,6 +119,45 @@ test.describe('Support chat', () => {
     }
     await page.goto(`/${SLUG}/`);
     await expect(page.locator('iframe.wso-support-chat__frame')).toHaveAttribute('style', /border-radius:s*12px/);
+  });
+
+  test('the chat window stays full width inside a Row or Group', async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 900 });
+    await page.goto(`/${ROW_SLUG}/`);
+    const row = page.locator('.wp-block-group.is-layout-flex:has(> .wp-block-wso-support-chat)');
+    const frame = page.locator('iframe.wso-support-chat__frame');
+    await expect(frame).toHaveCount(1);
+    const rowBox = await row.boundingBox();
+    const box = await frame.boundingBox();
+    expect(Math.round(box.width)).toBe(Math.round(rowBox.width));
+  });
+
+  test('the tests cannot reach the live chat service', async ({ page }) => {
+    await page.goto('about:blank');
+    await page.unroute('https://handover.support/**');
+    // Out of the browser at the real address this would answer; here the connection must be refused.
+    const reached = await page.evaluate(() =>
+      fetch('https://handover.support/widget/v1mpQUvwYkpwcGZ8KA1N3mGA.js', { mode: 'no-cors' }).then(() => true, () => false)
+    );
+    expect(reached).toBe(false);
+  });
+
+  test('putting the setting back restores exactly what was saved, whatever its type', async () => {
+    const original = readSaved();
+    try {
+      wpEval("$f = get_option( 'blueworx_labs_features', array() ); $f = is_array( $f ) ? $f : array(); $f['support_chat'] = 1; update_option( 'blueworx_labs_features', $f );");
+      const withInt = readSaved();
+      setChat('0');
+      restoreSaved(withInt);
+      expect(readSaved()).toBe(withInt);
+      wpEval("$f = get_option( 'blueworx_labs_features', array() ); unset( $f['support_chat'] ); update_option( 'blueworx_labs_features', $f );");
+      const absent = readSaved();
+      setChat('1');
+      restoreSaved(absent);
+      expect(readSaved()).toBe(absent);
+    } finally {
+      restoreSaved(original);
+    }
   });
 
   test('the block is offered in the editor', async ({ page }) => {

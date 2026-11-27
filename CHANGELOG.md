@@ -11,7 +11,7 @@ WordPress-facing copy of the same history.
 ## 1.24.0
 
 - The Handover support chat button now shows on every page of the public site (not in wp-admin). The plugin loads Handover's chat script itself, so nothing is pasted into a page. It can be switched off on the BlueWorx Labs screen under Plugin functions, Frontend, "Support chat"; it is on by default.
-- New block "Support chat" (in the Widgets group) for the embedded chat window: full width, 640px tall, rounded corners, no border. The page it goes on is still to be confirmed with WSO. It is a plain block, so it can be placed on a locked page like the sections, and it works whether or not the chat button is switched on.
+- New block "Support chat" (in the Widgets group) for the embedded chat window: full width, 640px tall, rounded corners, no border. The page it goes on is still to be confirmed with WSO. It is a plain block, so it can be placed on a locked page like the sections, and it works whether or not the chat button is switched on. It also stays full width inside a Row or Group.
 - Nothing else on the site changes.
 
 ## 1.23.2
