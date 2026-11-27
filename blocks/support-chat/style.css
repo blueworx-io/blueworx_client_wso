@@ -1,4 +1,4 @@
-/* The support chat window: the full width of its place on the page, 640px tall, rounded, no border. */
+/* The support chat in the block editor only (the page draws the frame with its own inline style, see render.php). */
 
 .wso-support-chat {
 	width: 100%;

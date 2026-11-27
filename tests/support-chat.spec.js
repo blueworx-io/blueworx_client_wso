@@ -3,13 +3,14 @@ const { createPageWithBlocks, blockMarkup, deletePageBySlug, wpEval } = require(
 
 const SLUG = 'support-chat-test';
 
-// Only the support_chat choice is changed by these tests; every other saved choice is left as it was,
-// and the whole stored value is put back afterwards.
-let savedFeatures = '';
+// Only the support_chat choice is changed by these tests; every other saved choice is left as it was.
+// Its earlier state is read before anything else, and only that one choice is put back afterwards.
+let before = null; // null until read: if setup fails first, cleanup changes nothing.
 function setChat(value) {
+  const php = value === null ? 'null' : "'" + value + "'";
   wpEval(
     `$f = get_option( 'blueworx_labs_features', array() ); $f = is_array( $f ) ? $f : array();
-    if ( null === ${value === null ? 'null' : "'" + value + "'"} ) { unset( $f['support_chat'] ); } else { $f['support_chat'] = ${value === null ? 'null' : "'" + value + "'"}; }
+    if ( null === ${php} ) { unset( $f['support_chat'] ); } else { $f['support_chat'] = ${php}; }
     update_option( 'blueworx_labs_features', $f );`
   );
 }
@@ -28,14 +29,17 @@ test.beforeEach(async ({ page }) => {
 
 test.describe('Support chat', () => {
   test.beforeAll(() => {
+    const stored = wpEval(`$f = get_option( 'blueworx_labs_features', array() ); echo ( is_array( $f ) && isset( $f['support_chat'] ) ) ? $f['support_chat'] : '-';`).trim();
+    before = stored === '-' ? 'default' : stored;
     createPageWithBlocks(SLUG, 'Support chat test', blockMarkup('wso/support-chat'));
-    savedFeatures = wpEval(`echo base64_encode( serialize( get_option( 'blueworx_labs_features', null ) ) );`).trim();
     setChat(null);
   });
 
   test.afterAll(() => {
     deletePageBySlug(SLUG);
-    wpEval(`$v = unserialize( base64_decode( '${savedFeatures}' ) ); if ( null === $v ) { delete_option( 'blueworx_labs_features' ); } else { update_option( 'blueworx_labs_features', $v ); }`);
+    if (before !== null) {
+      setChat(before === 'default' ? null : before);
+    }
   });
 
   test('the chat button script loads on every page, asynchronously', async ({ page }) => {
@@ -86,11 +90,13 @@ test.describe('Support chat', () => {
     expect(style.border).toBe('0px');
   });
 
-  test('the block stylesheet loads only on a page that holds the block', async ({ page }) => {
-    await page.goto('/');
-    await expect(page.locator('link[href*="blocks/support-chat/style.css"]')).toHaveCount(0);
+  test('the chat block adds no stylesheet to the page, so the frame is right as it appears', async ({ page }) => {
+    for (const url of ['/', `/${SLUG}/`]) {
+      await page.goto(url);
+      await expect(page.locator('link[rel="stylesheet"][href*="blocks/support-chat/"]')).toHaveCount(0);
+    }
     await page.goto(`/${SLUG}/`);
-    await expect(page.locator('link[href*="blocks/support-chat/style.css"]')).toHaveCount(1);
+    await expect(page.locator('iframe.wso-support-chat__frame')).toHaveAttribute('style', /border-radius:s*12px/);
   });
 
   test('the block is offered in the editor', async ({ page }) => {

@@ -35,7 +35,11 @@ module.exports = defineConfig({
         // machine so no spec waits on the live service: the connection is refused at once. The
         // support chat spec answers these hosts itself.
         launchOptions: {
-          args: ['--host-resolver-rules=MAP handover.support 127.0.0.1, MAP *.handover.support 127.0.0.1'],
+          args: [
+            '--host-resolver-rules=MAP handover.support 127.0.0.1, MAP *.handover.support 127.0.0.1',
+            // A web proxy would otherwise carry these requests out to the live service.
+            '--proxy-bypass-list=handover.support;*.handover.support',
+          ],
         },
       },
     },
