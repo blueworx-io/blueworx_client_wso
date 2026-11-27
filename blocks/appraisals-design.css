@@ -74,23 +74,39 @@ html body .wso-section .wso-hero__breadcrumb {
 
 /*
  * On a phone the words are at the bottom, so the wash is heavy there and thins towards the top,
- * letting the photo show. A second, short wash across the very top, heavy enough for the breadcrumb's
- * grey links to keep 4.5:1 contrast even over a white photo, fades out just below the breadcrumb.
+ * letting the photo show. The breadcrumb carries its own backing, as wide as the hero and as tall as
+ * the breadcrumb however many rows it wraps to: heavy enough for its grey links to keep 4.5:1 contrast
+ * even over a white photo, and fading out just below the last row.
  */
 @media (max-width: 782px) {
 	html body .wso-section.wso-hero::before {
 		background: linear-gradient(
-			to bottom,
-			color-mix(in srgb, var(--color-ink) 85%, transparent),
-			color-mix(in srgb, var(--color-ink) 85%, transparent) 100px,
-			transparent 170px
-		),
-		linear-gradient(
 			to top,
 			color-mix(in srgb, var(--color-ink) 94%, transparent),
 			color-mix(in srgb, var(--color-ink) 72%, transparent) 50%,
 			transparent
 		);
+	}
+
+	html body .wso-section .wso-hero__breadcrumb {
+		position: relative;
+		isolation: isolate;
+	}
+
+	html body .wso-section .wso-hero__breadcrumb::before {
+		content: "";
+		position: absolute;
+		z-index: -1;
+		top: calc(-1 * var(--space-8));
+		right: -100vw;
+		bottom: calc(-1 * var(--space-6));
+		left: -100vw;
+		background: linear-gradient(
+			to bottom,
+			color-mix(in srgb, var(--color-ink) 85%, transparent) calc(100% - var(--space-6) - var(--space-4)),
+			transparent
+		);
+		pointer-events: none;
 	}
 
 	/* The breadcrumb's links are the lighter of the theme's two soft greys, for contrast over the photo. */
