@@ -59,3 +59,38 @@
 	--text-step-title: 22px;
 	--text-addon-title: 20px;
 }
+
+/*
+ * The Event Management design is drawn with text a fifth smaller than the sizes above (Figma file
+ * IaM3evRwHu0FvMJJq6J4OI). A section on that page is marked data-wso-small-text (the page holds the proof and steps sections; see
+ * BlueWorx_Blocks::is_event_page()), which swaps in
+ * the smaller sizes. The smallest are held at 12px so phone text stays readable.
+ */
+.wso-section[data-wso-small-text] {
+	--text-xs: 12px;
+	--text-sm: 12px;
+	--text-base: 12px;
+	--text-md: 12.8px;
+	--text-lg: 13.6px;
+	--text-intro: 14.4px;
+	--text-xl: 20.8px;
+	--text-stat: 51.2px;
+	--text-2xl: 22.4px;
+	--text-heading: 35.2px;
+	--text-hero: 44.8px;
+	--text-display: 76.8px;
+	--text-heading-lg: 38.4px;
+	--text-stat-label: 19.2px;
+	--text-title: 25.6px;
+	--text-price: 28.8px;
+	--text-hero-mobile: 27.2px;
+	--text-heading-mobile: 22.4px;
+	--text-heading-lg-mobile: 27.2px;
+	--text-display-mobile: 57.6px;
+	--text-title-mobile: 20.8px;
+	--text-intro-heading: 32px;
+	--text-quote: 28.8px;
+	--text-quote-mark: 96px;
+	--text-step-title: 17.6px;
+	--text-addon-title: 16px;
+}

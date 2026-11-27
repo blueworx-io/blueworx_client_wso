@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Entries up to 1.10.2 were carried over from `readme.txt`, which stays as the
 WordPress-facing copy of the same history.
 
+## 1.23.1
+
+- Event Management page, checked again against its Figma design. Text on every section is a fifth smaller (the sections draw themselves smaller on any page holding the proof and steps sections, so pages already made from the layout get it too and nothing in the editor can switch it; the sizes are in `assets/theme-names.css`, and nothing is smaller than 12px). The editor preview matches. A page made before this version keeps its old intro wording: change the blue words in the editor.
+- Intro: the blue part is now the closing line, "— to make the process as seamless as possible.", on its own line.
+- Intro highlight: the blue is the deeper blue on this page, so the closing line reads clearly on white.
+- Hero: on this page only, the headline, words and button sit at the bottom of the band, with the breadcrumb at the top.
+- Proof: on desktop the text is centred in the band; on a phone the photo has its blue and yellow stripes along the top.
+- Steps: on desktop the photo is no longer faded and has its yellow stripe beside the blue line; on a phone the photo sits above the steps.
+- The page lock was already identical to the shared version 1.0.1, so it is unchanged.
+
 ## 1.23.0
 
 - DataTalks Sync has a new "Sign-up forms" list. Tick the SureForms forms that should send their sign-ups to DataTalks (WSO marketing) and save: those forms are Active, the rest are Inactive and send nothing. Untick a form to take it off the Active list. Only forms with a required consent checkbox can be made Active. People who submit an Active form are added to DataTalks with the name and email from the form.

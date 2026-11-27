@@ -81,15 +81,11 @@ test.describe('Photo shading', () => {
     }
   });
 
-  test('the steps photo is shaded dark at the top and bottom', async ({ page }) => {
+  test('the steps photo is not faded, and has a yellow stripe beside its blue line', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`/${SLUG}/`);
-    const shade = await pseudo(page, '.wso-steps__media', '::after', 'backgroundImage');
-    expect(shade).toContain('linear-gradient');
-    const alphas = stopAlphas(shade);
-    expect(alphas[0]).toBe(1);
-    expect(alphas[alphas.length - 1]).toBe(1);
-    expect(Math.min(...alphas)).toBeLessThan(0.25);
+    expect(await pseudo(page, '.wso-steps__media', '::after', 'backgroundImage')).toBe('none');
+    expect(await pseudo(page, '.wso-steps__media', '::after', 'backgroundColor')).toBe(ACCENT);
   });
 
   test('the options photo has a yellow stripe beside its blue panel', async ({ page }) => {

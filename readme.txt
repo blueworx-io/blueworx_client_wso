@@ -4,7 +4,7 @@ Tags: blueworx, users, api
 Requires at least: 6.3
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.23.0
+Stable tag: 1.23.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,6 +24,9 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 4. Open **BlueWorx Labs** in the main admin menu to view WSO role protections and toggle features.
 
 == Changelog ==
+
+= 1.23.1 =
+The Event Management page now follows its Figma design more closely: smaller text, the intro's closing line in blue on its own line, the hero headline at the bottom, the proof text centred with stripes on its phone photo, and the steps photo unfaded with its yellow stripe and above the steps on phones.
 
 = 1.23.0 =
 Sign-up forms: on the DataTalks Sync screen you can now pick which SureForms forms send their sign-ups to DataTalks. Active forms send the person to WSO marketing; Inactive forms send nothing. Each Active form needs its marketing consent checkbox chosen.

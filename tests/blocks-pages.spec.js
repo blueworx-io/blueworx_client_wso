@@ -271,8 +271,13 @@ test.describe('page specifics', () => {
   });
 
   test('a call to action factor that wraps starts at the left edge, never with a "/"', async ({ page }) => {
+    // The Event Management page's smaller text no longer wraps the factors at 375px, so this checks the
+    // wrapping rule on the same page without its proof and steps sections, which draw it at the normal text sizes.
+    const slug = 'blocks-page-em-wrap';
+    deletePageBySlug(slug);
+    createPageWithBlocks(slug, 'EM wrap', patternContent('wso/page-event-management').replace(/<!-- wp:wso\/section-(proof|steps) [^\n]*\/-->/g, ''));
     await page.setViewportSize({ width: 375, height: 800 });
-    await page.goto(`/${EM}/`);
+    await page.goto(`/${slug}/`);
     const r = await page.evaluate(() => {
       const list = document.querySelector('.wso-cta__factors');
       const left = list.getBoundingClientRect().left;
@@ -304,6 +309,7 @@ test.describe('page specifics', () => {
     });
     // At 375px the three factors do not fit on one line, so the wrapping case is really exercised.
     expect(r.some((f) => f.wrapped)).toBe(true);
+    deletePageBySlug(slug);
   });
 
   test('photographs below the fold load lazily; the hero photograph loads first', async ({ page }) => {
@@ -339,7 +345,7 @@ test.describe('page specifics', () => {
       const title = el.closest('section').querySelector('.wso-related__title');
       return { tag: el.tagName, size: cs.fontSize, color: cs.color, weight: cs.fontWeight, titleTag: title.tagName };
     });
-    expect(r).toEqual({ tag: 'H2', size: '14px', color: 'rgb(35, 170, 255)', weight: '700', titleTag: 'H3' });
+    expect(r).toEqual({ tag: 'H2', size: '12px', color: 'rgb(35, 170, 255)', weight: '700', titleTag: 'H3' });
   });
 });
 
@@ -587,7 +593,8 @@ test.describe('the sections on a live site', () => {
           const cs = getComputedStyle(document.querySelector('.wso-hero__heading'));
           return { size: cs.fontSize, family: cs.fontFamily.split(',')[0].replace(/["']/g, '').trim() };
         });
-        expect(hero).toEqual({ size: '56px', family: 'Inter' });
+        // The Event Management page uses the design's smaller text sizes.
+        expect(hero).toEqual({ size: '44.8px', family: 'Inter' });
       } finally {
         loadEveryBlockStyle(false);
       }

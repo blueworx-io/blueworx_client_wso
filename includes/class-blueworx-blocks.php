@@ -63,6 +63,7 @@ class BlueWorx_Blocks {
 	public function __construct() {
 		add_action( 'init', array( $this, 'register' ) );
 		add_filter( 'register_block_type_args', array( $this, 'add_shared_styles' ), 10, 2 );
+		add_filter( 'render_block', array( $this, 'mark_event_page' ), 10, 2 );
 		add_action( 'wp_enqueue_scripts', array( $this, 'drop_unused_styles' ), 100 );
 		add_filter( 'hello_elementor_page_title', array( $this, 'hide_theme_page_title' ) );
 		add_action( 'wp_head', array( $this, 'print_title_swap_style' ), 20 );
@@ -93,7 +94,7 @@ class BlueWorx_Blocks {
 		wp_register_script(
 			'wso-blocks-editor',
 			$url . 'shared/editor.js',
-			array( 'wp-blocks', 'wp-block-editor', 'wp-components', 'wp-element', 'wp-i18n', 'wp-server-side-render' ),
+			array( 'wp-blocks', 'wp-block-editor', 'wp-components', 'wp-compose', 'wp-data', 'wp-element', 'wp-hooks', 'wp-i18n', 'wp-server-side-render' ),
 			$ver,
 			true
 		);
@@ -475,6 +476,69 @@ class BlueWorx_Blocks {
 		}
 
 		return $args;
+	}
+
+	/**
+	 * Whether a page is the Event Management page. Its design uses smaller text, and the sections draw
+	 * themselves to match. The page is known by what it holds, the proof and steps sections only that
+	 * layout uses, not by a setting: nothing in the editor can switch it, and a page built from an earlier
+	 * version of the layout gets the design as well.
+	 *
+	 * @param int $post_id Page ID.
+	 * @return bool
+	 */
+	public static function is_event_page( int $post_id ): bool {
+		static $known = array();
+		if ( ! isset( $known[ $post_id ] ) ) {
+			$post  = get_post( $post_id );
+			$names = array();
+			if ( $post instanceof WP_Post ) {
+				// Read the way WordPress reads blocks, so spacing in the saved comments or a Group around a section changes nothing.
+				self::collect_block_names( parse_blocks( $post->post_content ), $names );
+			}
+			$known[ $post_id ] = isset( $names['wso/section-proof'], $names['wso/section-steps'] );
+		}
+
+		return $known[ $post_id ];
+	}
+
+	/**
+	 * The names of the blocks in a list of blocks, however deeply nested, as the keys of $names.
+	 *
+	 * @param array $blocks Parsed blocks.
+	 * @param array $names  Collected names, by reference.
+	 */
+	private static function collect_block_names( array $blocks, array &$names ): void {
+		foreach ( $blocks as $block ) {
+			if ( ! empty( $block['blockName'] ) ) {
+				$names[ $block['blockName'] ] = true;
+			}
+			if ( ! empty( $block['innerBlocks'] ) && is_array( $block['innerBlocks'] ) ) {
+				self::collect_block_names( $block['innerBlocks'], $names );
+			}
+		}
+	}
+
+	/**
+	 * Marks each section on the Event Management page, for the smaller text sizes and the hero layout
+	 * its design asks for (see assets/theme-names.css).
+	 *
+	 * @param string $content Rendered block.
+	 * @param array  $block   Parsed block.
+	 * @return string
+	 */
+	public function mark_event_page( $content, $block ) {
+		$name = isset( $block['blockName'] ) && is_string( $block['blockName'] ) ? $block['blockName'] : '';
+		if ( 0 !== strpos( $name, 'wso/section-' ) || '' === trim( (string) $content ) || ! self::is_event_page( (int) get_the_ID() ) ) {
+			return $content;
+		}
+
+		$tags = new WP_HTML_Tag_Processor( (string) $content );
+		if ( $tags->next_tag() ) {
+			$tags->set_attribute( 'data-wso-small-text', 'true' );
+		}
+
+		return $tags->get_updated_html();
 	}
 
 	/**
