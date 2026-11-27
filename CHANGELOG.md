@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Entries up to 1.10.2 were carried over from `readme.txt`, which stays as the
 WordPress-facing copy of the same history.
 
+## 1.22.1
+
+- Event Management page, checked again against its Figma design. Text on every section is a fifth smaller (the sections on this page carry the class `wso-text-scaled`, set in the page layout, with the smaller sizes in `assets/theme-names.css`; nothing is smaller than 12px). Pages already made from the layout need the class added, or to be made again from the layout.
+- Hero: the headline, words and button sit at the bottom of the band, with the breadcrumb at the top.
+- Proof: on desktop the text is centred in the band; on a phone the photo has its blue and yellow stripes along the top.
+- Steps: on desktop the photo is no longer faded and has its yellow stripe beside the blue line; on a phone the photo sits above the steps.
+- The page lock was already identical to the shared version 1.0.1, so it is unchanged.
+
 ## 1.22.0
 
 - The plugin now finds and installs its own updates. When a new version is released on GitHub, WordPress installs it by itself within about twelve hours; nobody has to press Update. Other plugins' update settings are not touched. This first version has to be installed by hand once; every later one arrives on its own.

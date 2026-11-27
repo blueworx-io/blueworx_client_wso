@@ -1,0 +1,142 @@
+const { test, expect } = require('@playwright/test');
+const { createPageWithBlocks, deletePageBySlug, wpEval } = require('./helpers');
+
+// The Event Management page against its Figma design (file IaM3evRwHu0FvMJJq6J4OI), desktop and phone:
+// text size, where the hero headline sits, the proof and steps photographs.
+
+const SLUG = 'blocks-em-figma';
+const ACCENT = 'rgb(244, 231, 37)';
+const PRIMARY = 'rgb(35, 170, 255)';
+
+function patternContent(name) {
+  const b64 = wpEval(
+    `$p = WP_Block_Patterns_Registry::get_instance()->get_registered( ${JSON.stringify(name)} ); echo $p ? base64_encode( $p['content'] ) : '';`
+  ).trim();
+  if (!b64) throw new Error(`Pattern ${name} is not registered`);
+  return Buffer.from(b64, 'base64').toString('utf8');
+}
+
+const DESKTOP = { width: 1440, height: 900 };
+const PHONE = { width: 375, height: 800 };
+
+const px = (page, selector, property, pseudo) =>
+  page.locator(selector).first().evaluate((el, [p, w]) => getComputedStyle(el, w || null)[p], [property, pseudo]);
+
+const box = (page, selector) => page.locator(selector).first().evaluate((el) => {
+  const r = el.getBoundingClientRect();
+  return { top: r.top + window.scrollY, bottom: r.bottom + window.scrollY, left: r.left, right: r.right, height: r.height };
+});
+
+test.describe('Event Management page matches its Figma design', () => {
+  test.beforeAll(() => {
+    createPageWithBlocks(SLUG, 'EM figma', patternContent('wso/page-event-management'));
+  });
+  test.afterAll(() => deletePageBySlug(SLUG));
+
+  test.describe('text size (a fifth smaller than the first build)', () => {
+    test('desktop', async ({ page }) => {
+      await page.setViewportSize(DESKTOP);
+      await page.goto(`/${SLUG}/`);
+      expect(await px(page, '.wso-hero__heading', 'fontSize')).toBe('44.8px');
+      expect(await px(page, '.wso-hero__text', 'fontSize')).toBe('12.8px');
+      expect(await px(page, '.wso-statement__heading', 'fontSize')).toBe('35.2px');
+      expect(await px(page, '.wso-proof__heading', 'fontSize')).toBe('22.4px');
+      expect(await px(page, '.wso-proof__stat-value', 'fontSize')).toBe('51.2px');
+      expect(await px(page, '.wso-steps__heading', 'fontSize')).toBe('35.2px');
+    });
+
+    test('phone', async ({ page }) => {
+      await page.setViewportSize(PHONE);
+      await page.goto(`/${SLUG}/`);
+      expect(await px(page, '.wso-hero__heading', 'fontSize')).toBe('27.2px');
+      expect(await px(page, '.wso-statement__heading', 'fontSize')).toBe('22.4px');
+      expect(await px(page, '.wso-steps__heading', 'fontSize')).toBe('22.4px');
+    });
+
+    test('small print never goes below 12px', async ({ page }) => {
+      await page.setViewportSize(PHONE);
+      await page.goto(`/${SLUG}/`);
+      const smallest = await page.evaluate(() =>
+        Math.min(...[...document.querySelectorAll('.wso-section :is(p, li, a, span, h3)')]
+          .filter((el) => el.textContent.trim() && el.offsetParent)
+          .map((el) => parseFloat(getComputedStyle(el).fontSize)))
+      );
+      expect(smallest).toBeGreaterThanOrEqual(12);
+    });
+
+    test('a page not marked for it keeps the normal sizes', async ({ page }) => {
+      const slug = 'blocks-em-figma-other';
+      createPageWithBlocks(slug, 'Other', patternContent('wso/page-workshops'));
+      try {
+        await page.setViewportSize(DESKTOP);
+        await page.goto(`/${slug}/`);
+        expect(await px(page, '.wso-hero__heading', 'fontSize')).toBe('56px');
+      } finally {
+        deletePageBySlug(slug);
+      }
+    });
+  });
+
+  for (const [name, size] of [['desktop', DESKTOP], ['phone', PHONE]]) {
+    test(`hero: the headline sits at the bottom (${name})`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await page.goto(`/${SLUG}/`);
+      const hero = await box(page, '.wso-hero');
+      const button = await box(page, '.wso-hero__button');
+      const heading = await box(page, '.wso-hero__heading');
+      // The words and button end at the bottom padding of the band, not in its middle.
+      expect(hero.bottom - button.bottom).toBeLessThanOrEqual(80);
+      if (name === 'desktop') {
+        expect((heading.top + heading.bottom) / 2).toBeGreaterThan(hero.top + hero.height / 2);
+      }
+    });
+  }
+
+  test('hero: the breadcrumb stays at the top', async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    await page.goto(`/${SLUG}/`);
+    const hero = await box(page, '.wso-hero');
+    const crumb = await box(page, '.wso-hero__breadcrumb');
+    expect(crumb.top - hero.top).toBeLessThanOrEqual(80);
+  });
+
+  test('proof: on desktop the text is centred in the band', async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    await page.goto(`/${SLUG}/`);
+    const band = await box(page, '.wso-proof');
+    const inner = await box(page, '.wso-proof__inner');
+    expect(Math.abs((inner.top + inner.bottom) / 2 - (band.top + band.bottom) / 2)).toBeLessThanOrEqual(4);
+  });
+
+  test('proof: on a phone the photograph has its blue and yellow stripes', async ({ page }) => {
+    await page.setViewportSize(PHONE);
+    await page.goto(`/${SLUG}/`);
+    for (const [which, colour] of [['::before', PRIMARY], ['::after', ACCENT]]) {
+      expect(await px(page, '.wso-proof__media', 'display', which)).not.toBe('none');
+      expect(await px(page, '.wso-proof__media', 'backgroundColor', which)).toBe(colour);
+    }
+    expect(await px(page, '.wso-proof__image', 'clipPath')).not.toBe('none');
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+  });
+
+  test('steps: on desktop the photograph is not faded and has its yellow stripe', async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    await page.goto(`/${SLUG}/`);
+    expect(await px(page, '.wso-steps__media', 'backgroundImage', '::after')).toBe('none');
+    expect(await px(page, '.wso-steps__media', 'backgroundColor', '::after')).toBe(ACCENT);
+    expect(await px(page, '.wso-steps__media', 'backgroundColor', '::before')).toBe(PRIMARY);
+  });
+
+  test('steps: on a phone the photograph sits above the steps', async ({ page }) => {
+    await page.setViewportSize(PHONE);
+    await page.goto(`/${SLUG}/`);
+    const media = await box(page, '.wso-steps__media');
+    const list = await box(page, '.wso-steps__list');
+    const heading = await box(page, '.wso-steps__heading');
+    expect(media.bottom).toBeLessThanOrEqual(heading.top);
+    expect(media.bottom).toBeLessThanOrEqual(list.top);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+  });
+});
