@@ -495,6 +495,105 @@ test.describe('SureForms sign-ups to DataTalks', () => {
     }
   });
 
+  test('a sender other than WSO, or a refusal worded as a preference, does not qualify; privacy promises and brackets do not matter', () => {
+    for (const label of [
+      'I agree to receive WSO news from my club',
+      'I would prefer not to receive WSO marketing emails',
+      'WSO will never use my email for third-party marketing',
+    ]) {
+      expect(sendsWithLabel(label), label).toBe(false);
+    }
+    for (const label of [
+      'I agree to receive WSO news. WSO will never use my email for third-party marketing',
+      'I agree to receive emails (including offers) from WSO',
+    ]) {
+      expect(sendsWithLabel(label), label).toBe(true);
+    }
+  });
+
+  test('an Email field named with a trailing number is still read', () => {
+    setSettings([formA]);
+
+    const sent = submit(formA, { 'srfm-email-e1a2b3c4-0': 'numbered@example.test', [KEY.consent]: 'true' });
+    expect(sent).toHaveLength(1);
+    expect(sent[0].body.data.email).toBe('numbered@example.test');
+  });
+
+  test('an email supplied by a site filter takes only a tick from outside the repeater rows', () => {
+    const repeater = (inner) => `<!-- wp:srfm/repeater {"block_id":"9a9a9a9a","slug":"people","label":"People"} -->${inner}<!-- /wp:srfm/repeater -->`;
+    const R = 'srfm-repeater-9a9a9a9a-lbl-UGVvcGxl-people';
+    const id = createForm('Filtered email', [GDPR, repeater(block('input', { block_id: '41a2b3c4', slug: 'friend', label: 'Friend' }))].join(''));
+    PICK[id] = '91a2b3c4';
+    const filter = `add_filter( 'blueworx_datatalks_form_contact', function ( $contact ) {
+      $contact['email'] = 'filtered@example.test';
+      return $contact;
+    } );`;
+    try {
+      setSettings([id]);
+      expect(submit(id, { [R]: { 0: { [KEY.consent]: 'true' } } }, 'accepted', filter)).toHaveLength(0);
+      expect(submit(id, { [KEY.consent]: 'true', [R]: { 0: { 'srfm-input-41a2b3c4-lbl-RnJpZW5k-friend': 'x' } } }, 'accepted', filter)).toHaveLength(1);
+    } finally {
+      delete PICK[id];
+      wpEval(`wp_delete_post( ${id}, true );`);
+    }
+  });
+
+  test('a consent box in a group counts for the email beside the group in the same repeater row', () => {
+    const wrap = (name, attrs, inner) => `<!-- wp:${name} ${JSON.stringify(attrs)} -->${inner}<!-- /wp:${name} -->`;
+    const R = 'srfm-repeater-9a9a9a9a-lbl-UGVvcGxl-people';
+    const content = wrap('srfm/repeater', { block_id: '9a9a9a9a', slug: 'people', label: 'People' }, EMAIL + wrap('srfm/group', { block_id: '8a8a8a8a', slug: 'extras', label: 'Extras' }, GDPR));
+    const id = createForm('Grouped consent', content);
+    PICK[id] = '91a2b3c4';
+    try {
+      setSettings([id]);
+      const same = submit(id, { [R]: { 0: { [KEY.email]: 'grp@example.test', 'srfm-group-8a8a8a8a-lbl-RXh0cmFz-extras': { [KEY.consent]: 'true' } } } });
+      expect(same).toHaveLength(1);
+      expect(same[0].body.data.email).toBe('grp@example.test');
+      // The group's tick is in another row.
+      expect(
+        submit(id, { [R]: { 0: { [KEY.email]: 'grp@example.test' }, 1: { 'srfm-group-8a8a8a8a-lbl-RXh0cmFz-extras': { [KEY.consent]: 'true' } } } })
+      ).toHaveLength(0);
+    } finally {
+      delete PICK[id];
+      wpEval(`wp_delete_post( ${id}, true );`);
+    }
+  });
+
+  test('a custom block outside SureForms that shares the slug also makes it untrustworthy', () => {
+    const box = `<!-- wp:srfm/checkbox ${JSON.stringify({ slug: 'wso-ok', label: 'Send me WSO marketing', required: true })} /-->`;
+    const other = '<!-- wp:site/consent {"slug":"wso-ok"} /-->';
+    const id = createForm('Foreign twin', [EMAIL, box, other].join(''));
+    PICK[id] = 'slug:wso-ok';
+    const data = { [KEY.email]: 'foreign@example.test', 'wso-ok': 'on' };
+    try {
+      setSettings([id]);
+      expect(submit(id, data)).toHaveLength(0);
+      wpEval(`wp_set_current_user( 1 ); wp_update_post( array( 'ID' => ${id}, 'post_content' => wp_slash( ${JSON.stringify([EMAIL, box].join(''))} ) ) );`);
+      expect(submit(id, data)).toHaveLength(1);
+    } finally {
+      delete PICK[id];
+      wpEval(`wp_delete_post( ${id}, true );`);
+    }
+  });
+
+  test('a custom block ID that reads like a slug pick cannot stand in for the slug box', () => {
+    const offer = `add_filter( 'blueworx_datatalks_form_consent_fields', function ( $fields ) {
+      $fields[] = array( 'type' => 'srfm/custom-box', 'block_id' => 'slug:wso-ok', 'slug' => 'by-block', 'label' => 'Send me WSO marketing (block ID)', 'required' => true );
+      $fields[] = array( 'type' => 'srfm/custom-slug', 'slug' => 'wso-ok', 'label' => 'Send me WSO marketing (slug)', 'required' => true );
+      return $fields;
+    } );`;
+    const id = createForm('Lookalike ID', EMAIL);
+    PICK[id] = 'slug:wso-ok';
+    try {
+      setSettings([id]);
+      expect(submit(id, { [KEY.email]: 'look@example.test', 'srfm-custom-box-slug:wso-ok-lbl-eHg-by-block': 'true' }, 'accepted', offer)).toHaveLength(0);
+      expect(submit(id, { [KEY.email]: 'look@example.test', 'wso-ok': 'on' }, 'accepted', offer)).toHaveLength(1);
+    } finally {
+      delete PICK[id];
+      wpEval(`wp_delete_post( ${id}, true );`);
+    }
+  });
+
   test('a form is not sent when its consent box cannot be found in the submission', () => {
     setSettings([formA]);
     wpEval(`update_option( ${JSON.stringify(OPTION)}, array_merge( get_option( ${JSON.stringify(OPTION)} ), array( 'sureforms_consent' => array( ${formA} => 'gone0000' ) ) ) );`);
