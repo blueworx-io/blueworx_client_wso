@@ -517,6 +517,11 @@ test.describe('SureForms sign-ups to DataTalks', () => {
     const sent = submit(formA, { 'srfm-email-e1a2b3c4-0': 'numbered@example.test', [KEY.consent]: 'true' });
     expect(sent).toHaveLength(1);
     expect(sent[0].body.data.email).toBe('numbered@example.test');
+
+    // A numbered repeat is its own row: a tick from row 1 is not consent for the email in row 0.
+    expect(submit(formA, { 'srfm-email-e1a2b3c4-0': 'numbered@example.test', 'srfm-gdpr-91a2b3c4-1': 'true' })).toHaveLength(0);
+    expect(submit(formA, { 'srfm-email-e1a2b3c4-0': 'numbered@example.test', 'srfm-gdpr-91a2b3c4-0': 'true' })).toHaveLength(1);
+    expect(submit(formA, { 'srfm-email-e1a2b3c4-1': 'numbered@example.test', 'srfm-gdpr-91a2b3c4-1': 'true' })).toHaveLength(1);
   });
 
   test('an email supplied by a site filter takes only a tick from outside the repeater rows', () => {
@@ -723,6 +728,23 @@ test.describe('SureForms sign-ups to DataTalks', () => {
     for (const label of [
       'I agree to receive emails about upcoming events and ticket sales from WSO',
       'I would love to receive the WSO newsletter',
+    ]) {
+      expect(sendsWithLabel(label), label).toBe(true);
+    }
+  });
+
+  test('what the person agrees to must be the contact, and only WSO\'s own message has to be marketing', () => {
+    for (const label of [
+      'I accept the privacy policy, which explains how WSO will contact me about this form',
+      'I agree that WSO may contact me about my booking and my club may send me event invitations',
+      'WSO might email me about events',
+      'I do not agree to receive WSO news',
+    ]) {
+      expect(sendsWithLabel(label), label).toBe(false);
+    }
+    for (const label of [
+      'I agree to receive the WSO newsletter (we will never share your details)',
+      'I consent to WSO sending me marketing emails',
     ]) {
       expect(sendsWithLabel(label), label).toBe(true);
     }

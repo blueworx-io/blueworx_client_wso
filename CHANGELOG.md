@@ -29,6 +29,8 @@ WordPress-facing copy of the same history.
 - Each item of a list has its own sender: "newsletters from WSO and event invitations from my club" is an opt-in to WSO's newsletters.
 - A longer block ID that fits a submitted name wins over a shorter one, so "marketing-lbl-extra" is never read as the box "marketing".
 - When the same email is in more than one repeater row, a name is sent only if every one of those rows gives the same name; a first name from one row is never joined to a last name from another.
+- A repeater that submits flat numbered names (`…-0`, `…-1`) keeps each number as its own row, so a consent tick from row 1 never covers the email in row 0.
+- The person must agree to the contact itself: "I accept the privacy policy, which explains how WSO will contact me" is not an opt-in. Whether a message is a service message (a booking) or marketing is judged separately for WSO's own part of a sentence, "WSO might email me" is a prediction, not permission ("may" and "can" are), a promise in brackets ("we will never share your details") no longer cancels a clear opt-in, and "I consent to WSO sending me marketing emails" qualifies.
 
 ## 1.23.4
 
