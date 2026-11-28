@@ -8,10 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Entries up to 1.10.2 were carried over from `readme.txt`, which stays as the
 WordPress-facing copy of the same history.
 
-## 1.23.3
+## 1.23.4
 
 - Appraisals page, round 2 check against Figma. The page was taken through the full process again: text sizes, the hero words at the bottom, the blue phrase on its own line on desktop and the face to face photo with only its blue panel all match and are unchanged. One fix: on a phone the dark wash over the hero photo was still so heavy that the photo was close to black at the top. It is now light at the top and heavy only behind the words, and the breadcrumb carries its own strong dark backing, however many rows it wraps to, so its links keep 4.5:1 contrast even over a white photo. Tests now check that contrast and that the photo below the breadcrumb keeps about two thirds of its brightness. Desktop, Event Management and Workshops are untouched.
 - The page lock copy was compared again with the foundation's `page-lock/` at tag v1 and is already identical (shared page lock 1.0.1); nothing needed copying.
+
+## 1.23.3
+
+- Event Management design: a preview now shows the smaller text when the unsaved change being previewed is the Event Management layout (and the normal size when it is not), because the page is judged by the content being previewed rather than the last saved copy.
+- Editor: the check for the Event Management layout now runs once for each change to the page instead of once for every section.
+- Test: a page saved by the previous layout (its own intro wording) is now checked to still get the design.
 
 ## 1.23.2
 
