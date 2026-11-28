@@ -5,6 +5,8 @@ Requires at least: 6.3
 Tested up to: 7.0
 Requires PHP: 7.4
 Stable tag: 1.24.0
+
+Stable tag: 1.23.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -27,6 +29,12 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 
 = 1.24.0 =
 The Handover support chat button now shows on every page of the site, with an on/off switch on the BlueWorx Labs screen (Support chat). New Support chat block for the embedded chat window.
+
+= 1.23.4 =
+Appraisals page, round 2 check against Figma: on a phone the hero photo now shows through at the top instead of being almost black, and the words stay readable at the bottom. Everything else on the page matched the design and is unchanged; the other pages are unchanged. The small yellow label above the headline stays readable over a bright photo, and the dark fades behind it and the breadcrumb no longer dim the headline.
+
+= 1.23.3 =
+Event Management page: a preview now draws the page you are previewing, not the last saved copy, and the editor checks the layout once per change instead of once per section.
 
 = 1.23.2 =
 The Appraisals page now follows the Figma design more closely: text sizes nearer the design, the hero words at the bottom (and a lighter photo on phones), the blue phrase of the opening statement on its own line on desktop, and no yellow stripe on the face to face photo. Other pages are unchanged.

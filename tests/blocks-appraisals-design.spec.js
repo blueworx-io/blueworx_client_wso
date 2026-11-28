@@ -102,27 +102,25 @@ test.describe('Appraisals page matches the Figma design', () => {
     const hero = await page.locator('.wso-hero').boundingBox();
     const button = await page.locator('.wso-hero__buttons').boundingBox();
     expect(hero.y + hero.height - (button.y + button.height)).toBeLessThan(100);
-    // Two washes are laid over the photo: a short one across the top for the breadcrumb, and the main
-    // one running up from the bottom. The main one alone has to leave the photo showing at the top.
-    const layers = (await pseudo(page, '.wso-hero', '::before', 'backgroundImage')).split(/\),\s*(?=linear-gradient)/);
-    expect(layers.length).toBe(2);
-    const topWash = stopAlphas(layers[0]);
-    const mainWash = stopAlphas(layers[1]);
+    // Two washes are laid over the photo: the main one running up from the bottom, and a backing that
+    // belongs to the breadcrumb, so it follows the breadcrumb however many rows it wraps to.
+    const mainWash = stopAlphas(await pseudo(page, '.wso-hero', '::before', 'backgroundImage'));
+    const topWash = stopAlphas(await pseudo(page, '.wso-hero__breadcrumb', '::before', 'backgroundImage'));
     // Dark behind the words at the bottom, clear enough at the top for the photo to show.
     expect(Math.max(...mainWash)).toBeGreaterThan(0.85);
     expect(Math.min(...mainWash)).toBeLessThan(0.4);
-    // The top wash is heavy where the breadcrumb sits and gone by the time the photo is meant to show.
+    // The backing is heavy behind the breadcrumb and gone just below it.
     expect(topWash[0]).toBeGreaterThan(0.8);
     expect(topWash[topWash.length - 1]).toBe(0);
     // The breadcrumb link is a light grey on the dark wash.
     const link = await page.locator('.wso-hero__breadcrumb a').evaluate((el) => getComputedStyle(el).color);
     expect(link).toBe('rgb(207, 211, 226)');
 
-    // Both washes together, as drawn: a band of the photo just below the top wash keeps a good part of
+    // Both washes together, as drawn: the band of the photo straight below the breadcrumb keeps most of
     // its brightness compared with the same band with no wash at all, so it is not nearly black.
     const meanBrightness = async () => {
-      const box = await page.locator('.wso-hero').boundingBox();
-      const shot = await page.screenshot({ clip: { x: 0, y: box.y + 230, width: 375, height: 100 } });
+      const crumb = await page.locator('.wso-hero__breadcrumb').boundingBox();
+      const shot = await page.screenshot({ clip: { x: 0, y: crumb.y + crumb.height, width: 375, height: 50 } });
       return page.evaluate(async (b64) => {
         const img = new Image();
         img.src = `data:image/png;base64,${b64}`;
@@ -139,10 +137,138 @@ test.describe('Appraisals page matches the Figma design', () => {
       }, shot.toString('base64'));
     };
     const withWash = await meanBrightness();
-    await page.addStyleTag({ content: '.wso-hero::before { display: none !important; }' });
+    await page.addStyleTag({ content: '.wso-hero::before, .wso-hero__breadcrumb::before, .wso-hero__eyebrow::before { display: none !important; }' });
     const withoutWash = await meanBrightness();
     expect(withoutWash).toBeGreaterThan(0);
-    expect(withWash / withoutWash).toBeGreaterThan(0.3);
+    expect(withWash / withoutWash).toBeGreaterThan(0.65);
+  });
+
+  test('phone: every breadcrumb link keeps 4.5:1 contrast even over a white photo, wrapped to several rows', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto(`/${SLUG}/`);
+    // A long breadcrumb that wraps onto several rows.
+    await page.locator('.wso-hero__breadcrumb ol').evaluate((ol) => {
+      for (let i = 1; i <= 8; i += 1) {
+        const li = document.createElement('li');
+        li.innerHTML = `<a href="#">Section number ${i}</a>`;
+        ol.appendChild(li);
+      }
+    });
+    // A white photo is the worst case: hide the real one and the link text, then read what is behind each link.
+    await page.addStyleTag({ content: '.wso-hero { background: #fff !important; } .wso-hero__image { visibility: hidden !important; } .wso-hero__breadcrumb a { color: transparent !important; }' });
+    const links = page.locator('.wso-hero__breadcrumb a');
+    const count = await links.count();
+    expect(count).toBeGreaterThan(8);
+    const rows = new Set();
+    // The link colour, rgb(207, 211, 226).
+    const lin = (v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+    const linkLum = 0.2126 * lin(207) + 0.7152 * lin(211) + 0.0722 * lin(226);
+    for (let i = 0; i < count; i += 1) {
+      const box = await links.nth(i).boundingBox();
+      rows.add(Math.round(box.y));
+      const shot = await page.screenshot({ clip: { x: box.x, y: box.y, width: box.width, height: box.height } });
+      const lightest = await page.evaluate(async (b64) => {
+        const img = new Image();
+        img.src = `data:image/png;base64,${b64}`;
+        await img.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = img.width;
+        canvas.height = img.height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+        const l = (v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+        let max = 0;
+        for (let k = 0; k < data.length; k += 4) max = Math.max(max, 0.2126 * l(data[k]) + 0.7152 * l(data[k + 1]) + 0.0722 * l(data[k + 2]));
+        return max;
+      }, shot.toString('base64'));
+      expect((linkLum + 0.05) / (lightest + 0.05)).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(rows.size).toBeGreaterThanOrEqual(4);
+  });
+
+  test('phone: the yellow label above the headline keeps 4.5:1 contrast even over a white photo', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto(`/${SLUG}/`);
+    const label = page.locator('.wso-hero__eyebrow');
+    const color = await label.evaluate((el) => getComputedStyle(el).color);
+    const [r, g, b] = color.match(/[0-9.]+/g).map(Number);
+    const lin = (v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+    const labelLum = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+    // A white photo is the worst case: hide the real one and the label text, then read what is behind the label.
+    await page.addStyleTag({ content: '.wso-hero { background: #fff !important; } .wso-hero__image { visibility: hidden !important; } .wso-hero__eyebrow { color: transparent !important; }' });
+    const box = await label.boundingBox();
+    const shot = await page.screenshot({ clip: { x: box.x, y: box.y, width: box.width, height: box.height } });
+    const lightest = await page.evaluate(async (b64) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${b64}`;
+      await img.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = img.width;
+      canvas.height = img.height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      const l = (v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+      let max = 0;
+      for (let k = 0; k < data.length; k += 4) max = Math.max(max, 0.2126 * l(data[k]) + 0.7152 * l(data[k + 1]) + 0.0722 * l(data[k + 2]));
+      return max;
+    }, shot.toString('base64'));
+    expect((labelLum + 0.05) / (lightest + 0.05)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  for (const withLabel of [true, false]) test(`phone: the fades behind the breadcrumb and label darken only the photo, never the headline (${withLabel ? 'with' : 'without'} the label)`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto(`/${SLUG}/`);
+    // A long breadcrumb that wraps onto several rows, so it sits close to the headline.
+    await page.locator('.wso-hero__breadcrumb ol').evaluate((ol) => {
+      for (let i = 1; i <= 8; i += 1) {
+        const li = document.createElement('li');
+        li.innerHTML = `<a href="#">Section number ${i}</a>`;
+        ol.appendChild(li);
+      }
+    });
+    // Pure red words on a white hero with no photo and no main wash: only the two fades can change a letter.
+    await page.addStyleTag({ content: '.wso-hero { background: #fff !important; min-height: 0 !important; } .wso-hero__image, .wso-hero::before { display: none !important; } .wso-hero__heading, .wso-hero__heading * { color: #f00 !important; } .wso-hero__eyebrow, .wso-hero__breadcrumb a, .wso-hero__breadcrumb li { color: transparent !important; }' + (withLabel ? '' : ' .wso-hero__eyebrow { display: none !important; }') });
+    const box = await page.locator('.wso-hero__heading').boundingBox();
+    const above = await page.locator(withLabel ? '.wso-hero__eyebrow' : '.wso-hero__breadcrumb').boundingBox();
+    // The headline is close enough to the label (or the breadcrumb) for its fade to reach the headline's box.
+    expect(box.y - (above.y + above.height)).toBeLessThan(24);
+    const clip = { x: box.x, y: box.y, width: box.width, height: Math.min(box.height, 40) };
+    const withFades = await page.screenshot({ clip });
+    // The same words with both fades switched off are the reference for which pixels are inside a letter.
+    await page.addStyleTag({ content: '.wso-hero__breadcrumb::before, .wso-hero__eyebrow::before { display: none !important; }' });
+    const reference = await page.screenshot({ clip });
+    const dimmed = await page.evaluate(async ([a, r]) => {
+      const read = async (b64) => {
+        const img = new Image();
+        img.src = `data:image/png;base64,${b64}`;
+        await img.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = img.width;
+        canvas.height = img.height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        return ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      };
+      const drawn = await read(a);
+      const plain = await read(r);
+      let letters = 0;
+      let changed = 0;
+      for (let k = 0; k < plain.length; k += 4) {
+        // A pixel wholly inside a letter (the edges blend with the page behind, which is not the point here).
+        if (plain[k] > 245 && plain[k + 1] < 15 && plain[k + 2] < 15) {
+          letters += 1;
+          // However the fade tints it (darker, or towards the ink blue), it should still be the same red.
+          if (Math.abs(drawn[k] - plain[k]) > 20 || Math.abs(drawn[k + 1] - plain[k + 1]) > 20 || Math.abs(drawn[k + 2] - plain[k + 2]) > 20) changed += 1;
+        }
+      }
+      return { letters, changed };
+    }, [withFades.toString('base64'), reference.toString('base64')]);
+    // A fade painted over any part of the letters, even only the tops, would change many of their pixels
+    // (a handful of smoothed edge pixels is allowed).
+    expect(dimmed.letters).toBeGreaterThan(50);
+    expect(dimmed.changed).toBeLessThanOrEqual(dimmed.letters * 0.01);
   });
 
   test('desktop: the blue phrase of the opening statement starts its own line', async ({ page }) => {

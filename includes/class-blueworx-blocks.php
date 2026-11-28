@@ -513,24 +513,34 @@ class BlueWorx_Blocks {
 	 * Whether a page is the Event Management page. Its design uses smaller text, and the sections draw
 	 * themselves to match. The page is known by what it holds, the proof and steps sections only that
 	 * layout uses, not by a setting: nothing in the editor can switch it, and a page built from an earlier
-	 * version of the layout gets the design as well.
+	 * version of the layout gets the design as well. On a preview it is the previewed content that counts.
 	 *
 	 * @param int $post_id Page ID.
 	 * @return bool
 	 */
 	public static function is_event_page( int $post_id ): bool {
-		static $known = array();
-		if ( ! isset( $known[ $post_id ] ) ) {
-			$post  = get_post( $post_id );
-			$names = array();
-			if ( $post instanceof WP_Post ) {
-				// Read the way WordPress reads blocks, so spacing in the saved comments or a Group around a section changes nothing.
-				self::collect_block_names( parse_blocks( $post->post_content ), $names );
-			}
-			$known[ $post_id ] = isset( $names['wso/section-proof'], $names['wso/section-steps'] );
+		// A preview shows the autosave, which WordPress puts on the page being drawn (the global post); the
+		// copy fetched by ID is only the last saved version. So judge the post being drawn when it is this page.
+		$current = get_post();
+		$post    = ( $current instanceof WP_Post && $current->ID === $post_id ) ? $current : get_post( $post_id );
+		if ( ! $post instanceof WP_Post ) {
+			return false;
 		}
 
-		return $known[ $post_id ];
+		// The answer is kept with the content it was worked out from. Every section on the page asks, so an
+		// unchanged page is answered by one comparison, with no hashing or parsing; changed content (a preview) is read again.
+		static $known = array();
+		if ( ! isset( $known[ $post_id ] ) || $known[ $post_id ]['content'] !== $post->post_content ) {
+			$names = array();
+			// Read the way WordPress reads blocks, so spacing in the saved comments or a Group around a section changes nothing.
+			self::collect_block_names( parse_blocks( $post->post_content ), $names );
+			$known[ $post_id ] = array(
+				'content' => $post->post_content,
+				'result'  => isset( $names['wso/section-proof'], $names['wso/section-steps'] ),
+			);
+		}
+
+		return $known[ $post_id ]['result'];
 	}
 
 	/**

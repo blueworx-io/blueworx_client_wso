@@ -14,6 +14,18 @@ WordPress-facing copy of the same history.
 - New block "Support chat" (in the Widgets group) for the embedded chat window: full width, 640px tall, rounded corners, no border. The page it goes on is still to be confirmed with WSO. It is a plain block, so it can be placed on a locked page like the sections, and it works whether or not the chat button is switched on. It also stays full width inside a Row or Group, including a Group with a narrow text column.
 - Nothing else on the site changes.
 
+## 1.23.4
+
+- Appraisals page, round 2 check against Figma. The page was taken through the full process again: text sizes, the hero words at the bottom, the blue phrase on its own line on desktop and the face to face photo with only its blue panel all match and are unchanged. One fix: on a phone the dark wash over the hero photo was still so heavy that the photo was close to black at the top. It is now light at the top and heavy only behind the words, and the breadcrumb carries its own strong dark backing, however many rows it wraps to, so its links keep 4.5:1 contrast even over a white photo. Tests now check that contrast and that the photo below the breadcrumb keeps about two thirds of its brightness. Desktop, Event Management and Workshops are untouched.
+- The page lock copy was compared again with the foundation's `page-lock/` at tag v1 and is already identical (shared page lock 1.0.1); nothing needed copying.
+- Appraisals hero on a phone, review fixes: the small yellow label above the headline now has its own dark backing, so it keeps 4.5:1 contrast over a bright photo, and the fades behind the label and the breadcrumb sit behind all the hero words, so they darken only the photo and never the headline. Two new tests cover both.
+
+## 1.23.3
+
+- Event Management design: a preview now shows the smaller text when the unsaved change being previewed is the Event Management layout (and the normal size when it is not), because the page is judged by the content being previewed rather than the last saved copy.
+- Editor: the check for the Event Management layout now runs once for each change to the page instead of once for every section.
+- Test: a page saved by the previous layout (its own intro wording) is now checked to still get the design.
+
 ## 1.23.2
 
 - The Appraisals page (/appraisals/) now follows the Figma design more closely, on desktop and phone. Text sizes are estimates measured from screenshots of the design, set to the nearest of the theme's named sizes: the hero headline is 64px, the opening statement heading 34px, the "Book an appraisal" heading 48px, option titles 28px, body text 14px, card and list text 13px and eyebrow labels 13px (headings only on desktop; a phone keeps its current heading sizes). The hero's breadcrumb stays at the top and its words sit at the bottom; on a phone the dark wash over the hero photo is now heavy only behind the words and thins towards the top, so the photo shows. On desktop the blue phrase of the opening statement starts its own line. The yellow stripe on the face to face photo is gone.

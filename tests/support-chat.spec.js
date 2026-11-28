@@ -125,7 +125,7 @@ test.describe('Support chat', () => {
       await expect(page.locator('link[rel="stylesheet"][href*="blocks/support-chat/"]')).toHaveCount(0);
     }
     await page.goto(`/${SLUG}/`);
-    await expect(page.locator('iframe.wso-support-chat__frame')).toHaveAttribute('style', /border-radius:s*12px/);
+    await expect(page.locator('iframe.wso-support-chat__frame')).toHaveAttribute('style', /border-radius:\s*12px/);
   });
 
   test('the chat window stays full width inside a Row or Group', async ({ page }) => {
