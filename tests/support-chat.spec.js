@@ -161,6 +161,15 @@ test.describe('Support chat', () => {
     expect(reached).toBe(false);
   });
 
+  test('the chat hosts do not resolve at all in the test browser, so nothing can be served from them', async ({ page }) => {
+    await page.unroute('https://handover.support/**');
+    await page.unroute('https://wso.handover.support/**');
+    for (const url of ['https://handover.support/', 'https://wso.handover.support/?embed=1']) {
+      // Not "refused": the name must not resolve to anything, this machine included.
+      await expect(page.goto(url)).rejects.toThrow(/ERR_NAME_NOT_RESOLVED/);
+    }
+  });
+
   test('putting the setting back restores exactly what was saved, whatever its type', async () => {
     const original = readSaved();
     try {
