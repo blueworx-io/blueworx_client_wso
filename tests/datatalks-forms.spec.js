@@ -787,6 +787,23 @@ test.describe('SureForms sign-ups to DataTalks', () => {
       wpEval(`wp_delete_post( ${apart}, true ); wp_delete_post( ${together}, true );`);
     }
   });
+  test('a note or promise to the reader never cancels an opt-in, and permission has to come from WSO\'s own part', () => {
+    for (const label of [
+      'I would like to receive WSO newsletters (you can unsubscribe if you no longer wish to receive them)',
+      'I would like to receive WSO newsletters (we will not contact you more than once a month)',
+      'I accept the privacy policy, which explains how WSO uses my data, and wish to receive WSO newsletters',
+      'I accept the privacy policy, which explains how WSO uses my data, and subscribe to WSO news',
+    ]) {
+      expect(sendsWithLabel(label), label).toBe(true);
+    }
+    for (const label of [
+      "I'd like my club to send me offers, and WSO will email me event updates",
+      "I agree to receive WSO emails about my booking and my club's newsletter",
+      'I accept the privacy policy, which explains how we use your data, and when WSO may email me about events',
+    ]) {
+      expect(sendsWithLabel(label), label).toBe(false);
+    }
+  });
   test('each item of a list keeps its own sender', () => {
     expect(sendsWithLabel('I agree to receive newsletters from WSO and event invitations from my club')).toBe(true);
     expect(sendsWithLabel('I agree to receive newsletters from my club and event invitations from my sponsors')).toBe(false);
