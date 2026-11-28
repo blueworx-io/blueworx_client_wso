@@ -657,15 +657,31 @@ final class BlueWorx_DataTalks_Sync {
 
 		// The registrant's name comes only from a field labelled as a person's name
 		// ("Company name" is not one). Two fields for the same part: leave it blank.
-		$first_name = $this->name_part( $fields, $flat, array( 'first name', 'given name', 'forename' ), $rows );
-		$last_name  = $this->name_part( $fields, $flat, array( 'last name', 'surname', 'family name' ), $rows );
-		$full_name  = $this->name_part( $fields, $flat, array( 'name', 'full name', 'your name', 'contact name' ), $rows );
+		// An address in more than one repeater row could belong to either person: names are used only when every
+		// one of those rows gives the same name, so a first name from one row is never joined to a last name from another.
+		$names = array();
+		foreach ( empty( $rows ) ? array( array() ) : array_map(
+			static function ( string $row ): array {
+				return array( $row );
+			},
+			$rows
+		) as $from_rows ) {
+			$first_name = $this->name_part( $fields, $flat, array( 'first name', 'given name', 'forename' ), $from_rows );
+			$last_name  = $this->name_part( $fields, $flat, array( 'last name', 'surname', 'family name' ), $from_rows );
+			$full_name  = $this->name_part( $fields, $flat, array( 'name', 'full name', 'your name', 'contact name' ), $from_rows );
 
-		if ( $first_name === '' && $last_name === '' && $full_name !== '' ) {
-			$parts      = explode( ' ', $full_name, 2 );
-			$first_name = $parts[0];
-			$last_name  = $parts[1] ?? '';
+			if ( $first_name === '' && $last_name === '' && $full_name !== '' ) {
+				$parts      = explode( ' ', $full_name, 2 );
+				$first_name = $parts[0];
+				$last_name  = $parts[1] ?? '';
+			}
+
+			$names[ $first_name . "\n" . $last_name ] = array( $first_name, $last_name );
 		}
+		$names = 1 === count( $names ) ? reset( $names ) : array( '', '' );
+
+		$first_name = $names[0];
+		$last_name  = $names[1];
 
 		$contact = array(
 			'email'      => $email,
@@ -840,29 +856,34 @@ final class BlueWorx_DataTalks_Sync {
 	}
 
 	/**
+	 * Whether a submitted name starts with the block type and block ID, then ends or carries a label marker or a repeat number.
+	 */
+	private function name_has_block_id( string $name, string $type, string $block_id ): bool {
+		return 1 === preg_match( '/^srfm-' . preg_quote( $type, '/' ) . '-' . preg_quote( $block_id, '/' ) . '(?:-lbl-|-[0-9]+$|$)/', $name );
+	}
+
+	/**
 	 * Whether one part of a submitted key is the name of the given field.
 	 *
 	 * @param string $name   The part of the key.
 	 * @param array  $field  The field, as form_fields() returns it.
 	 * @param bool   $nested True when the part is below the top level, where a number is a row or list position.
-	 * @param array  $context Every field of the form: a number after a block ID is not a repeat of it when "<id>-<number>" is another field's own ID.
+	 * @param array  $context Every field of the form: a longer block ID that also fits the name beats a shorter one.
 	 */
 	private function name_is_field( string $name, array $field, bool $nested = false, array $context = array() ): bool {
 		$type = preg_replace( '#^srfm/#', '', (string) $field['type'] );
 
-		if ( $field['block_id'] !== '' && $type !== '' && preg_match( '/^srfm-' . preg_quote( $type, '/' ) . '-' . preg_quote( $field['block_id'], '/' ) . '(?:-lbl-|-(\d+)$|$)/', $name, $found ) ) {
-			if ( isset( $found[1] ) && '' !== $found[1] ) {
-				$other_id = strtolower( $field['block_id'] ) . '-' . $found[1];
-				foreach ( $context as $other ) {
-					if ( ( $other['type'] ?? '' ) === $field['type'] && strtolower( (string) ( $other['block_id'] ?? '' ) ) === $other_id ) {
-						return false;
-					}
+		if ( $field['block_id'] !== '' && $type !== '' && $this->name_has_block_id( $name, $type, $field['block_id'] ) ) {
+			// Another field's own, longer ID wins: "marketing-1" or "marketing-lbl-extra" is that field, not a repeat or label of "marketing".
+			foreach ( $context as $other ) {
+				$other_id = strtolower( (string) ( $other['block_id'] ?? '' ) );
+				if ( ( $other['type'] ?? '' ) === $field['type'] && $other_id !== $field['block_id'] && 0 === strpos( $other_id, $field['block_id'] . '-' ) && $this->name_has_block_id( $name, $type, $other_id ) ) {
+					return false;
 				}
 			}
 
 			return true;
 		}
-
 		// A SureForms name that carries a label marker is named by block ID, never by slug alone.
 		if ( strpos( $name, 'srfm-' ) === 0 && strpos( $name, '-lbl-' ) !== false ) {
 			return false;
@@ -1060,64 +1081,68 @@ final class BlueWorx_DataTalks_Sync {
 		// Somebody other than WSO named as the sender: "from my club", "by our sponsors".
 		$other = '/\b(?:from|by)\s+(?!(?:the\s+)?(?:' . $name . '|time to time|now on|e-?mail|text|sms|post|phone|letter)\b)/u';
 
-		// Permission has to be given: "agree", "consent", "would like", "yes", "subscribe", "keep me ..." and the like.
-		// "WSO will contact me to confirm my booking" says what to expect, not that the person agrees to marketing.
-		$grant = '/\b(?:agree[sd]?|accept(?:s|ed)?|accepte|consent[s]?|happy|willing|like|want|allow|permit|permission|authori[sz]e|yes|ok|okay|please|opt|subscribe|sign me up|keep me|add me|send me|stay in touch|keep in touch|oui|ja)\b/u';
-		// A booking, order or other service message is not marketing, unless marketing is named too.
-		$service   = '/\b(?:book|booking|bookings|booked|order|orders|registration|register|registered|confirm|confirmation|receipt|invoice|reminder|reminders|appointment|payment|ticket|tickets)\b/u';
-		$marketing = '/marketing|newsletter|promotion|offers|\bnews\b|updates?\b|mailing list/u';
-		$granted   = (bool) preg_match( $grant, $text );
+		// Permission has to be given, in the same statement: "agree", "consent", "would like", "would love", "yes", "subscribe", "keep me ..." and the like.
+		// "WSO will contact me to confirm my booking" says what to expect, not that the person agrees to marketing, and
+		// an agreement in another sentence ("I agree to the privacy policy.") does not carry over.
+		$grant = '/\b(?:agree[sd]?|accept(?:s|ed)?|accepte|consent[s]?|happy|willing|like|love|glad|keen|delighted|pleased|interested|want|allow|permit|permission|authori[sz]e|yes|ok|okay|please|opt|subscribe|sign me up|keep me|add me|send me|stay in touch|keep in touch|oui|ja)\b/u';
+		// A message about the person's own booking, order or payment is a service message, not marketing, unless marketing is named too.
+		$service   = '/\b(?:(?:my|your|the|a)\s+(?:booking|bookings|order|orders|registration|payment|payments|appointment|application|purchase|account)|booking|bookings|booked|confirm|confirms|confirmation|confirmations|receipt|receipts|invoice|invoices|reminder|reminders)\b/u';
+		$marketing = '/marketing|newsletter|promotion|offers|\bnews\b|mailing list|\bsales?\b|discounts?|invitations?/u';
 
-		// Each part of the wording on its own: a full stop, "but" or a new statement ends one ("and agree to...", ", I would like..."). A list ("newsletters and event invitations from WSO",
-		// "news, offers & events") stays whole, and so does a bracket: what is in it belongs to the part around it.
-		$starts  = "i|we|you|agree|accept|consent|confirm|understand|acknowledge|certify|have|am|do|don't|please|never|not|no|will|would|they|it|that|this";
-		$clauses = preg_split( '/[.;:!?\n–—]+| - |\b(?:but|while|whereas)\b|(?:,|&|\b(?:and|also|plus|or|as well as)\b)(?=\s*(?:' . $starts . ')\b)/u', str_replace( array( '(', ')' ), ' ', $text ) );
-		$optin   = false;
+		// Each statement on its own: a full stop, "but" or a new statement ends one ("and agree to...", ", I would like..."). A list ("newsletters and event invitations from WSO",
+		// "news, offers & events") stays in one statement, and so does a bracket: what is in it belongs to the part around it.
+		$starts     = "i|we|you|agree|accept|consent|confirm|understand|acknowledge|certify|have|am|do|don't|please|never|not|no|will|would|they|it|that|this";
+		$statements = preg_split( '/[.;:!?\n–—]+| - |\b(?:but|while|whereas)\b|(?:,|&|\b(?:and|also|plus|or|as well as)\b)(?=\s*(?:' . $starts . ')\b)/u', str_replace( array( '(', ')' ), ' ', $text ) );
+		$optin      = false;
 
-		foreach ( is_array( $clauses ) ? $clauses : array() as $clause ) {
-			$clause = trim( $clause );
+		foreach ( is_array( $statements ) ? $statements : array() as $statement ) {
+			$statement = trim( $statement );
 
-			if ( '' === $clause || ! preg_match( $intent, $clause ) ) {
+			if ( '' === $statement || ! preg_match( $intent, $statement ) ) {
 				continue;
 			}
 
-			// A part that refuses contact ends it, whoever it names.
-			if ( preg_match( $refuse, $clause ) ) {
+			// A statement that refuses contact ends it, whoever it names.
+			if ( preg_match( $refuse, $statement ) ) {
 				return false;
 			}
 
 			// Anything else that says "not" or "never" is a promise or a condition, not an opt-in.
-			if ( preg_match( $denied, $clause ) || preg_match( $other, $clause ) ) {
+			if ( preg_match( $denied, $statement ) ) {
 				continue;
 			}
 
 			// Contact about a booking or an order, with no marketing named, is not an opt-in.
-			if ( preg_match( $service, $clause ) && ! preg_match( $marketing, $clause ) ) {
+			if ( preg_match( $service, $statement ) && ! preg_match( $marketing, $statement ) ) {
 				continue;
 			}
 
 			// "WSO may email me ...": the wording itself gives permission.
-			if ( preg_match( '/' . $name . '\s+(?:may|can|could|might)\s+(?:[\p{L}\']+\s+){0,3}?(?:e-?mail|contact|message|text|call|write to|inform|notify|update|send|keep)\b/u', $clause ) ) {
-				$optin = true;
+			$modal = '/' . $name . '\s+(?:may|can|could|might)\s+(?:[\p{L}\']+\s+){0,3}?(?:e-?mail|contact|message|text|call|write to|inform|notify|update|send|keep)\b/u';
+
+			if ( ! preg_match( $grant, $statement ) && ! preg_match( $modal, $statement ) ) {
 				continue;
 			}
 
-			if ( ! $granted ) {
-				continue;
-			}
+			// Each item of a list has its own sender: "newsletters from WSO and event invitations from my club" is an opt-in to WSO's.
+			foreach ( preg_split( '/,|&|\b(?:and|also|plus|or|as well as)\b/u', $statement ) as $item ) {
+				if ( preg_match( $other, $item ) ) {
+					continue;
+				}
 
-			// WSO must be the sender, as in: from WSO, WSO marketing, WSO to email me, keep me posted on WSO, subscribe to WSO.
-			if (
-				preg_match( '/(?:from|by|de|du|d\')\s*(?:the\s+)?' . $name . '/u', $clause )
-				|| preg_match( '/' . $name . '(?:\'s)?\s+(?:marketing|newsletters?|news|offers|updates|promotions?|promotional|communications?|mailing list|e-?mails?|messages?)\b/u', $clause )
-				|| preg_match( '/' . $name . '\s+(?:to|will|would)\s+(?:[\p{L}\']+\s+){0,3}?(?:e-?mail|contact|message|text|call|write to|inform|notify|update|send|keep)\b/u', $clause )
-				|| preg_match( '/\b(?:keep|kept)\b.*\b(?:informed|posted|updated|up to date|in the loop)\b.*\b(?:about|on|of|with|by)\s+' . $name . '/u', $clause )
-				|| preg_match( '/(?:subscribe|sign me up|opt[- ]?in)\b.{0,30}\b(?:to|for|with)\s+' . $name . '/u', $clause )
-			) {
-				$optin = true;
+				// WSO must be the sender, as in: from WSO, WSO marketing, WSO to email me, keep me posted on WSO, subscribe to WSO.
+				if (
+					preg_match( '/(?:from|by|de|du|d\')\s*(?:the\s+)?' . $name . '/u', $item )
+					|| preg_match( '/' . $name . '(?:\'s)?\s+(?:marketing|newsletters?|news|offers|updates|promotions?|promotional|communications?|mailing list|e-?mails?|messages?)\b/u', $item )
+					|| preg_match( $modal, $item )
+					|| preg_match( '/' . $name . '\s+(?:to|will|would)\s+(?:[\p{L}\']+\s+){0,3}?(?:e-?mail|contact|message|text|call|write to|inform|notify|update|send|keep)\b/u', $item )
+					|| preg_match( '/\b(?:keep|kept)\b.*\b(?:informed|posted|updated|up to date|in the loop)\b.*\b(?:about|on|of|with|by)\s+' . $name . '/u', $item )
+					|| preg_match( '/(?:subscribe|sign me up|opt[- ]?in)\b.{0,30}\b(?:to|for|with)\s+' . $name . '/u', $item )
+				) {
+					$optin = true;
+				}
 			}
 		}
-
 		return $optin;
 	}
 

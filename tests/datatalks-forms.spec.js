@@ -713,6 +713,76 @@ test.describe('SureForms sign-ups to DataTalks', () => {
     }
   });
 
+  test('permission must come in the same statement, and booking updates are not marketing', () => {
+    for (const label of [
+      'I agree to the privacy policy. WSO will email me about my application',
+      'I agree to receive booking updates from WSO',
+    ]) {
+      expect(sendsWithLabel(label), label).toBe(false);
+    }
+    for (const label of [
+      'I agree to receive emails about upcoming events and ticket sales from WSO',
+      'I would love to receive the WSO newsletter',
+    ]) {
+      expect(sendsWithLabel(label), label).toBe(true);
+    }
+  });
+
+  test('each item of a list keeps its own sender', () => {
+    expect(sendsWithLabel('I agree to receive newsletters from WSO and event invitations from my club')).toBe(true);
+    expect(sendsWithLabel('I agree to receive newsletters from my club and event invitations from my sponsors')).toBe(false);
+  });
+
+  test('two rows with the same email never lend each other a name part', () => {
+    const repeater = (inner) => `<!-- wp:srfm/repeater {"block_id":"9a9a9a9a","slug":"people","label":"People"} -->${inner}<!-- /wp:srfm/repeater -->`;
+    const R = 'srfm-repeater-9a9a9a9a-lbl-UGVvcGxl-people';
+    const id = createForm('Shared email rows', repeater([FIRST, LAST, EMAIL, GDPR].join('')));
+    PICK[id] = '91a2b3c4';
+    try {
+      setSettings([id]);
+      const mixed = submit(id, {
+        [R]: {
+          0: { [KEY.email]: 'shared@example.test', [KEY.consent]: 'true', [KEY.first]: 'Ada' },
+          1: { [KEY.email]: 'shared@example.test', [KEY.consent]: 'true', [KEY.last]: 'Lovelace' },
+        },
+      });
+      expect(mixed).toHaveLength(1);
+      expect(mixed[0].body.data.first_name || '').toBe('');
+      expect(mixed[0].body.data.last_name || '').toBe('');
+      // Rows that agree on the name keep it.
+      const same = submit(id, {
+        [R]: {
+          0: { [KEY.email]: 'shared@example.test', [KEY.consent]: 'true', [KEY.first]: 'Ada', [KEY.last]: 'Lovelace' },
+          1: { [KEY.email]: 'shared@example.test', [KEY.consent]: 'true', [KEY.first]: 'Ada', [KEY.last]: 'Lovelace' },
+        },
+      });
+      expect(same[0].body.data.first_name).toBe('Ada');
+      expect(same[0].body.data.last_name).toBe('Lovelace');
+    } finally {
+      delete PICK[id];
+      wpEval(`wp_delete_post( ${id}, true );`);
+    }
+  });
+
+  test('a longer block ID that carries a label marker is its own box', () => {
+    const offer = `add_filter( 'blueworx_datatalks_form_consent_fields', function ( $fields ) {
+      $fields[] = array( 'type' => 'srfm/custom-box', 'block_id' => 'marketing', 'slug' => 'm-one', 'label' => 'Send me WSO marketing', 'required' => true );
+      $fields[] = array( 'type' => 'srfm/custom-box', 'block_id' => 'marketing-lbl-extra', 'slug' => 'm-two', 'label' => 'Send me WSO news', 'required' => true );
+      return $fields;
+    } );`;
+    wpEval(`wp_set_current_user( 1 ); wp_update_post( array( 'ID' => ${formC}, 'post_content' => wp_slash( ${JSON.stringify(EMAIL)} ) ) );`);
+    try {
+      PICK[formC] = 'marketing';
+      setSettings([formC]);
+      expect(submit(formC, { [KEY.email]: 'lbl@example.test', 'srfm-custom-box-marketing-lbl-extra': 'true' }, 'accepted', offer)).toHaveLength(0);
+      expect(submit(formC, { [KEY.email]: 'lbl@example.test', 'srfm-custom-box-marketing': 'true' }, 'accepted', offer)).toHaveLength(1);
+      expect(submit(formC, { [KEY.email]: 'lbl@example.test', 'srfm-custom-box-marketing-lbl-eHg-m-one': 'true' }, 'accepted', offer)).toHaveLength(1);
+    } finally {
+      delete PICK[formC];
+      wpEval(`wp_set_current_user( 1 ); wp_update_post( array( 'ID' => ${formC}, 'post_content' => wp_slash( ${JSON.stringify(NO_CONSENT)} ) ) );`);
+    }
+  });
+
   test('a company name is never sent as the person’s name', () => {
     setSettings([formA, formE]);
 

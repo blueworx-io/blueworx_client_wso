@@ -25,6 +25,10 @@ WordPress-facing copy of the same history.
 - A consent box picked in the settings is saved exactly as offered (a slug such as `caf%c3%a9` is no longer rewritten), and a pick that is not one of the form's eligible boxes is dropped.
 - An exact block ID wins over a numbered one: with boxes `marketing` and `marketing-1`, ticking one no longer counts as ticking the other.
 - The plugin no longer needs the optional PHP Ctype extension.
+- Permission must be given in the same sentence as the contact: "I agree to the privacy policy. WSO will email me about my application" no longer qualifies. Messages about the person's own booking, order or payment ("booking updates") are not marketing; emails about events and ticket sales are, and "would love to receive" counts as agreement.
+- Each item of a list has its own sender: "newsletters from WSO and event invitations from my club" is an opt-in to WSO's newsletters.
+- A longer block ID that fits a submitted name wins over a shorter one, so "marketing-lbl-extra" is never read as the box "marketing".
+- When the same email is in more than one repeater row, a name is sent only if every one of those rows gives the same name; a first name from one row is never joined to a last name from another.
 
 ## 1.23.4
 
