@@ -4,7 +4,7 @@ Tags: blueworx, users, api
 Requires at least: 6.3
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.23.3
+Stable tag: 1.23.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -25,8 +25,14 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 
 == Changelog ==
 
-= 1.23.3 =
+= 1.23.5 =
 Sign-up forms sent to DataTalks are stricter and fairer about consent: a form's consent box must name WSO and ask to hear from WSO, clear wordings such as "WSO may email me about events" now qualify, an email field inside a repeater is read again, and a custom consent box with no block ID can still be picked.
+
+= 1.23.4 =
+Appraisals page, round 2 check against Figma: on a phone the hero photo now shows through at the top instead of being almost black, and the words stay readable at the bottom. Everything else on the page matched the design and is unchanged; the other pages are unchanged. The small yellow label above the headline stays readable over a bright photo, and the dark fades behind it and the breadcrumb no longer dim the headline.
+
+= 1.23.3 =
+Event Management page: a preview now draws the page you are previewing, not the last saved copy, and the editor checks the layout once per change instead of once per section.
 
 = 1.23.2 =
 The Appraisals page now follows the Figma design more closely: text sizes nearer the design, the hero words at the bottom (and a lighter photo on phones), the blue phrase of the opening statement on its own line on desktop, and no yellow stripe on the face to face photo. Other pages are unchanged.
