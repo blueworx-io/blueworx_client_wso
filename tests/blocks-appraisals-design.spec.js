@@ -234,32 +234,41 @@ test.describe('Appraisals page matches the Figma design', () => {
     const above = await page.locator(withLabel ? '.wso-hero__eyebrow' : '.wso-hero__breadcrumb').boundingBox();
     // The headline is close enough to the label (or the breadcrumb) for its fade to reach the headline's box.
     expect(box.y - (above.y + above.height)).toBeLessThan(24);
-    const shot = await page.screenshot({ clip: { x: box.x, y: box.y, width: box.width, height: Math.min(box.height, 40) } });
-    const dimmed = await page.evaluate(async (b64) => {
-      const img = new Image();
-      img.src = `data:image/png;base64,${b64}`;
-      await img.decode();
-      const canvas = document.createElement('canvas');
-      canvas.width = img.width;
-      canvas.height = img.height;
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(img, 0, 0);
-      const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-      let red = 0;
-      let dim = 0;
-      for (let k = 0; k < data.length; k += 4) {
+    const clip = { x: box.x, y: box.y, width: box.width, height: Math.min(box.height, 40) };
+    const withFades = await page.screenshot({ clip });
+    // The same words with both fades switched off are the reference for which pixels are inside a letter.
+    await page.addStyleTag({ content: '.wso-hero__breadcrumb::before, .wso-hero__eyebrow::before { display: none !important; }' });
+    const reference = await page.screenshot({ clip });
+    const dimmed = await page.evaluate(async ([a, r]) => {
+      const read = async (b64) => {
+        const img = new Image();
+        img.src = `data:image/png;base64,${b64}`;
+        await img.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = img.width;
+        canvas.height = img.height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        return ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      };
+      const drawn = await read(a);
+      const plain = await read(r);
+      let letters = 0;
+      let changed = 0;
+      for (let k = 0; k < plain.length; k += 4) {
         // A pixel wholly inside a letter (the edges blend with the page behind, which is not the point here).
-        if (data[k + 1] < 15 && data[k + 2] < 15) {
-          red += 1;
-          if (data[k] < 235) dim += 1;
+        if (plain[k] > 245 && plain[k + 1] < 15 && plain[k + 2] < 15) {
+          letters += 1;
+          // However the fade tints it (darker, or towards the ink blue), it should still be the same red.
+          if (Math.abs(drawn[k] - plain[k]) > 20 || Math.abs(drawn[k + 1] - plain[k + 1]) > 20 || Math.abs(drawn[k + 2] - plain[k + 2]) > 20) changed += 1;
         }
       }
-      return { red, dim };
-    }, shot.toString('base64'));
-    // Every pixel inside a letter is pure red, give or take the text smoothing; a fade painted over any
-    // part of the letters, even the tops, would leave many of them darker (a handful of smoothed edge pixels is allowed).
-    expect(dimmed.red).toBeGreaterThan(50);
-    expect(dimmed.dim).toBeLessThanOrEqual(dimmed.red * 0.01);
+      return { letters, changed };
+    }, [withFades.toString('base64'), reference.toString('base64')]);
+    // A fade painted over any part of the letters, even only the tops, would change many of their pixels
+    // (a handful of smoothed edge pixels is allowed).
+    expect(dimmed.letters).toBeGreaterThan(50);
+    expect(dimmed.changed).toBeLessThanOrEqual(dimmed.letters * 0.01);
   });
 
   test('desktop: the blue phrase of the opening statement starts its own line', async ({ page }) => {
