@@ -601,6 +601,118 @@ test.describe('SureForms sign-ups to DataTalks', () => {
     expect(submit(formA, SUBMISSION)).toHaveLength(0);
   });
 
+  test('contact about a booking is not an opt-in, and World Squash Federation is not WSO', () => {
+    for (const label of [
+      'I acknowledge that WSO will contact me to confirm my booking',
+      'I agree that WSO will contact me to confirm my booking',
+      'WSO may contact me to confirm my booking',
+      'I agree to receive news from World Squash Federation',
+    ]) {
+      expect(sendsWithLabel(label), label).toBe(false);
+    }
+    expect(sendsWithLabel('I agree to receive news from World Squash Officiating'), 'full name').toBe(true);
+  });
+
+  test('a list in one opt-in statement stays together', () => {
+    for (const label of [
+      'I agree to receive newsletters and event invitations from WSO',
+      'I agree to receive news, offers & events from WSO',
+      'I agree to receive emails or texts from WSO',
+    ]) {
+      expect(sendsWithLabel(label), label).toBe(true);
+    }
+    // A second, separate statement still does not borrow the first one's sender.
+    expect(sendsWithLabel('I accept the WSO terms and agree to hear from my club')).toBe(false);
+  });
+
+  test('the name sent comes from the same repeater row as the email', () => {
+    const repeater = (inner) => `<!-- wp:srfm/repeater {"block_id":"9a9a9a9a","slug":"people","label":"People"} -->${inner}<!-- /wp:srfm/repeater -->`;
+    const R = 'srfm-repeater-9a9a9a9a-lbl-UGVvcGxl-people';
+    const id = createForm('Names in rows', repeater([FIRST, EMAIL, GDPR].join('')));
+    PICK[id] = '91a2b3c4';
+    try {
+      setSettings([id]);
+      // Row 0 holds the email and consent; the only first name is in row 1.
+      const other = submit(id, { [R]: { 0: { [KEY.email]: 'a@example.test', [KEY.consent]: 'true' }, 1: { [KEY.first]: 'Grace' } } });
+      expect(other).toHaveLength(1);
+      expect(other[0].body.data.email).toBe('a@example.test');
+      expect(other[0].body.data.first_name || '').toBe('');
+      // The name in the email's own row is used.
+      const own = submit(id, { [R]: { 0: { [KEY.email]: 'a@example.test', [KEY.consent]: 'true', [KEY.first]: 'Ada' }, 1: { [KEY.first]: 'Grace' } } });
+      expect(own).toHaveLength(1);
+      expect(own[0].body.data.first_name).toBe('Ada');
+    } finally {
+      delete PICK[id];
+      wpEval(`wp_delete_post( ${id}, true );`);
+    }
+  });
+
+  test('an exact block ID wins over a numbered one', () => {
+    const offer = `add_filter( 'blueworx_datatalks_form_consent_fields', function ( $fields ) {
+      $fields[] = array( 'type' => 'srfm/custom-box', 'block_id' => 'marketing', 'slug' => 'm-one', 'label' => 'Send me WSO marketing', 'required' => true );
+      $fields[] = array( 'type' => 'srfm/custom-box', 'block_id' => 'marketing-1', 'slug' => 'm-two', 'label' => 'Send me WSO news', 'required' => true );
+      return $fields;
+    } );`;
+    wpEval(`wp_set_current_user( 1 ); wp_update_post( array( 'ID' => ${formC}, 'post_content' => wp_slash( ${JSON.stringify(EMAIL)} ) ) );`);
+    try {
+      PICK[formC] = 'marketing';
+      setSettings([formC]);
+      const second = { [KEY.email]: 'num@example.test', 'srfm-custom-box-marketing-1': 'true' };
+      const first = { [KEY.email]: 'num@example.test', 'srfm-custom-box-marketing': 'true' };
+      // Ticking "marketing-1" is not ticking "marketing".
+      expect(submit(formC, second, 'accepted', offer)).toHaveLength(0);
+      expect(submit(formC, first, 'accepted', offer)).toHaveLength(1);
+      PICK[formC] = 'marketing-1';
+      setSettings([formC]);
+      expect(submit(formC, second, 'accepted', offer)).toHaveLength(1);
+      expect(submit(formC, first, 'accepted', offer)).toHaveLength(0);
+    } finally {
+      delete PICK[formC];
+      wpEval(`wp_set_current_user( 1 ); wp_update_post( array( 'ID' => ${formC}, 'post_content' => wp_slash( ${JSON.stringify(NO_CONSENT)} ) ) );`);
+    }
+  });
+
+  test('a slug with a percent sign is saved exactly as offered, through the settings screen', async ({ page }) => {
+    const id = createForm('Percent slug', EMAIL);
+    const plugin = `<?php add_filter( "blueworx_datatalks_form_consent_fields", function ( $fields, $form_id ) {
+  if ( (int) get_option( "blueworx_test_boxes_form" ) !== (int) $form_id ) { return $fields; }
+  $fields[] = array( "type" => "srfm/custom-slug", "slug" => "caf%c3%a9", "label" => "Send me WSO marketing", "required" => true );
+  return $fields;
+}, 10, 2 );`;
+    wpEval(
+      `wp_mkdir_p( WPMU_PLUGIN_DIR );
+      file_put_contents( WPMU_PLUGIN_DIR . '/blueworx-test-boxes.php', base64_decode( '${Buffer.from(plugin).toString('base64')}' ) );
+      update_option( 'blueworx_test_boxes_form', ${id} );`
+    );
+    try {
+      setSettings([]);
+      await loginAsAdmin(page);
+      await page.goto(SCREEN);
+      const row = page.locator(`tr[data-form-id="${id}"]`);
+      await row.locator('select').selectOption({ label: 'Send me WSO marketing' });
+      await row.locator('input[type="checkbox"]').check();
+      await page.locator('input#submit').first().click();
+      await page.waitForURL(/settings-updated/);
+
+      await expect(row.locator('.blueworx-form-status')).toHaveText('Active');
+      expect(readOption(OPTION)).toContain('slug:caf%c3%a9');
+      expect(submit(id, { [KEY.email]: 'pct@example.test', 'caf%c3%a9': 'on' })).toHaveLength(1);
+    } finally {
+      wpEval(
+        `@unlink( WPMU_PLUGIN_DIR . '/blueworx-test-boxes.php' ); delete_option( 'blueworx_test_boxes_form' ); wp_delete_post( ${id}, true );`
+      );
+    }
+  });
+
+  test('the plugin does not need the optional Ctype extension', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const dir = path.join(__dirname, '..', 'includes');
+    for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.php'))) {
+      expect(fs.readFileSync(path.join(dir, file), 'utf8'), file).not.toMatch(/\bctype_[a-z]+\s*\(/);
+    }
+  });
+
   test('a company name is never sent as the person’s name', () => {
     setSettings([formA, formE]);
 

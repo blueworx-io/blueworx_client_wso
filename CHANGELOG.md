@@ -19,6 +19,12 @@ WordPress-facing copy of the same history.
 - Consent wording is read more carefully: a box that names another sender ("WSO news from my club") or refuses contact ("I would prefer not to receive…") does not qualify, a promise about what WSO will not do with the email ("never use my email for third-party marketing") does not undo a clear opt-in, and words in brackets stay with the part around them ("receive emails (including offers) from WSO").
 - A consent tick inside a repeater row counts for an email from that same row, including when the box sits in a group inside the row. When a site's own code supplies the email, only a tick outside every repeater counts. A custom block outside SureForms that shares a slug is counted when checking the slug is unique, a custom block ID can no longer read like a "slug:" pick, and an Email field name ending in a number is matched again.
 - Only a form whose picked, compulsory consent box was ticked in the submission sends anyone to DataTalks. Tests cover each change.
+- A box that only says WSO will contact the person ("WSO will contact me to confirm my booking") is no longer an opt-in: the wording must give permission (agree, would like, subscribe, "WSO may email me", and so on), and contact about a booking or order, with no marketing named, never counts. "World Squash Federation" is no longer read as WSO; only "WSO" and "World Squash Officiating" are (more names can be added with the `blueworx_datatalks_consent_organisation_names` filter).
+- A list in one opt-in statement ("newsletters and event invitations from WSO", "news, offers & events") stays together, so it qualifies again.
+- The name sent with a sign-up now comes only from the same repeater row as the email, or from outside every repeater; with no match the name is left blank.
+- A consent box picked in the settings is saved exactly as offered (a slug such as `caf%c3%a9` is no longer rewritten), and a pick that is not one of the form's eligible boxes is dropped.
+- An exact block ID wins over a numbered one: with boxes `marketing` and `marketing-1`, ticking one no longer counts as ticking the other.
+- The plugin no longer needs the optional PHP Ctype extension.
 
 ## 1.23.2
 
