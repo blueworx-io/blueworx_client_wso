@@ -26,7 +26,7 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 == Changelog ==
 
 = 1.23.4 =
-Appraisals page, round 2 check against Figma: on a phone the hero photo now shows through at the top instead of being almost black, and the words stay readable at the bottom. Everything else on the page matched the design and is unchanged; the other pages are unchanged.
+Appraisals page, round 2 check against Figma: on a phone the hero photo now shows through at the top instead of being almost black, and the words stay readable at the bottom. Everything else on the page matched the design and is unchanged; the other pages are unchanged. The small yellow label above the headline stays readable over a bright photo, and the dark fades behind it and the breadcrumb no longer dim the headline.
 
 = 1.23.3 =
 Event Management page: a preview now draws the page you are previewing, not the last saved copy, and the editor checks the layout once per change instead of once per section.

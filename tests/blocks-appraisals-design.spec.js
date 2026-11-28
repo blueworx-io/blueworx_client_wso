@@ -137,7 +137,7 @@ test.describe('Appraisals page matches the Figma design', () => {
       }, shot.toString('base64'));
     };
     const withWash = await meanBrightness();
-    await page.addStyleTag({ content: '.wso-hero::before, .wso-hero__breadcrumb::before { display: none !important; }' });
+    await page.addStyleTag({ content: '.wso-hero::before, .wso-hero__breadcrumb::before, .wso-hero__eyebrow::before { display: none !important; }' });
     const withoutWash = await meanBrightness();
     expect(withoutWash).toBeGreaterThan(0);
     expect(withWash / withoutWash).toBeGreaterThan(0.65);
@@ -185,6 +185,72 @@ test.describe('Appraisals page matches the Figma design', () => {
       expect((linkLum + 0.05) / (lightest + 0.05)).toBeGreaterThanOrEqual(4.5);
     }
     expect(rows.size).toBeGreaterThanOrEqual(4);
+  });
+
+  test('phone: the yellow label above the headline keeps 4.5:1 contrast even over a white photo', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto(`/${SLUG}/`);
+    const label = page.locator('.wso-hero__eyebrow');
+    const color = await label.evaluate((el) => getComputedStyle(el).color);
+    const [r, g, b] = color.match(/[0-9.]+/g).map(Number);
+    const lin = (v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+    const labelLum = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+    // A white photo is the worst case: hide the real one and the label text, then read what is behind the label.
+    await page.addStyleTag({ content: '.wso-hero { background: #fff !important; } .wso-hero__image { visibility: hidden !important; } .wso-hero__eyebrow { color: transparent !important; }' });
+    const box = await label.boundingBox();
+    const shot = await page.screenshot({ clip: { x: box.x, y: box.y, width: box.width, height: box.height } });
+    const lightest = await page.evaluate(async (b64) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${b64}`;
+      await img.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = img.width;
+      canvas.height = img.height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      const l = (v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+      let max = 0;
+      for (let k = 0; k < data.length; k += 4) max = Math.max(max, 0.2126 * l(data[k]) + 0.7152 * l(data[k + 1]) + 0.0722 * l(data[k + 2]));
+      return max;
+    }, shot.toString('base64'));
+    expect((labelLum + 0.05) / (lightest + 0.05)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  for (const withLabel of [true, false]) test(`phone: the fades behind the breadcrumb and label darken only the photo, never the headline (${withLabel ? 'with' : 'without'} the label)`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto(`/${SLUG}/`);
+    // A long breadcrumb that wraps onto several rows, so it sits close to the headline.
+    await page.locator('.wso-hero__breadcrumb ol').evaluate((ol) => {
+      for (let i = 1; i <= 8; i += 1) {
+        const li = document.createElement('li');
+        li.innerHTML = `<a href="#">Section number ${i}</a>`;
+        ol.appendChild(li);
+      }
+    });
+    // Pure red words on a white hero with no photo and no main wash: only the two fades can change a letter.
+    await page.addStyleTag({ content: '.wso-hero { background: #fff !important; min-height: 0 !important; } .wso-hero__image, .wso-hero::before { display: none !important; } .wso-hero__heading, .wso-hero__heading * { color: #f00 !important; } .wso-hero__eyebrow, .wso-hero__breadcrumb a, .wso-hero__breadcrumb li { color: transparent !important; }' + (withLabel ? '' : ' .wso-hero__eyebrow { display: none !important; }') });
+    const box = await page.locator('.wso-hero__heading').boundingBox();
+    const above = await page.locator(withLabel ? '.wso-hero__eyebrow' : '.wso-hero__breadcrumb').boundingBox();
+    // The headline is close enough to the label (or the breadcrumb) for its fade to reach the headline's box.
+    expect(box.y - (above.y + above.height)).toBeLessThan(24);
+    const shot = await page.screenshot({ clip: { x: box.x, y: box.y, width: box.width, height: Math.min(box.height, 40) } });
+    const maxRed = await page.evaluate(async (b64) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${b64}`;
+      await img.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = img.width;
+      canvas.height = img.height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      let best = 0;
+      for (let k = 0; k < data.length; k += 4) if (data[k + 1] < 40) best = Math.max(best, data[k]);
+      return best;
+    }, shot.toString('base64'));
+    // A letter is pure red, 255; a fade painted over it would have dimmed it.
+    expect(maxRed).toBeGreaterThanOrEqual(250);
   });
 
   test('desktop: the blue phrase of the opening statement starts its own line', async ({ page }) => {

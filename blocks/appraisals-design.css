@@ -76,7 +76,10 @@ html body .wso-section .wso-hero__breadcrumb {
  * On a phone the words are at the bottom, so the wash is heavy there and thins towards the top,
  * letting the photo show. The breadcrumb carries its own backing, as wide as the hero and as tall as
  * the breadcrumb however many rows it wraps to: heavy enough for its grey links to keep 4.5:1 contrast
- * even over a white photo, and fading out just below the last row.
+ * even over a white photo, and fading out just below the last row. The small yellow label above the
+ * headline has the same kind of backing. Both sit at the very back of the hero's content (z-index -1,
+ * with no layer of their own on the breadcrumb or label), so they darken only the photo and never the
+ * words, however close a wrapped breadcrumb or long copy brings them together.
  */
 @media (max-width: 782px) {
 	html body .wso-section.wso-hero::before {
@@ -90,7 +93,6 @@ html body .wso-section .wso-hero__breadcrumb {
 
 	html body .wso-section .wso-hero__breadcrumb {
 		position: relative;
-		isolation: isolate;
 	}
 
 	html body .wso-section .wso-hero__breadcrumb::before {
@@ -104,6 +106,28 @@ html body .wso-section .wso-hero__breadcrumb {
 		background: linear-gradient(
 			to bottom,
 			color-mix(in srgb, var(--color-ink) 85%, transparent) calc(100% - var(--space-6) - var(--space-4)),
+			transparent
+		);
+		pointer-events: none;
+	}
+
+	html body .wso-section .wso-hero__eyebrow {
+		position: relative;
+	}
+
+	html body .wso-section .wso-hero__eyebrow::before {
+		content: "";
+		position: absolute;
+		z-index: -1;
+		top: calc(-1 * var(--space-6));
+		right: -100vw;
+		bottom: calc(-1 * var(--space-5));
+		left: -100vw;
+		background: linear-gradient(
+			to bottom,
+			transparent,
+			color-mix(in srgb, var(--color-ink) 85%, transparent) var(--space-6),
+			color-mix(in srgb, var(--color-ink) 85%, transparent) calc(100% - var(--space-5)),
 			transparent
 		);
 		pointer-events: none;
