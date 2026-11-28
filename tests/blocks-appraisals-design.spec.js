@@ -235,7 +235,7 @@ test.describe('Appraisals page matches the Figma design', () => {
     // The headline is close enough to the label (or the breadcrumb) for its fade to reach the headline's box.
     expect(box.y - (above.y + above.height)).toBeLessThan(24);
     const shot = await page.screenshot({ clip: { x: box.x, y: box.y, width: box.width, height: Math.min(box.height, 40) } });
-    const maxRed = await page.evaluate(async (b64) => {
+    const dimmed = await page.evaluate(async (b64) => {
       const img = new Image();
       img.src = `data:image/png;base64,${b64}`;
       await img.decode();
@@ -245,12 +245,21 @@ test.describe('Appraisals page matches the Figma design', () => {
       const ctx = canvas.getContext('2d');
       ctx.drawImage(img, 0, 0);
       const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-      let best = 0;
-      for (let k = 0; k < data.length; k += 4) if (data[k + 1] < 40) best = Math.max(best, data[k]);
-      return best;
+      let red = 0;
+      let dim = 0;
+      for (let k = 0; k < data.length; k += 4) {
+        // A pixel wholly inside a letter (the edges blend with the page behind, which is not the point here).
+        if (data[k + 1] < 15 && data[k + 2] < 15) {
+          red += 1;
+          if (data[k] < 235) dim += 1;
+        }
+      }
+      return { red, dim };
     }, shot.toString('base64'));
-    // A letter is pure red, 255; a fade painted over it would have dimmed it.
-    expect(maxRed).toBeGreaterThanOrEqual(250);
+    // Every pixel inside a letter is pure red, give or take the text smoothing; a fade painted over any
+    // part of the letters, even the tops, would leave many of them darker (a handful of smoothed edge pixels is allowed).
+    expect(dimmed.red).toBeGreaterThan(50);
+    expect(dimmed.dim).toBeLessThanOrEqual(dimmed.red * 0.01);
   });
 
   test('desktop: the blue phrase of the opening statement starts its own line', async ({ page }) => {
