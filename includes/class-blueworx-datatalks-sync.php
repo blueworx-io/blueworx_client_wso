@@ -758,7 +758,7 @@ final class BlueWorx_DataTalks_Sync {
 		return $fields;
 	}
 
-	private function collect_fields( array $blocks ): array {
+	private function collect_fields( array $blocks, string $repeaters = '' ): array {
 		$fields = array();
 
 		foreach ( $blocks as $block ) {
@@ -775,11 +775,12 @@ final class BlueWorx_DataTalks_Sync {
 					'label'    => (string) ( $attr['label'] ?? '' ),
 					'required' => ! empty( $attr['required'] ),
 					'checked'  => ! empty( $attr['checked'] ),
+					'parent'   => $repeaters,
 				);
 			}
 
 			if ( ! empty( $block['innerBlocks'] ) ) {
-				$fields = array_merge( $fields, $this->collect_fields( $block['innerBlocks'] ) );
+				$fields = array_merge( $fields, $this->collect_fields( $block['innerBlocks'], 'srfm/repeater' === $name ? $repeaters . '.' . str_replace( '/', '', strtolower( (string) ( $attr['block_id'] ?? '' ) ) ) : $repeaters ) );
 			}
 		}
 
@@ -852,7 +853,8 @@ final class BlueWorx_DataTalks_Sync {
 
 				// A repeater that submits flat numbered names ("…-0", "…-1") puts each number in its own row.
 				if ( '' !== $field['block_id'] && preg_match( '/^srfm-' . preg_quote( preg_replace( '#^srfm/#', '', (string) $field['type'] ), '/' ) . '-' . preg_quote( $field['block_id'], '/' ) . '-([0-9]+)$/', $part, $found ) ) {
-					$row .= '/' . $found[1];
+					// Two repeaters' first rows are different rows: the repeater the field sits in is part of the row.
+					$row .= ( '' !== (string) ( $field['parent'] ?? '' ) ? '/' . $field['parent'] : '' ) . '/' . $found[1];
 				}
 
 				return $row;
@@ -1092,19 +1094,27 @@ final class BlueWorx_DataTalks_Sync {
 		// "WSO will contact me to confirm my booking" says what to expect, not that the person agrees to marketing, and
 		// an agreement in another sentence ("I agree to the privacy policy.") does not carry over.
 		$grant = '/\b(?:agree[sd]?|accept(?:s|ed)?|accepte|consent[s]?|happy|willing|like|love|glad|keen|delighted|pleased|interested|want|allow|permit|permission|authori[sz]e|yes|ok|okay|please|opt|subscribe|sign me up|keep me|add me|send me|stay in touch|keep in touch|oui|ja)\b/u';
-		// Agreement to a policy or to terms, not to being contacted.
-		$policy = '/\b(?:accept\w*|agree\w*|consent\w*|acknowledge\w*|understand\w*|read|have read)(?:\s+(?:to|with|that|and|the|our|your|my|these|those|all|of))*\s+(?:[\p{L}]+\s+){0,2}?(?:privacy|terms|conditions|polic(?:y|ies)|t&cs|notice|disclaimer)\b/u';
+		// Agreement to a policy or to terms, not to being contacted, and what the policy goes on to explain.
+		$policy = '/\b(?:accept\w*|agree\w*|consent\w*|acknowledge\w*|understand\w*|read|have read)(?:\s+(?:to|with|that|and|the|our|your|my|these|those|all|of))*\s+(?:[\p{L}]+\s+){0,2}?(?:privacy|terms|conditions|polic(?:y|ies)|t&cs|notice|disclaimer)(?:\s+(?:policy|policies|and conditions|of use|notice|statement|terms))?\b(?:\s*,?\s*(?:which|that)\b.*)?/u';
+		// "I do not agree", "never consent": the permission itself is refused.
+		$refused_grant = '/\b(?:not|never|no|don\'t|dont|won\'t|wouldn\'t)\s+(?:[\p{L}\']+\s+){0,2}?(?:agree|consent|accept|want|like|wish|happy|willing)\w*/u';
 		// A message about the person's own booking, order or payment is a service message, not marketing, unless marketing is named too.
 		$service   = '/\b(?:(?:my|your|the|a)\s+(?:booking|bookings|order|orders|registration|payment|payments|appointment|application|purchase|account)|booking|bookings|booked|confirm|confirms|confirmation|confirmations|receipt|receipts|invoice|invoices|reminder|reminders)\b/u';
 		$marketing = '/marketing|newsletter|promotion|offers|\bnews\b|mailing list|\bsales?\b|discounts?|invitations?/u';
+		// Somebody else as the subject of the contact: "my club may send me ...".
+		$subject_other = '/\b(?:my|our|your|their)\s+(?!(?:' . $name . ')\b)[\p{L}]+(?:\s+[\p{L}]+)?\s+(?:may|can|will|would|might|to|sending|emailing|contacting|messaging|texting|calling)\b/u';
+		// The contact has to be with the person: "email me", "keep us posted", not "notify the organisers".
+		$verb  = '(?:e-?mail|contact|message|text|call|write to|inform|notify|update|send|keep)\b(?:\s+[\p{L}\']+){0,3}?\s+(?:me|us)\b';
+		$modal = '/' . $name . '\s+(?:may|can)\s+(?:[\p{L}\']+\s+){0,3}?' . $verb . '/u';
 
 		// Each statement on its own: a full stop, "but" or a new statement ends one ("and agree to...", ", I would like..."). A list ("newsletters and event invitations from WSO",
 		// "news, offers & events") stays in one statement, and so does a bracket: what is in it belongs to the part around it.
-		$starts     = "i|we|you|agree|accept|consent|confirm|understand|acknowledge|certify|have|am|do|don't|please|never|not|no|will|would|they|it|that|this";
+		$starts = "i|we|you|agree|accept|consent|confirm|understand|acknowledge|certify|have|am|do|don't|please|never|not|no|will|would|they|it|that|this";
+		// A promise in brackets ("we will never share your details") is not part of the opt-in; a refusal in brackets still is.
 		$text       = preg_replace_callback(
 			'/\(([^)]*)\)/u',
-			static function ( array $m ) use ( $denied ): string {
-				return preg_match( $denied, $m[1] ) ? ' ' : ' ' . $m[1] . ' ';
+			static function ( array $m ) use ( $denied, $refuse ): string {
+				return ( preg_match( $denied, $m[1] ) && ! preg_match( $refuse, $m[1] ) ) ? ' ' : ' ' . $m[1] . ' ';
 			},
 			$text
 		);
@@ -1124,44 +1134,53 @@ final class BlueWorx_DataTalks_Sync {
 				return false;
 			}
 
-			// Anything else that says "not" or "never" is a promise or a condition, not an opt-in.
-			if ( preg_match( $denied, $statement ) ) {
+			// "I do not agree to ...": no permission.
+			if ( preg_match( $refused_grant, $statement ) ) {
 				continue;
 			}
 
-			// "WSO may email me ...": the wording itself gives permission.
-			$modal = '/' . $name . '\s+(?:may|can)\s+(?:[\p{L}\']+\s+){0,3}?(?:e-?mail|contact|message|text|call|write to|inform|notify|update|send|keep)\b/u';
+			// What the person agrees to must be the contact: accepting a privacy policy, and what it explains, is not it.
+			$agrees    = (string) preg_replace( $policy, ' ', $statement );
+			$has_modal = (bool) preg_match( $modal, $agrees );
+			$has_grant = (bool) preg_match( $grant, $agrees );
 
-			// What the person agrees to must be the contact: accepting a privacy policy, or the terms, is not it.
-			$agrees = preg_replace( $policy, ' ', $statement );
-
-			if ( ! preg_match( $grant, (string) $agrees ) && ! preg_match( $modal, $statement ) ) {
+			if ( ! $has_grant && ! $has_modal ) {
 				continue;
 			}
 
-			// Each item of a list has its own sender: "newsletters from WSO and event invitations from my club" is an opt-in to WSO's.
-			foreach ( preg_split( '/,|&|\b(?:and|also|plus|or|as well as)\b/u', $statement ) as $item ) {
-				if ( preg_match( $other, $item ) ) {
-					continue;
+			// The parts of a list that speak for WSO: a part about another sender (from my club, "my club may send me"),
+			// or a promise or condition ("WSO will never share my details"), is left out. The rest is judged together.
+			$pool = array();
+			foreach ( preg_split( '/,|&|\b(?:and|also|plus|or|as well as)\b/u', $agrees ) as $item ) {
+				if ( '' !== trim( $item ) && ! preg_match( $other, $item ) && ! preg_match( $subject_other, $item ) && ! preg_match( $denied, $item ) ) {
+					$pool[] = trim( $item );
 				}
+			}
+			$mine = implode( ' | ', $pool );
 
-				// Contact about a booking or an order, with no marketing named in that item, is not an opt-in.
-				if ( preg_match( $service, $item ) && ! preg_match( $marketing, $item ) ) {
-					continue;
-				}
+			if ( '' === $mine ) {
+				continue;
+			}
 
-				// WSO must be the sender, as in: from WSO, WSO marketing, WSO to email me, keep me posted on WSO, subscribe to WSO.
-				if (
-					preg_match( '/(?:from|by|de|du|d\')\s*(?:the\s+)?' . $name . '/u', $item )
-					|| preg_match( '/' . $name . '(?:\'s)?\s+(?:marketing|newsletters?|news|offers|updates|promotions?|promotional|communications?|mailing list|e-?mails?|messages?)\b/u', $item )
-					|| preg_match( $modal, $item )
-					|| preg_match( '/' . $name . '\s+(?:sending|emailing|contacting|messaging|texting|calling|informing|notifying|updating)\b/u', $item )
-					|| preg_match( '/' . $name . '\s+(?:to|will|would)\s+(?:[\p{L}\']+\s+){0,3}?(?:e-?mail|contact|message|text|call|write to|inform|notify|update|send|keep)\b/u', $item )
-					|| preg_match( '/\b(?:keep|kept)\b.*\b(?:informed|posted|updated|up to date|in the loop)\b.*\b(?:about|on|of|with|by)\s+' . $name . '/u', $item )
-					|| preg_match( '/(?:subscribe|sign me up|opt[- ]?in)\b.{0,30}\b(?:to|for|with)\s+' . $name . '/u', $item )
-				) {
-					$optin = true;
-				}
+			// Contact about a booking or an order, with no marketing named, is not an opt-in.
+			if ( preg_match( $service, $mine ) && ! preg_match( $marketing, $mine ) ) {
+				continue;
+			}
+
+			// WSO must be the sender, as in: from WSO, WSO marketing, WSO may email me, keep me posted on WSO, subscribe to WSO.
+			if ( preg_match( $modal, $mine ) ) {
+				$optin = true;
+			} elseif (
+				$has_grant && (
+					preg_match( '/(?:from|by|de|du|d\')\s*(?:the\s+)?' . $name . '/u', $mine )
+					|| preg_match( '/' . $name . '(?:\'s)?\s+(?:marketing|newsletters?|news|offers|updates|promotions?|promotional|communications?|mailing list|e-?mails?|messages?)\b/u', $mine )
+					|| preg_match( '/' . $name . '\s+(?:to|will|would|might|could|shall)\s+(?:[\p{L}\']+\s+){0,3}?' . $verb . '/u', $mine )
+					|| preg_match( '/' . $name . '\s+(?:sending|emailing|contacting|messaging|texting|calling|informing|notifying|updating)\s+(?:me|us)\b/u', $mine )
+					|| preg_match( '/\b(?:keep|kept)\b.*\b(?:informed|posted|updated|up to date|in the loop)\b.*\b(?:about|on|of|with|by)\s+' . $name . '/u', $mine )
+					|| preg_match( '/(?:subscribe|sign me up|opt[- ]?in)\b.{0,30}\b(?:to|for|with)\s+' . $name . '/u', $mine )
+				)
+			) {
+				$optin = true;
 			}
 		}
 		return $optin;

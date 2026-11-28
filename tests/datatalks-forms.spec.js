@@ -750,6 +750,43 @@ test.describe('SureForms sign-ups to DataTalks', () => {
     }
   });
 
+  test('policy wording, refusals in brackets, shared booking details and other senders in one sentence', () => {
+    for (const label of [
+      'I accept the privacy policy, which explains when WSO may email me about events',
+      'I agree to receive WSO newsletters (do not email me)',
+      'I agree to receive WSO updates and reminders about my booking',
+      'I consent to my club sending me marketing emails and to WSO notifying the organisers of my attendance',
+      'I do not consent to WSO newsletters and WSO offers',
+    ]) {
+      expect(sendsWithLabel(label), label).toBe(false);
+    }
+    for (const label of [
+      'I consent to marketing emails that WSO might send me',
+      'I agree to receive the WSO newsletter, and WSO will never share my details',
+      'I agree to receive newsletters and booking confirmations from WSO',
+    ]) {
+      expect(sendsWithLabel(label), label).toBe(true);
+    }
+  });
+
+  test('flat numbered rows of two repeaters are different rows', () => {
+    const repeater = (id, inner) => `<!-- wp:srfm/repeater {"block_id":"${id}","slug":"r-${id}","label":"R"} -->${inner}<!-- /wp:srfm/repeater -->`;
+    const apart = createForm('Two repeaters', [repeater('aaaa1111', EMAIL), repeater('bbbb2222', GDPR)].join(''));
+    const together = createForm('One repeater', repeater('aaaa1111', [EMAIL, GDPR].join('')));
+    PICK[apart] = '91a2b3c4';
+    PICK[together] = '91a2b3c4';
+    try {
+      setSettings([apart, together]);
+      const flat = { 'srfm-email-e1a2b3c4-0': 'rows@example.test', 'srfm-gdpr-91a2b3c4-0': 'true' };
+      expect(submit(apart, flat)).toHaveLength(0);
+      expect(submit(together, flat)).toHaveLength(1);
+      expect(submit(together, { 'srfm-email-e1a2b3c4-0': 'rows@example.test', 'srfm-gdpr-91a2b3c4-1': 'true' })).toHaveLength(0);
+    } finally {
+      delete PICK[apart];
+      delete PICK[together];
+      wpEval(`wp_delete_post( ${apart}, true ); wp_delete_post( ${together}, true );`);
+    }
+  });
   test('each item of a list keeps its own sender', () => {
     expect(sendsWithLabel('I agree to receive newsletters from WSO and event invitations from my club')).toBe(true);
     expect(sendsWithLabel('I agree to receive newsletters from my club and event invitations from my sponsors')).toBe(false);
