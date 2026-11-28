@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Entries up to 1.10.2 were carried over from `readme.txt`, which stays as the
 WordPress-facing copy of the same history.
 
+## 1.24.0
+
+- The Handover support chat button now shows on every page of the public site (not in wp-admin). The plugin loads Handover's chat script itself, so nothing is pasted into a page. It can be switched off on the BlueWorx Labs screen under Plugin functions, Frontend, "Support chat"; it is on by default.
+- New block "Support chat" (in the Widgets group) for the embedded chat window: full width, 640px tall, rounded corners, no border. The page it goes on is still to be confirmed with WSO. It is a plain block, so it can be placed on a locked page like the sections, and it works whether or not the chat button is switched on. It also stays full width inside a Row or Group, including a Group with a narrow text column.
+- Nothing else on the site changes.
+
 ## 1.23.4
 
 - Appraisals page, round 2 check against Figma. The page was taken through the full process again: text sizes, the hero words at the bottom, the blue phrase on its own line on desktop and the face to face photo with only its blue panel all match and are unchanged. One fix: on a phone the dark wash over the hero photo was still so heavy that the photo was close to black at the top. It is now light at the top and heavy only behind the words, and the breadcrumb carries its own strong dark backing, however many rows it wraps to, so its links keep 4.5:1 contrast even over a white photo. Tests now check that contrast and that the photo below the breadcrumb keeps about two thirds of its brightness. Desktop, Event Management and Workshops are untouched.

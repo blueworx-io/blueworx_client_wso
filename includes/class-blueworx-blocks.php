@@ -13,7 +13,7 @@ defined( 'ABSPATH' ) || exit;
 class BlueWorx_Blocks {
 
 	/**
-	 * Folder names under blocks/. A folder that is not there yet is skipped.
+	 * Folder names under blocks/: the page sections, and the support chat window. A folder that is not there yet is skipped.
 	 *
 	 * @var string[]
 	 */
@@ -33,6 +33,7 @@ class BlueWorx_Blocks {
 		'section-process',
 		'section-testimonials',
 		'section-request',
+		'support-chat',
 	);
 
 	/**

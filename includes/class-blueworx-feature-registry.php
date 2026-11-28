@@ -182,6 +182,13 @@ final class BlueWorx_Feature_Registry {
 						'lock'        => false,
 					),
 					array(
+						'slug'        => 'support_chat',
+						'name'        => 'Support chat',
+						'description' => 'The Handover chat button on every page of the site. Switch off to hide it everywhere.',
+						'default'     => '1',
+						'lock'        => false,
+					),
+					array(
 						'slug'        => 'sso_button_text',
 						'name'        => 'PSA button text',
 						'description' => "Removes 'SSO' from the PSA login button text.",
