@@ -727,7 +727,8 @@ final class BlueWorx_DataTalks_Sync {
 	}
 
 	/**
-	 * What tells one repeater from another in a row: its block ID, or, when it has none, its place
+	 * among its siblings (so two repeaters without block IDs next to each other never share a row;
+	 * two such repeaters in different containers can still share a row).
 	 * among its siblings (so two repeaters without block IDs never share a row).
 	 *
 	 * @param array $attr     The repeater's attributes.
