@@ -537,16 +537,34 @@ test.describe('SureForms sign-ups to DataTalks', () => {
 
   test('after an upgrade, a form that was Active with a custom consent box offered by the site stays Active', () => {
     const id = createForm('Custom box', EMAIL);
-    const offer = `add_filter( 'blueworx_datatalks_form_consent_fields', function ( $fields ) {
-      $fields[] = array( 'type' => 'srfm/custom-box', 'block_id' => 'c1c1c1c1', 'slug' => 'wso-ok', 'label' => 'Send me WSO marketing', 'required' => true, 'checked' => false );
-      return $fields;
-    } );`;
+    const plugin = `<?php add_filter( "blueworx_datatalks_form_consent_fields", function ( $fields ) {
+  $fields[] = array( "type" => "srfm/custom-box", "block_id" => "c1c1c1c1", "slug" => "wso-ok", "label" => "Send me WSO marketing", "required" => true, "checked" => false );
+  return $fields;
+} );`;
+    wpEval(
+      `wp_mkdir_p( WPMU_PLUGIN_DIR );
+      file_put_contents( WPMU_PLUGIN_DIR . '/blueworx-test-boxes.php', base64_decode( '${Buffer.from(plugin).toString('base64')}' ) );`
+    );
     try {
       legacy([id], { [id]: 'c1c1c1c1' });
-      expect(submit(id, { [KEY.email]: 'custom@example.test' }, 'accepted', offer)).toHaveLength(1);
+      expect(submit(id, { [KEY.email]: 'custom@example.test' })).toHaveLength(1);
       expect(readOption(OPTION)).toContain(`i:${id};`);
+      expect(readOption(OPTION)).not.toContain('sureforms_consent');
     } finally {
-      wpEval(`wp_delete_post( ${id}, true );`);
+      wpEval(`@unlink( WPMU_PLUGIN_DIR . '/blueworx-test-boxes.php' ); wp_delete_post( ${id}, true );`);
+    }
+  });
+
+  test('after an upgrade, a saved pick that more than one field carries stays off', () => {
+    const box = (label) => `<!-- wp:srfm/checkbox ${JSON.stringify({ slug: 'wso-ok', label, required: true })} /-->`;
+    const twin = createForm('Shared slug', [EMAIL, box('Send me WSO marketing'), '<!-- wp:srfm/input {"slug":"wso-ok","label":"Other"} /-->'].join(''));
+    const alone = createForm('Own slug', [EMAIL, box('Send me WSO marketing')].join(''));
+    try {
+      legacy([twin, alone], { [twin]: 'slug:wso-ok', [alone]: 'slug:wso-ok' });
+      expect(submit(alone, { [KEY.email]: 'alone@example.test', 'wso-ok': 'on' })).toHaveLength(1);
+      expect(submit(twin, { [KEY.email]: 'twin@example.test', 'wso-ok': 'on' })).toHaveLength(0);
+    } finally {
+      wpEval(`wp_delete_post( ${twin}, true ); wp_delete_post( ${alone}, true );`);
     }
   });
 
@@ -559,6 +577,10 @@ test.describe('SureForms sign-ups to DataTalks', () => {
       expect(sent).toHaveLength(1);
       expect(sent[0].body.data.email).toBe('pos0@example.test');
       expect(sent[0].body.data.first_name).toBe('Ada');
+      // The repeater's name left out of the submission: the group is still not part of the row.
+      const flat = submit(id, { 'first-name': ['Ada', 'Grace'], extras: { email: ['pos0@example.test', ''] } });
+      expect(flat).toHaveLength(1);
+      expect(flat[0].body.data.first_name).toBe('Ada');
       // A name only at the other position is another person's.
       const apart = submit(id, { people: { 'first-name': ['', 'Grace'], extras: { email: ['pos0@example.test', ''] } } });
       expect(apart).toHaveLength(1);

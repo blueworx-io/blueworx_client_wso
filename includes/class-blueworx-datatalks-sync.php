@@ -23,14 +23,9 @@ final class BlueWorx_DataTalks_Sync {
 	 */
 	private array $handled = array();
 
-	/**
-	 * True while old settings are being saved in their new shape, so that save does not start another.
-	 *
-	 * @var bool
-	 */
-	private bool $migrating = false;
 
 	public function __construct() {
+		add_action( 'wp_loaded', array( $this, 'upgrade_legacy_settings' ) );
 		add_action( 'admin_menu', array( $this, 'add_settings_page' ) );
 		add_action( 'admin_init', array( $this, 'register_settings' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_settings_assets' ) );
@@ -826,8 +821,7 @@ final class BlueWorx_DataTalks_Sync {
 				// The row is the repeater and the list position: a group the field sits in is left out, so a
 				// field in a group and one beside it, at the same position, are in the same row.
 				if ( '' !== $parent && '' === $this->row_scope( $row ) && isset( $parts[ $i + 1 ] ) && $this->is_digits( $parts[ $i + 1 ] ) ) {
-					$end = $this->repeater_path_end( array_slice( $parts, 0, $i ), $field );
-					$row = implode( '/', array_slice( $parts, 0, $end ) ) . $parent . '/' . $parts[ $i + 1 ];
+					$row = $this->row_path_prefix( array_slice( $parts, 0, $i ), $field ) . $parent . '/' . $parts[ $i + 1 ];
 				}
 
 				// A repeater that submits flat numbered names ("…-0", "…-1") puts each number in its own row.
@@ -844,16 +838,19 @@ final class BlueWorx_DataTalks_Sync {
 	}
 
 	/**
-	 * How many parts of the path lead up to and include the repeater the field sits in (all of
-	 * them when that repeater is not named, as when it is flattened away).
+	 * The path that identifies a repeater row for a field submitted as a list: everything up to and
+	 * including the repeater the field sits in. When the submission leaves the repeater's name out,
+	 * the parts that name the field's own groups are dropped instead, so a field in a group and one
+	 * beside it at the same list position still share a row.
 	 *
 	 * @param string[] $path  The parts of the submitted key in front of the field's name.
 	 * @param array    $field The field, as form_fields() returns it.
 	 */
-	private function repeater_path_end( array $path, array $field ): int {
-		$repeater = null;
+	private function row_path_prefix( array $path, array $field ): string {
+		$ancestors = is_array( $field['ancestors'] ?? null ) ? $field['ancestors'] : array();
+		$repeater  = null;
 
-		foreach ( is_array( $field['ancestors'] ?? null ) ? $field['ancestors'] : array() as $ancestor ) {
+		foreach ( $ancestors as $ancestor ) {
 			if ( 'srfm/repeater' === $ancestor['type'] ) {
 				$repeater = $ancestor;
 			}
@@ -861,13 +858,39 @@ final class BlueWorx_DataTalks_Sync {
 
 		if ( null !== $repeater ) {
 			foreach ( $path as $index => $part ) {
-				if ( ( '' !== $repeater['block_id'] && $this->name_has_block_id( $part, 'repeater', $repeater['block_id'] ) ) || ( '' !== $repeater['slug'] && $part === $repeater['slug'] ) ) {
-					return $index + 1;
+				if ( $this->part_names_container( $part, $repeater ) ) {
+					return implode( '/', array_slice( $path, 0, $index + 1 ) );
 				}
 			}
 		}
 
-		return count( $path );
+		$kept = array();
+		foreach ( $path as $part ) {
+			$is_group = false;
+			foreach ( $ancestors as $ancestor ) {
+				if ( 'srfm/repeater' !== $ancestor['type'] && $this->part_names_container( $part, $ancestor ) ) {
+					$is_group = true;
+					break;
+				}
+			}
+			if ( ! $is_group ) {
+				$kept[] = $part;
+			}
+		}
+
+		return implode( '/', $kept );
+	}
+
+	/**
+	 * Whether one part of a submitted key is the name of the given group or repeater.
+	 *
+	 * @param string $part      The part of the key.
+	 * @param array  $container Its type, block_id and slug.
+	 */
+	private function part_names_container( string $part, array $container ): bool {
+		$type = preg_replace( '#^srfm/#', '', (string) $container['type'] );
+
+		return '' !== $part && ( ( '' !== $container['block_id'] && $this->name_has_block_id( $part, $type, $container['block_id'] ) ) || ( '' !== $container['slug'] && $part === $container['slug'] ) );
 	}
 
 	/**
@@ -1109,10 +1132,26 @@ final class BlueWorx_DataTalks_Sync {
 				continue;
 			}
 
+			$matches = 0;
+			$on_form = $this->form_fields( $form_id );
+			$shared  = 0 === strpos( $pick, 'slug:' ) ? count(
+				array_filter(
+					$on_form,
+					static function ( array $field ) use ( $pick ): bool {
+						return 'slug:' . $field['slug'] === $pick;
+					}
+				)
+			) : 0;
+
+			// A slug that more than one field carries cannot name one box (the old rules kept such a form off).
+			if ( $shared > 1 ) {
+				continue;
+			}
+
 			// The boxes on the form itself, and the ones a site's own code offered with the old filter.
 			$boxes   = array_values(
 				array_filter(
-					$this->form_fields( $form_id ),
+					$on_form,
 					static function ( array $field ): bool {
 						return in_array( $field['type'], array( 'srfm/gdpr', 'srfm/checkbox' ), true );
 					}
@@ -1141,9 +1180,16 @@ final class BlueWorx_DataTalks_Sync {
 				$id    = '' !== $block ? $block : ( '' !== $slug ? 'slug:' . $slug : '' );
 
 				if ( '' !== $id && $id === $pick && ( $field['required'] || 'srfm/gdpr' === $field['type'] ) && ! $field['checked'] ) {
-					$kept[] = $form_id;
-					break;
+					++$matches;
+				} elseif ( '' !== $id && $id === $pick ) {
+					// The same name on a box that does not qualify: the pick cannot be told apart.
+					$matches += 2;
 				}
+			}
+
+			// Only a pick that is exactly one box counts.
+			if ( 1 === $matches ) {
+				$kept[] = $form_id;
 			}
 		}
 
@@ -1153,19 +1199,50 @@ final class BlueWorx_DataTalks_Sync {
 		return $settings;
 	}
 
+	/**
+	 * Saves the upgraded settings, once. Runs when the site has loaded (so a site's own code has
+	 * registered its consent boxes) and before anyone can edit a form. The save only replaces the
+	 * exact value that was read, so a change an admin saved in the meantime is never overwritten.
+	 */
+	public function upgrade_legacy_settings(): void {
+		$current = get_option( self::OPTION_NAME, array() );
+
+		if ( ! is_array( $current ) || ! array_key_exists( 'sureforms_consent', $current ) ) {
+			return;
+		}
+
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Read the stored value itself, to replace exactly that value below.
+		$raw = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", self::OPTION_NAME ) );
+		$old = is_string( $raw ) ? maybe_unserialize( $raw ) : null;
+
+		if ( ! is_array( $old ) || ! array_key_exists( 'sureforms_consent', $old ) ) {
+			return;
+		}
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- A compare-and-swap: it only changes the row when it still holds the value that was read.
+		$wpdb->update(
+			$wpdb->options,
+			array( 'option_value' => maybe_serialize( $this->migrate_legacy_settings( $old ) ) ),
+			array(
+				'option_name'  => self::OPTION_NAME,
+				'option_value' => $raw,
+			)
+		);
+
+		wp_cache_delete( self::OPTION_NAME, 'options' );
+		wp_cache_delete( 'alloptions', 'options' );
+		wp_cache_delete( 'notoptions', 'options' );
+	}
+
 	private function get_settings(): array {
 		$settings = get_option( self::OPTION_NAME, array() );
 		$settings = is_array( $settings ) ? $settings : array();
 
+		// Until the upgrade has been saved (it runs once the site has loaded), read the old shape as the new.
 		if ( array_key_exists( 'sureforms_consent', $settings ) ) {
 			$settings = $this->migrate_legacy_settings( $settings );
-
-			// Saved once, so a form left off stays off even if its box is edited afterwards.
-			if ( ! $this->migrating ) {
-				$this->migrating = true;
-				update_option( self::OPTION_NAME, $settings );
-				$this->migrating = false;
-			}
 		}
 
 		return wp_parse_args(
