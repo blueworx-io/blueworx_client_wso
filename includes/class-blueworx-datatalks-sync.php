@@ -25,7 +25,6 @@ final class BlueWorx_DataTalks_Sync {
 
 
 	public function __construct() {
-		add_action( 'wp_loaded', array( $this, 'upgrade_legacy_settings' ) );
 		add_action( 'admin_menu', array( $this, 'add_settings_page' ) );
 		add_action( 'admin_init', array( $this, 'register_settings' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_settings_assets' ) );
@@ -1124,165 +1123,13 @@ final class BlueWorx_DataTalks_Sync {
 		<?php
 	}
 
-	/**
-	 * Settings saved before the consent rules were removed carry a per-form consent pick. A form
-	 * only sent anyone when it was ticked AND had a usable pick, so only those forms stay on:
-	 * a form that was ticked but showed Inactive (no pick, or its box was removed, optional or
-	 * pre-ticked, or the pick is ambiguous) stays off until an admin switches it on. Wording is not
-	 * judged: the client owns consent, so a form whose picked box still exists keeps its place even if
-	 * the box was reworded since.
-	 *
-	 * @param array $settings The saved settings.
-	 * @return array The settings without the old consent picks.
-	 */
-	private function migrate_legacy_settings( array $settings ): array {
-		$picks = is_array( $settings['sureforms_consent'] ) ? $settings['sureforms_consent'] : array();
-		$kept  = array();
-
-		foreach ( $this->sanitize_form_ids( $settings['sureforms_forms'] ?? array() ) as $form_id ) {
-			$pick = strtolower( (string) ( $picks[ $form_id ] ?? '' ) );
-
-			if ( '' === $pick || get_post_type( $form_id ) !== self::FORM_POST_TYPE ) {
-				continue;
-			}
-
-			$matches = 0;
-			$on_form = $this->form_fields( $form_id );
-			// The boxes on the form itself, and the ones a site's own code offered with the old filter.
-			$boxes   = array_values(
-				array_filter(
-					$on_form,
-					static function ( array $field ): bool {
-						return in_array( $field['type'], array( 'srfm/gdpr', 'srfm/checkbox' ), true );
-					}
-				)
-			);
-			$offered = apply_filters( 'blueworx_datatalks_form_consent_fields', $boxes, $form_id );
-
-			// A slug that more than one field carries, on the form or among the boxes a site offers, cannot
-			// name one box (the old rules kept such a form off).
-			if ( 0 === strpos( $pick, 'slug:' ) ) {
-				$seen = 0;
-				foreach ( $on_form as $field ) {
-					if ( 'slug:' . $field['slug'] === $pick ) {
-						++$seen;
-					}
-				}
-				// A box a site offers that is not a block of the form is one more field with that slug.
-				foreach ( is_array( $offered ) ? array_filter( $offered, 'is_array' ) : array() as $field ) {
-					$known = array_filter(
-						$on_form,
-						static function ( array $other ) use ( $field ): bool {
-							return $other['type'] === ( $field['type'] ?? '' ) && $other['block_id'] === strtolower( (string) ( $field['block_id'] ?? '' ) ) && $other['slug'] === strtolower( (string) ( $field['slug'] ?? '' ) );
-						}
-					);
-					if ( empty( $known ) && 'slug:' . strtolower( (string) ( $field['slug'] ?? '' ) ) === $pick ) {
-						++$seen;
-					}
-				}
-				if ( $seen > 1 ) {
-					continue;
-				}
-			}
-
-			foreach ( is_array( $offered ) ? $offered : array() as $field ) {
-				if ( ! is_array( $field ) ) {
-					continue;
-				}
-
-				$field = array_merge(
-					array(
-						'type'        => '',
-						'block_id'    => '',
-						'slug'        => '',
-						'required'    => false,
-						'checked'     => false,
-						'slug_unique' => false,
-					),
-					$field
-				);
-				$block = strtolower( (string) $field['block_id'] );
-				$slug  = strtolower( (string) $field['slug'] );
-				$id    = '' !== $block ? $block : ( '' !== $slug ? 'slug:' . $slug : '' );
-
-				if ( '' !== $id && $id === $pick && ( $field['required'] || 'srfm/gdpr' === $field['type'] ) && ! $field['checked'] ) {
-					++$matches;
-				} elseif ( '' !== $id && $id === $pick ) {
-					// The same name on a box that does not qualify: the pick cannot be told apart.
-					$matches += 2;
-				}
-			}
-
-			// Only a pick that is exactly one box counts.
-			if ( 1 === $matches ) {
-				$kept[] = $form_id;
-			}
-		}
-
-		unset( $settings['sureforms_consent'] );
-		$settings['sureforms_forms'] = $kept;
-
-		return $settings;
-	}
-
-	/**
-	 * Saves the upgraded settings, once. Runs when the site has loaded (so a site's own code has
-	 * registered its consent boxes) and before anyone can edit a form. The save only replaces the
-	 * exact value that was read, so a change an admin saved in the meantime is never overwritten.
-	 */
-	public function upgrade_legacy_settings(): void {
-		$current = get_option( self::OPTION_NAME, array() );
-
-		if ( ! is_array( $current ) || ! array_key_exists( 'sureforms_consent', $current ) ) {
-			return;
-		}
-
-		global $wpdb;
-
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Read the stored value itself, to replace exactly that value below.
-		$raw = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", self::OPTION_NAME ) );
-		$old = is_string( $raw ) ? maybe_unserialize( $raw ) : null;
-
-		if ( ! is_array( $old ) || ! array_key_exists( 'sureforms_consent', $old ) ) {
-			// The database is already upgraded: what was read was a stale cached copy.
-			$this->clear_settings_cache();
-			return;
-		}
-
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- A compare-and-swap: it only changes the row when it still holds the value that was read.
-		$wpdb->update(
-			$wpdb->options,
-			array( 'option_value' => maybe_serialize( $this->migrate_legacy_settings( $old ) ) ),
-			array(
-				'option_name'  => self::OPTION_NAME,
-				'option_value' => $raw,
-			)
-		);
-
-		$this->clear_settings_cache();
-	}
-
-	private function clear_settings_cache(): void {
-		wp_cache_delete( self::OPTION_NAME, 'options' );
-		wp_cache_delete( 'alloptions', 'options' );
-		wp_cache_delete( 'notoptions', 'options' );
-	}
-
 	private function get_settings(): array {
 		$settings = get_option( self::OPTION_NAME, array() );
 		$settings = is_array( $settings ) ? $settings : array();
 
-		// Until the upgrade has been saved (it runs once the site has loaded), read the old shape as the new.
-		if ( array_key_exists( 'sureforms_consent', $settings ) && did_action( 'wp_loaded' ) ) {
-			// Normally already saved. If not (or if this is a stale cached copy), do it now and read again.
-			$this->upgrade_legacy_settings();
-			$settings = get_option( self::OPTION_NAME, array() );
-			$settings = is_array( $settings ) ? $settings : array();
-		}
-
-		if ( array_key_exists( 'sureforms_consent', $settings ) ) {
-			$settings = $this->migrate_legacy_settings( $settings );
-		}
+		// Old settings carried a per-form consent pick. The plugin no longer reads consent, so the key is dropped.
+		// The Active list stays exactly as saved.
+		unset( $settings['sureforms_consent'] );
 
 		return wp_parse_args(
 			$settings,

@@ -481,91 +481,39 @@ test.describe('SureForms sign-ups to DataTalks', () => {
     }
   });
 
-  test('after an upgrade, a form that showed Inactive stays off until an admin switches it on', () => {
-    // Settings saved by the old version: forms ticked, with the consent box picked for some of them.
-    const legacy = (forms, picks) =>
-      wpEval(
-        `update_option( ${JSON.stringify(OPTION)}, array(
-          'enabled' => '0', 'learndash_enabled' => '0',
-          'sureforms_forms' => ${JSON.stringify(forms)},
-          'sureforms_consent' => array_map( 'strval', (array) json_decode( ${JSON.stringify(JSON.stringify(picks))}, true ) ),
-          'access_key' => 'test-access', 'secret_key' => 'test-secret', 'region' => 'eu-west-1', 'service' => 'execute-api',
-        ) );
-        delete_option( 'blueworx_datatalks_sync_history' );`
-      );
-    // formA was Active (box picked and present). formB had no box picked, formC has no box at all,
-    // and formG's picked box starts ticked: all three were Inactive.
-    legacy([formA, formB, formC, formG], { [formA]: '91a2b3c4', [formG]: '91a2b3c4' });
-    expect(submit(formA, SUBMISSION)).toHaveLength(1);
-    expect(submit(formB, SUBMISSION)).toHaveLength(0);
-    expect(submit(formC, SUBMISSION)).toHaveLength(0);
-    expect(submit(formG, SUBMISSION)).toHaveLength(0);
-    // A pick whose box has gone from the form is off too.
-    legacy([formA], { [formA]: 'gone0000' });
-    expect(submit(formA, SUBMISSION)).toHaveLength(0);
-  });
-
-  // Settings as the old version saved them: forms ticked, with the consent box picked for some of them.
-  const legacy = (forms, picks) =>
+  test('old settings with a consent pick load without it, and the Active list is unchanged', async ({ page }) => {
+    // Settings as the old version saved them: forms ticked, with a consent box picked for only one of them.
     wpEval(
       `update_option( ${JSON.stringify(OPTION)}, array(
         'enabled' => '0', 'learndash_enabled' => '0',
-        'sureforms_forms' => ${JSON.stringify(forms)},
-        'sureforms_consent' => array_map( 'strval', (array) json_decode( ${JSON.stringify(JSON.stringify(picks))}, true ) ),
+        'sureforms_forms' => ${JSON.stringify([formA, formB, formC])},
+        'sureforms_consent' => array( ${formA} => '91a2b3c4' ),
         'access_key' => 'test-access', 'secret_key' => 'test-secret', 'region' => 'eu-west-1', 'service' => 'execute-api',
       ) );
       delete_option( 'blueworx_datatalks_sync_history' );`
     );
-
-  test('the upgrade is saved once: a form left off stays off even if its box is edited later', () => {
-    legacy([formA, formG], { [formA]: '91a2b3c4', [formG]: '91a2b3c4' });
+    // Every form on the Active list sends, whether or not it had a pick; a form off the list does not.
     expect(submit(formA, SUBMISSION)).toHaveLength(1);
+    expect(submit(formB, SUBMISSION)).toHaveLength(1);
+    expect(submit(formC, SUBMISSION)).toHaveLength(1);
+    expect(submit(formG, SUBMISSION)).toHaveLength(0);
 
+    // The screen shows the same list, and saving it leaves no consent pick behind.
+    await loginAsAdmin(page);
+    await page.goto(SCREEN);
+    for (const id of [formA, formB, formC]) {
+      await expect(page.locator(`tr[data-form-id="${id}"] .blueworx-form-status`)).toHaveText('Active');
+    }
+    await expect(page.locator(`tr[data-form-id="${formG}"] .blueworx-form-status`)).toHaveText('Inactive');
+    await page.locator('input#submit').first().click();
+    await page.waitForURL(/settings-updated/);
     const stored = readOption(OPTION);
     expect(stored).not.toContain('sureforms_consent');
-    expect(stored).toContain(`"sureforms_forms";a:1:{i:0;i:${formA};}`);
-
-    // formG's box started ticked, so it was Inactive. Fixing the box does not switch the form on.
-    const fixed = PRECHECKED.replace(',"checked":true', '');
-    wpEval(`wp_set_current_user( 1 ); wp_update_post( array( 'ID' => ${formG}, 'post_content' => wp_slash( ${JSON.stringify(fixed)} ) ) );`);
-    try {
-      expect(submit(formG, SUBMISSION)).toHaveLength(0);
-    } finally {
-      wpEval(`wp_set_current_user( 1 ); wp_update_post( array( 'ID' => ${formG}, 'post_content' => wp_slash( ${JSON.stringify(PRECHECKED)} ) ) );`);
+    expect(stored).toContain('"sureforms_forms";a:3:');
+    for (const id of [formA, formB, formC]) {
+      expect(stored).toContain(`i:${id};`);
     }
-  });
-
-  test('after an upgrade, a form that was Active with a custom consent box offered by the site stays Active', () => {
-    const id = createForm('Custom box', EMAIL);
-    const plugin = `<?php add_filter( "blueworx_datatalks_form_consent_fields", function ( $fields ) {
-  $fields[] = array( "type" => "srfm/custom-box", "block_id" => "c1c1c1c1", "slug" => "wso-ok", "label" => "Send me WSO marketing", "required" => true, "checked" => false );
-  return $fields;
-} );`;
-    wpEval(
-      `wp_mkdir_p( WPMU_PLUGIN_DIR );
-      file_put_contents( WPMU_PLUGIN_DIR . '/blueworx-test-boxes.php', base64_decode( '${Buffer.from(plugin).toString('base64')}' ) );`
-    );
-    try {
-      legacy([id], { [id]: 'c1c1c1c1' });
-      expect(submit(id, { [KEY.email]: 'custom@example.test' })).toHaveLength(1);
-      expect(readOption(OPTION)).toContain(`i:${id};`);
-      expect(readOption(OPTION)).not.toContain('sureforms_consent');
-    } finally {
-      wpEval(`@unlink( WPMU_PLUGIN_DIR . '/blueworx-test-boxes.php' ); wp_delete_post( ${id}, true );`);
-    }
-  });
-
-  test('after an upgrade, a saved pick that more than one field carries stays off', () => {
-    const box = (label) => `<!-- wp:srfm/checkbox ${JSON.stringify({ slug: 'wso-ok', label, required: true })} /-->`;
-    const twin = createForm('Shared slug', [EMAIL, box('Send me WSO marketing'), '<!-- wp:srfm/input {"slug":"wso-ok","label":"Other"} /-->'].join(''));
-    const alone = createForm('Own slug', [EMAIL, box('Send me WSO marketing')].join(''));
-    try {
-      legacy([twin, alone], { [twin]: 'slug:wso-ok', [alone]: 'slug:wso-ok' });
-      expect(submit(alone, { [KEY.email]: 'alone@example.test', 'wso-ok': 'on' })).toHaveLength(1);
-      expect(submit(twin, { [KEY.email]: 'twin@example.test', 'wso-ok': 'on' })).toHaveLength(0);
-    } finally {
-      wpEval(`wp_delete_post( ${twin}, true ); wp_delete_post( ${alone}, true );`);
-    }
+    expect(stored).not.toContain(`i:${formG};`);
   });
 
   test('a field in a group and a field beside it, at the same list position of a repeater, are one row', () => {
@@ -587,24 +535,6 @@ test.describe('SureForms sign-ups to DataTalks', () => {
       expect(apart[0].body.data.first_name || '').toBe('');
     } finally {
       wpEval(`wp_delete_post( ${id}, true );`);
-    }
-  });
-
-  test('after an upgrade, a custom box with its own block ID that shares the picked slug keeps the form off', () => {
-    const id = createForm('Slug clash', [EMAIL, '<!-- wp:srfm/checkbox {"slug":"wso-ok","label":"Send me WSO marketing","required":true} /-->'].join(''));
-    const plugin = `<?php add_filter( "blueworx_datatalks_form_consent_fields", function ( $fields ) {
-  $fields[] = array( "type" => "srfm/custom-box", "block_id" => "c2c2c2c2", "slug" => "wso-ok", "label" => "Another box", "required" => true, "checked" => false );
-  return $fields;
-} );`;
-    wpEval(
-      `wp_mkdir_p( WPMU_PLUGIN_DIR );
-      file_put_contents( WPMU_PLUGIN_DIR . '/blueworx-test-boxes.php', base64_decode( '${Buffer.from(plugin).toString('base64')}' ) );`
-    );
-    try {
-      legacy([id], { [id]: 'slug:wso-ok' });
-      expect(submit(id, { [KEY.email]: 'clash@example.test', 'wso-ok': 'on' })).toHaveLength(0);
-    } finally {
-      wpEval(`@unlink( WPMU_PLUGIN_DIR . '/blueworx-test-boxes.php' ); wp_delete_post( ${id}, true );`);
     }
   });
 
