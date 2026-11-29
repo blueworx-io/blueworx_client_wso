@@ -4,7 +4,7 @@ Tags: blueworx, users, api
 Requires at least: 6.3
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.24.0
+Stable tag: 1.24.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -25,8 +25,17 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 
 == Changelog ==
 
+= 1.24.2 =
+The old per-form consent pick is dropped when the DataTalks settings are read (this applies to sites updating from 1.24.0 or earlier). The Active list stays exactly as saved: forms on it send, forms off it do not, and the update itself does not change the list. After updating from 1.24.0 or earlier, check the Active list on the DataTalks Sync screen: a form that showed Inactive under the old consent rules but was still on the saved list now shows Active and sends, so switch off any form that has no compulsory marketing consent box.
+
+= 1.24.1 =
+Sign-up forms sent to DataTalks no longer read or judge any consent wording. Every form marked Active on the DataTalks Sync screen sends its sign-ups to DataTalks, and an Inactive form sends nothing. The client owns the compulsory marketing consent box on their forms, so the settings page no longer asks for a consent box per form: it shows one plain line, "Only switch on forms that have a compulsory marketing consent box. Everyone who submits an active form is added to WSO marketing." This replaces the consent-box rules described in 1.23.0 to 1.23.5. Email and name reading (including inside repeaters) is unchanged. An email nested under another block is no longer read as the form's Email field.
+
 = 1.24.0 =
 The Handover support chat button now shows on every page of the site, with an on/off switch on the BlueWorx Labs screen (Support chat). New Support chat block for the embedded chat window.
+
+= 1.23.5 =
+Sign-up forms sent to DataTalks are stricter and fairer about consent: a form's consent box must name WSO and ask to hear from WSO, clear wordings such as "WSO may email me about events" now qualify, an email field inside a repeater is read again, and a custom consent box with no block ID can still be picked.
 
 = 1.23.4 =
 Appraisals page, round 2 check against Figma: on a phone the hero photo now shows through at the top instead of being almost black, and the words stay readable at the bottom. Everything else on the page matched the design and is unchanged; the other pages are unchanged. The small yellow label above the headline stays readable over a bright photo, and the dark fades behind it and the breadcrumb no longer dim the headline.

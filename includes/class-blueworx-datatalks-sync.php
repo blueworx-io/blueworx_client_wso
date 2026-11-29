@@ -23,6 +23,7 @@ final class BlueWorx_DataTalks_Sync {
 	 */
 	private array $handled = array();
 
+
 	public function __construct() {
 		add_action( 'admin_menu', array( $this, 'add_settings_page' ) );
 		add_action( 'admin_init', array( $this, 'register_settings' ) );
@@ -81,31 +82,12 @@ final class BlueWorx_DataTalks_Sync {
 			$secret_key = $existing['secret_key'];
 		}
 
-		// A form is only made Active with a marketing consent box picked for it.
-		$consent = $this->sanitize_consent_picks( $settings['sureforms_consent'] ?? array() );
-		$forms   = array();
-		foreach ( $this->sanitize_form_ids( $settings['sureforms_forms'] ?? array() ) as $form_id ) {
-			$box = $this->chosen_consent_field( $form_id, array( 'sureforms_consent' => $consent ) );
-			if ( ! empty( $box ) ) {
-				$forms[] = $form_id;
-				continue;
-			}
-			add_settings_error(
-				'blueworx_datatalks_sync',
-				'blueworx_form_' . $form_id,
-				sprintf(
-					/* translators: %s: form title */
-					__( '%s was not made Active: choose its marketing consent checkbox first.', 'blueworx-client-wso' ),
-					get_the_title( $form_id ) !== '' ? get_the_title( $form_id ) : '#' . $form_id
-				)
-			);
-		}
+		$forms = $this->sanitize_form_ids( $settings['sureforms_forms'] ?? array() );
 
 		return array(
 			'enabled'           => ! empty( $settings['enabled'] ) ? '1' : '0',
 			'learndash_enabled' => ! empty( $settings['learndash_enabled'] ) ? '1' : '0',
 			'sureforms_forms'   => $forms,
-			'sureforms_consent' => $consent,
 			'access_key'        => sanitize_text_field( $settings['access_key'] ?? '' ),
 			'secret_key'        => $secret_key,
 			'region'            => sanitize_text_field( $settings['region'] ?? 'eu-west-1' ),
@@ -217,7 +199,7 @@ final class BlueWorx_DataTalks_Sync {
 						<div class="blueworx-panel-header">
 							<div>
 								<h2><?php echo esc_html__( 'Sign-up forms', 'blueworx-client-wso' ); ?></h2>
-								<p><?php echo esc_html__( 'People who submit an Active form are added to WSO marketing in DataTalks. An Inactive form sends nothing. Choose each form’s marketing consent checkbox to make it Active.', 'blueworx-client-wso' ); ?></p>
+								<p><?php echo esc_html__( 'Only switch on forms that have a compulsory marketing consent box. Everyone who submits an active form is added to WSO marketing.', 'blueworx-client-wso' ); ?></p>
 							</div>
 						</div>
 						<div class="blueworx-panel-body">
@@ -532,7 +514,7 @@ final class BlueWorx_DataTalks_Sync {
 
 	/**
 	 * A SureForms form was submitted. Sends the person to DataTalks only when the
-	 * form is on the Active list and has a required consent checkbox.
+	 * form is on the Active list. The site owns the consent box on its forms.
 	 *
 	 * @param mixed $entry_id   The SureForms entry ID (0 when the form does not store entries).
 	 * @param mixed $form_id    The SureForms form ID.
@@ -549,20 +531,6 @@ final class BlueWorx_DataTalks_Sync {
 		$settings = $this->get_settings();
 
 		if ( ! $this->is_form_sendable( $form_id, $settings ) || ! $this->has_required_settings( $settings ) ) {
-			return;
-		}
-
-		$flat = array();
-		$this->flatten_submission( $submission, '', $flat );
-
-		if ( ! $this->has_marketing_consent( $form_id, $flat, $settings ) ) {
-			$this->add_history_record(
-				array(
-					'trigger' => $this->form_trigger( $form_id ),
-					'status'  => 'Failed',
-					'message' => 'The marketing consent box was not ticked in the submission, so nothing was sent.',
-				)
-			);
 			return;
 		}
 
@@ -632,7 +600,8 @@ final class BlueWorx_DataTalks_Sync {
 	 *
 	 * @param int   $form_id    The SureForms form ID.
 	 * @param array $submission The submitted fields.
-	 * @return array{email:string,first_name:string,last_name:string}
+	 * @return array{email:string,first_name:string,last_name:string,rows:string[]} The rows are where the email was
+	 *         found (see submitted_entries()), so a name is taken from the same row.
 	 */
 	private function extract_contact( int $form_id, array $submission ): array {
 		$flat   = array();
@@ -642,25 +611,45 @@ final class BlueWorx_DataTalks_Sync {
 		// Only the form's Email field counts. An address typed into some other
 		// field (a notes box, say) is never taken as the sign-up.
 		$emails = array();
-		foreach ( $this->submitted_values( $fields, array( 'srfm/email' ), $flat ) as $value ) {
-			if ( is_email( $value ) ) {
-				$emails[ strtolower( sanitize_email( $value ) ) ] = sanitize_email( $value );
+		$rows   = array();
+		foreach ( $this->submitted_entries( $fields, array( 'srfm/email' ), $flat ) as $entry ) {
+			if ( is_email( $entry['value'] ) ) {
+				$lower            = strtolower( sanitize_email( $entry['value'] ) );
+				$emails[ $lower ] = sanitize_email( $entry['value'] );
+				$rows[ $lower ][] = $entry['row'];
 			}
 		}
 		// Two different addresses (say a billing one as well) cannot be told apart, so send neither.
 		$email = count( $emails ) === 1 ? reset( $emails ) : '';
+		$rows  = count( $emails ) === 1 ? array_values( array_unique( reset( $rows ) ) ) : array();
 
 		// The registrant's name comes only from a field labelled as a person's name
 		// ("Company name" is not one). Two fields for the same part: leave it blank.
-		$first_name = $this->name_part( $fields, $flat, array( 'first name', 'given name', 'forename' ) );
-		$last_name  = $this->name_part( $fields, $flat, array( 'last name', 'surname', 'family name' ) );
-		$full_name  = $this->name_part( $fields, $flat, array( 'name', 'full name', 'your name', 'contact name' ) );
+		// An address in more than one repeater row could belong to either person: names are used only when every
+		// one of those rows gives the same name, so a first name from one row is never joined to a last name from another.
+		$names = array();
+		foreach ( empty( $rows ) ? array( array() ) : array_map(
+			static function ( string $row ): array {
+				return array( $row );
+			},
+			$rows
+		) as $from_rows ) {
+			$first_name = $this->name_part( $fields, $flat, array( 'first name', 'given name', 'forename' ), $from_rows );
+			$last_name  = $this->name_part( $fields, $flat, array( 'last name', 'surname', 'family name' ), $from_rows );
+			$full_name  = $this->name_part( $fields, $flat, array( 'name', 'full name', 'your name', 'contact name' ), $from_rows );
 
-		if ( $first_name === '' && $last_name === '' && $full_name !== '' ) {
-			$parts      = explode( ' ', $full_name, 2 );
-			$first_name = $parts[0];
-			$last_name  = $parts[1] ?? '';
+			if ( $first_name === '' && $last_name === '' && $full_name !== '' ) {
+				$parts      = explode( ' ', $full_name, 2 );
+				$first_name = $parts[0];
+				$last_name  = $parts[1] ?? '';
+			}
+
+			$names[ $first_name . "\n" . $last_name ] = array( $first_name, $last_name );
 		}
+		$names = 1 === count( $names ) ? reset( $names ) : array( '', '' );
+
+		$first_name = $names[0];
+		$last_name  = $names[1];
 
 		$contact = array(
 			'email'      => $email,
@@ -676,10 +665,14 @@ final class BlueWorx_DataTalks_Sync {
 		 */
 		$filtered = apply_filters( 'blueworx_datatalks_form_contact', $contact, $submission );
 
+		$final = is_array( $filtered ) ? sanitize_email( (string) ( $filtered['email'] ?? '' ) ) : '';
+
 		return array(
-			'email'      => is_array( $filtered ) ? sanitize_email( (string) ( $filtered['email'] ?? '' ) ) : '',
+			'email'      => $final,
 			'first_name' => is_array( $filtered ) ? sanitize_text_field( (string) ( $filtered['first_name'] ?? '' ) ) : '',
 			'last_name'  => is_array( $filtered ) ? sanitize_text_field( (string) ( $filtered['last_name'] ?? '' ) ) : '',
+			// Where the email was read is only known when the form's own address is the one sent.
+			'rows'       => strtolower( $final ) === strtolower( $email ) ? $rows : array(),
 		);
 	}
 
@@ -689,8 +682,9 @@ final class BlueWorx_DataTalks_Sync {
 	 * @param array[]  $fields The form's fields.
 	 * @param string[] $flat   The flattened submission.
 	 * @param string[] $labels Accepted labels, lower case.
+	 * @param string[] $email_rows Rows the sign-up email was found in: a name from another repeater row is not used.
 	 */
-	private function name_part( array $fields, array $flat, array $labels ): string {
+	private function name_part( array $fields, array $flat, array $labels, array $email_rows = array() ): string {
 		$named = array_values(
 			array_filter(
 				$fields,
@@ -701,7 +695,14 @@ final class BlueWorx_DataTalks_Sync {
 				}
 			)
 		);
-		$found = array_values( array_unique( $this->submitted_values( $named, array(), $flat ) ) );
+		// Only a name from the email's own row (or outside every repeater row) belongs to that person.
+		$entries = array_filter(
+			$this->submitted_entries( $named, array(), $flat, $fields ),
+			function ( array $entry ) use ( $email_rows ): bool {
+				return $this->row_matches_email( $entry['row'], $email_rows );
+			}
+		);
+		$found   = array_values( array_unique( array_column( $entries, 'value' ) ) );
 
 		return count( $found ) === 1 ? sanitize_text_field( $found[0] ) : '';
 	}
@@ -725,26 +726,53 @@ final class BlueWorx_DataTalks_Sync {
 		return $fields;
 	}
 
-	private function collect_fields( array $blocks ): array {
+	/**
+	 * What tells one repeater from another in a row: its block ID, or, when it has none, its place
+	 * among its siblings (so two repeaters without block IDs next to each other never share a row;
+	 * two such repeaters in different containers can still share a row).
+	 *
+	 * @param array $attr     The repeater's attributes.
+	 * @param int   $position Its place among the blocks around it.
+	 */
+	private function repeater_key( array $attr, int $position ): string {
+		$id = str_replace( '/', '', strtolower( (string) ( $attr['block_id'] ?? '' ) ) );
+
+		return '' !== $id ? $id : '#' . $position;
+	}
+
+	private function collect_fields( array $blocks, string $repeaters = '', array $ancestors = array() ): array {
 		$fields = array();
 
-		foreach ( $blocks as $block ) {
-			$name = (string) ( $block['blockName'] ?? '' );
-			$attr = is_array( $block['attrs'] ?? null ) ? $block['attrs'] : array();
+		foreach ( $blocks as $position => $block ) {
+			$name            = (string) ( $block['blockName'] ?? '' );
+			$attr            = is_array( $block['attrs'] ?? null ) ? $block['attrs'] : array();
+			$inner_ancestors = $ancestors;
 
-			if ( strpos( $name, 'srfm/' ) === 0 ) {
+			// SureForms' own blocks, and any other block that names a field with a slug: a site's
+			// custom field shares a slug with the rest just the same, so it counts when checking.
+			if ( strpos( $name, 'srfm/' ) === 0 || ( '' !== $name && is_string( $attr['slug'] ?? null ) && '' !== $attr['slug'] ) ) {
 				$fields[] = array(
+					'type'      => $name,
+					'block_id'  => strtolower( (string) ( $attr['block_id'] ?? '' ) ),
+					'slug'      => strtolower( (string) ( $attr['slug'] ?? '' ) ),
+					'label'     => (string) ( $attr['label'] ?? '' ),
+					'required'  => ! empty( $attr['required'] ),
+					'checked'   => ! empty( $attr['checked'] ),
+					'parent'    => $repeaters,
+					// The groups and repeaters this field sits in, outermost first. A submitted value is
+					// only this field's when every container named in its path is one of them.
+					'ancestors' => $ancestors,
+				);
+
+				$inner_ancestors[] = array(
 					'type'     => $name,
 					'block_id' => strtolower( (string) ( $attr['block_id'] ?? '' ) ),
 					'slug'     => strtolower( (string) ( $attr['slug'] ?? '' ) ),
-					'label'    => (string) ( $attr['label'] ?? '' ),
-					'required' => ! empty( $attr['required'] ),
-					'checked'  => ! empty( $attr['checked'] ),
 				);
 			}
 
 			if ( ! empty( $block['innerBlocks'] ) ) {
-				$fields = array_merge( $fields, $this->collect_fields( $block['innerBlocks'] ) );
+				$fields = array_merge( $fields, $this->collect_fields( $block['innerBlocks'], 'srfm/repeater' === $name ? $repeaters . '.' . $this->repeater_key( $attr, (int) $position ) : $repeaters, $inner_ancestors ) );
 			}
 		}
 
@@ -752,49 +780,217 @@ final class BlueWorx_DataTalks_Sync {
 	}
 
 	/**
-	 * What was submitted for the given fields. SureForms names a submitted field
-	 * after its block ID ("srfm-email-<id>-lbl-…-<slug>"); older versions use the
-	 * slug alone, and then only a slug no other field shares. Names are matched
-	 * exactly, never by a part of the name.
+	 * What was submitted for the given fields, each value with its row: the path in front of
+	 * the field's own name ('' at the top level, "/repeater/0" inside a repeater's first row).
 	 *
 	 * @param array[]  $fields Fields to look up.
 	 * @param string[] $types  Only fields of these block types (all when empty).
 	 * @param string[] $flat   The flattened submission.
-	 * @return string[] Values that were submitted and are not empty.
+	 * @param array[]  $context Every field of the form (the fields looked up when null), so an exact block ID wins over a numbered one.
+	 * @return array<int,array{value:string,row:string}>
 	 */
-	private function submitted_values( array $fields, array $types, array $flat ): array {
-		$values = array();
+	private function submitted_entries( array $fields, array $types, array $flat, ?array $context = null ): array {
+		$entries = array();
+		$context = $context ?? $fields;
 
 		foreach ( $fields as $field ) {
 			if ( ! empty( $types ) && ! in_array( $field['type'], $types, true ) ) {
 				continue;
 			}
 			foreach ( $flat as $key => $value ) {
-				if ( $value !== '' && $this->key_is_field( (string) $key, $field ) ) {
-					$values[] = $value;
+				if ( $value === '' ) {
+					continue;
+				}
+				$row = $this->field_row( (string) $key, $field, $context );
+				if ( null !== $row ) {
+					$entries[] = array(
+						'value' => $value,
+						'row'   => $row,
+					);
 				}
 			}
 		}
 
-		return $values;
+		return $entries;
 	}
 
-	private function key_is_field( string $key, array $field ): bool {
-		$key = ltrim( $key, '/' );
+	/**
+	 * Where in a submitted key the given field is named. A field inside a repeater or
+	 * group is nested ("/repeater/0/srfm-email-…"), and a list of values adds an index
+	 * after it, so the field's own name is one part of the path.
+	 *
+	 * @return string|null The path in front of the field's name, or null when the key is not this field.
+	 */
+	private function field_row( string $key, array $field, array $context = array() ): ?string {
+		$parts = explode( '/', $key );
 
-		$type = preg_replace( '#^srfm/#', '', (string) $field['type'] );
+		foreach ( $parts as $i => $part ) {
+			if ( '' !== $part && $this->name_is_field( $part, $field, $i > 1, $context ) && $this->path_is_inside_ancestors( array_slice( $parts, 0, $i ), $field ) ) {
+				$row    = implode( '/', array_slice( $parts, 0, $i ) );
+				$parent = '' !== (string) ( $field['parent'] ?? '' ) ? '/' . $field['parent'] : '';
 
-		if ( $field['block_id'] !== '' && $type !== '' && preg_match( '/^srfm-' . preg_quote( $type, '/' ) . '-' . preg_quote( $field['block_id'], '/' ) . '(?:-lbl-|$)/', $key ) ) {
-			return true;
+				// A repeater that submits one list per field ("…/email/0", "…/email/1") puts each list
+				// position in its own row. A row number already in the path stays the row.
+				// The row is the repeater and the list position: a group the field sits in is left out, so a
+				// field in a group and one beside it, at the same position, are in the same row.
+				if ( '' !== $parent && '' === $this->row_scope( $row ) && isset( $parts[ $i + 1 ] ) && $this->is_digits( $parts[ $i + 1 ] ) ) {
+					$row = $this->row_path_prefix( array_slice( $parts, 0, $i ), $field ) . $parent . '/' . $parts[ $i + 1 ];
+				}
+
+				// A repeater that submits flat numbered names ("…-0", "…-1") puts each number in its own row.
+				if ( '' !== $field['block_id'] && preg_match( '/^srfm-' . preg_quote( preg_replace( '#^srfm/#', '', (string) $field['type'] ), '/' ) . '-' . preg_quote( $field['block_id'], '/' ) . '-([0-9]+)$/', $part, $found ) ) {
+					// Two repeaters' first rows are different rows: the repeater the field sits in is part of the row.
+					$row .= $parent . '/' . $found[1];
+				}
+
+				return $row;
+			}
 		}
 
-		// A SureForms key that carries a label marker is named by block ID, never by slug alone.
-		if ( strpos( $key, 'srfm-' ) === 0 && strpos( $key, '-lbl-' ) !== false ) {
+		return null;
+	}
+
+	/**
+	 * The path that identifies a repeater row for a field submitted as a list: everything up to and
+	 * including the repeater the field sits in. When the submission leaves the repeater's name out,
+	 * the parts that name the field's own groups are dropped instead, so a field in a group and one
+	 * beside it at the same list position still share a row.
+	 *
+	 * @param string[] $path  The parts of the submitted key in front of the field's name.
+	 * @param array    $field The field, as form_fields() returns it.
+	 */
+	private function row_path_prefix( array $path, array $field ): string {
+		$ancestors = is_array( $field['ancestors'] ?? null ) ? $field['ancestors'] : array();
+		$repeater  = null;
+
+		foreach ( $ancestors as $ancestor ) {
+			if ( 'srfm/repeater' === $ancestor['type'] ) {
+				$repeater = $ancestor;
+			}
+		}
+
+		if ( null !== $repeater ) {
+			foreach ( $path as $index => $part ) {
+				if ( $this->part_names_container( $part, $repeater ) ) {
+					return implode( '/', array_slice( $path, 0, $index + 1 ) );
+				}
+			}
+		}
+
+		$kept = array();
+		foreach ( $path as $part ) {
+			$is_group = false;
+			foreach ( $ancestors as $ancestor ) {
+				if ( 'srfm/repeater' !== $ancestor['type'] && $this->part_names_container( $part, $ancestor ) ) {
+					$is_group = true;
+					break;
+				}
+			}
+			if ( ! $is_group ) {
+				$kept[] = $part;
+			}
+		}
+
+		return implode( '/', $kept );
+	}
+
+	/**
+	 * Whether one part of a submitted key is the name of the given group or repeater.
+	 *
+	 * @param string $part      The part of the key.
+	 * @param array  $container Its type, block_id and slug.
+	 */
+	private function part_names_container( string $part, array $container ): bool {
+		$type = preg_replace( '#^srfm/#', '', (string) $container['type'] );
+
+		return '' !== $part && ( ( '' !== $container['block_id'] && $this->name_has_block_id( $part, $type, $container['block_id'] ) ) || ( '' !== $container['slug'] && $part === $container['slug'] ) );
+	}
+
+	/**
+	 * Whether the path in front of a field's name only names containers the field really sits in.
+	 * Row and list numbers are skipped. A container may be left out (a group can be flattened),
+	 * but a name that is not one of the field's own groups or repeaters, such as a separate
+	 * "emergency-contact" block with an "email" subfield, means the value is not this field's.
+	 *
+	 * @param string[] $path  The parts of the submitted key in front of the field's name.
+	 * @param array    $field The field, as form_fields() returns it.
+	 */
+	private function path_is_inside_ancestors( array $path, array $field ): bool {
+		$ancestors = is_array( $field['ancestors'] ?? null ) ? $field['ancestors'] : array();
+		$next      = 0;
+
+		foreach ( $path as $part ) {
+			if ( '' === $part || $this->is_digits( $part ) ) {
+				continue;
+			}
+
+			$found = false;
+			$total = count( $ancestors );
+			for ( $a = $next; $a < $total; $a++ ) {
+				$type = preg_replace( '#^srfm/#', '', (string) $ancestors[ $a ]['type'] );
+				if ( ( '' !== $ancestors[ $a ]['block_id'] && $this->name_has_block_id( $part, $type, $ancestors[ $a ]['block_id'] ) ) || ( '' !== $ancestors[ $a ]['slug'] && $part === $ancestors[ $a ]['slug'] ) ) {
+					$next  = $a + 1;
+					$found = true;
+					break;
+				}
+			}
+
+			if ( ! $found ) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	/**
+	 * Whether a submitted name starts with the block type and block ID, then ends or carries a label marker or a repeat number.
+	 */
+	private function name_has_block_id( string $name, string $type, string $block_id ): bool {
+		return 1 === preg_match( '/^srfm-' . preg_quote( $type, '/' ) . '-' . preg_quote( $block_id, '/' ) . '(?:-lbl-|-[0-9]+$|$)/', $name );
+	}
+
+	/**
+	 * Whether one part of a submitted key is the name of the given field.
+	 *
+	 * @param string $name   The part of the key.
+	 * @param array  $field  The field, as form_fields() returns it.
+	 * @param bool   $nested True when the part is below the top level, where a number is a row or list position.
+	 * @param array  $context Every field of the form: a longer block ID that also fits the name beats a shorter one.
+	 */
+	private function name_is_field( string $name, array $field, bool $nested = false, array $context = array() ): bool {
+		$type = preg_replace( '#^srfm/#', '', (string) $field['type'] );
+
+		if ( $field['block_id'] !== '' && $type !== '' && $this->name_has_block_id( $name, $type, $field['block_id'] ) ) {
+			// Another field's own, longer ID wins: "marketing-1" or "marketing-lbl-extra" is that field, not a repeat or label of "marketing".
+			foreach ( $context as $other ) {
+				$other_id = strtolower( (string) ( $other['block_id'] ?? '' ) );
+				if ( ( $other['type'] ?? '' ) === $field['type'] && $other_id !== $field['block_id'] && 0 === strpos( $other_id, $field['block_id'] . '-' ) && $this->name_has_block_id( $name, $type, $other_id ) ) {
+					return false;
+				}
+			}
+
+			return true;
+		}
+		// A SureForms name that carries a label marker is named by block ID, never by slug alone.
+		if ( strpos( $name, 'srfm-' ) === 0 && strpos( $name, '-lbl-' ) !== false ) {
+			return false;
+		}
+
+		// A number below the top level is a position in a list or a repeater, never a field's slug.
+		if ( $nested && $this->is_digits( $name ) ) {
 			return false;
 		}
 
 		// Without a block ID in the name, only a slug no other field shares can be trusted.
-		return ! empty( $field['slug_unique'] ) && $key === $field['slug'];
+		return ! empty( $field['slug_unique'] ) && $name === $field['slug'];
+	}
+
+	/**
+	 * Whether a string is only the digits 0 to 9 (no need for the optional Ctype extension).
+	 */
+	private function is_digits( string $value ): bool {
+		return 1 === preg_match( '/^[0-9]+$/', $value );
 	}
 
 	private function flatten_submission( array $data, string $prefix, array &$flat ): void {
@@ -810,155 +1006,54 @@ final class BlueWorx_DataTalks_Sync {
 	}
 
 	/**
-	 * Active means: the admin ticked the form, it still exists, and the admin
-	 * has identified a marketing consent checkbox on it that is still there.
+	 * Active means: the admin ticked the form and it still exists. Consent is the
+	 * site owner's job: the plugin does not read or judge the form's wording.
 	 */
 	private function is_form_sendable( int $form_id, array $settings ): bool {
 		return $form_id > 0
 			&& in_array( $form_id, $this->sanitize_form_ids( $settings['sureforms_forms'] ?? array() ), true )
-			&& get_post_type( $form_id ) === self::FORM_POST_TYPE
-			&& ! empty( $this->chosen_consent_field( $form_id, $settings ) );
+			&& get_post_type( $form_id ) === self::FORM_POST_TYPE;
 	}
 
 	/**
-	 * The checkboxes on a form that can be its marketing consent box: SureForms'
-	 * GDPR block or a checkbox block, required, not ticked before the person
-	 * touches the form (a box that starts ticked is not consent), and worded as
-	 * agreement to marketing. Checked again on every sign-up, so a box whose
-	 * wording changes stops qualifying.
-	 *
-	 * @return array[] Fields, as form_fields() returns them.
+	 * The repeater row a field's path sits in: the path up to and including its last row number
+	 * ("/people/0/group" is in row "/people/0"), or '' when the field is not inside a repeater row.
 	 */
-	private function consent_fields( int $form_id ): array {
-		$fields = array_values(
-			array_filter(
-				$this->form_fields( $form_id ),
-				static function ( array $field ): bool {
-					return in_array( $field['type'], array( 'srfm/gdpr', 'srfm/checkbox' ), true );
-				}
-			)
-		);
+	private function row_scope( string $row ): string {
+		$parts = explode( '/', $row );
 
-		/**
-		 * Lets a site offer other checkboxes (a custom block, say) as the consent box.
-		 * Each field needs a type, block_id, slug and label, and must be required, start
-		 * unticked and be worded as agreement to marketing: the same rules as the
-		 * built-in boxes. What the person submitted for it is checked on every sign-up.
-		 *
-		 * @param array[] $fields  The consent boxes found on the form.
-		 * @param int     $form_id The SureForms form ID.
-		 */
-		$filtered = apply_filters( 'blueworx_datatalks_form_consent_fields', $fields, $form_id );
-
-		$defaults = array(
-			'type'        => '',
-			'block_id'    => '',
-			'slug'        => '',
-			'label'       => '',
-			'required'    => false,
-			'checked'     => false,
-			'slug_unique' => false,
-		);
-		$eligible = array();
-
-		// The same rules for every box, built in or offered by a site.
-		foreach ( is_array( $filtered ) ? $filtered : array() as $field ) {
-			if ( ! is_array( $field ) ) {
-				continue;
-			}
-			$field = array_merge( $defaults, $field );
-			// SureForms' GDPR block is always a required box; a checkbox is only when it is set to be.
-			$required = $field['required'] || 'srfm/gdpr' === $field['type'];
-
-			if ( $required && ! $field['checked'] && '' !== $field['block_id'] && $this->label_asks_for_marketing( (string) $field['label'] ) ) {
-				$eligible[] = $field;
+		for ( $i = count( $parts ) - 1; $i > 0; $i-- ) {
+			if ( $this->is_digits( $parts[ $i ] ) ) {
+				return implode( '/', array_slice( $parts, 0, $i + 1 ) );
 			}
 		}
 
-		return $eligible;
+		return '';
 	}
 
 	/**
-	 * Whether a checkbox's wording asks for agreement to marketing: something to
-	 * receive, hear or be kept informed. "I am over 18" and "my email is correct" do not.
-	 */
-	private function label_asks_for_marketing( string $label ): bool {
-		return (bool) preg_match(
-			'/marketing|newsletter|promotion|special offers|news\b|updates|subscrib|opt[- ]?in|keep me (informed|posted|updated)|hear from|(receive|send me)\b.*\b(e-?mails?|messages?|communications?|offers)/i',
-			wp_strip_all_tags( $label )
-		);
-	}
-
-	/**
-	 * The consent box the admin picked for a form, or an empty array when none
-	 * is picked or it is no longer on the form.
+	 * Whether something submitted in the given row belongs to the person whose email was found in the
+	 * given rows: it sits outside every repeater row (the whole form's), or in the same repeater row as
+	 * the email (a group inside the row is part of it). Another row is another person.
 	 *
-	 * @return array Field, as form_fields() returns it.
+	 * @param string   $row        Row path of the value.
+	 * @param string[] $email_rows Rows the email was found in.
 	 */
-	private function chosen_consent_field( int $form_id, array $settings ): array {
-		$picked = (string) ( $settings['sureforms_consent'][ $form_id ] ?? '' );
+	private function row_matches_email( string $row, array $email_rows ): bool {
+		$scope = $this->row_scope( $row );
 
-		if ( $picked === '' ) {
-			return array();
+		if ( '' === $scope ) {
+			return true;
 		}
 
-		foreach ( $this->consent_fields( $form_id ) as $field ) {
-			if ( isset( $field['block_id'] ) && $field['block_id'] === $picked ) {
-				return $field;
-			}
-		}
-
-		return array();
-	}
-
-	/**
-	 * Whether the person ticked the form's marketing consent checkbox in this
-	 * submission. A box that is missing from the submission (hidden, or never
-	 * ticked) is not consent, and neither is one that cannot be found.
-	 *
-	 * @param int      $form_id  The SureForms form ID.
-	 * @param string[] $flat     The flattened submission.
-	 * @param array    $settings The sync settings.
-	 */
-	private function has_marketing_consent( int $form_id, array $flat, array $settings ): bool {
-		$field = $this->chosen_consent_field( $form_id, $settings );
-
-		if ( empty( $field ) ) {
-			return false;
-		}
-
-		foreach ( $this->submitted_values( array( $field ), array(), $flat ) as $value ) {
-			if ( ! in_array( strtolower( $value ), array( '0', 'false', 'off', 'no', 'unchecked' ), true ) ) {
+		foreach ( $email_rows as $email_row ) {
+			$email_scope = $this->row_scope( $email_row );
+			if ( $email_scope === $scope || 0 === strpos( $email_scope, $scope . '/' ) ) {
 				return true;
 			}
 		}
 
 		return false;
-	}
-
-	/**
-	 * The consent box picked for each form, kept only where it is still a box the form can use.
-	 *
-	 * @param mixed $picks Form ID => block ID, as submitted.
-	 * @return array<int,string>
-	 */
-	private function sanitize_consent_picks( $picks ): array {
-		$clean = array();
-
-		if ( ! is_array( $picks ) ) {
-			return $clean;
-		}
-
-		foreach ( $picks as $form_id => $block_id ) {
-			$form_id  = absint( $form_id );
-			$block_id = strtolower( preg_replace( '/[^A-Za-z0-9_-]/', '', (string) $block_id ) );
-
-			if ( $form_id > 0 && $block_id !== '' && get_post_type( $form_id ) === self::FORM_POST_TYPE ) {
-				$clean[ $form_id ] = $block_id;
-			}
-		}
-
-		return $clean;
 	}
 
 	private function sanitize_form_ids( $ids ): array {
@@ -1001,7 +1096,6 @@ final class BlueWorx_DataTalks_Sync {
 					<th scope="col"><?php echo esc_html__( 'Send', 'blueworx-client-wso' ); ?></th>
 					<th scope="col"><?php echo esc_html__( 'Form', 'blueworx-client-wso' ); ?></th>
 					<th scope="col"><?php echo esc_html__( 'ID', 'blueworx-client-wso' ); ?></th>
-					<th scope="col"><?php echo esc_html__( 'Marketing consent checkbox', 'blueworx-client-wso' ); ?></th>
 					<th scope="col"><?php echo esc_html__( 'Status', 'blueworx-client-wso' ); ?></th>
 				</tr>
 			</thead>
@@ -1009,30 +1103,16 @@ final class BlueWorx_DataTalks_Sync {
 				<?php foreach ( $forms as $form ) : ?>
 					<?php
 					$form_id   = (int) $form->ID;
-					$boxes     = $this->consent_fields( $form_id );
-					$chosen    = $this->chosen_consent_field( $form_id, $settings );
-					$is_active = ! empty( $chosen ) && in_array( $form_id, $active, true );
+					$is_active = in_array( $form_id, $active, true );
 					/* translators: %d: form ID */
 					$title = $form->post_title !== '' ? $form->post_title : sprintf( __( 'Form #%d', 'blueworx-client-wso' ), $form_id );
 					?>
 					<tr data-form-id="<?php echo esc_attr( (string) $form_id ); ?>">
 						<td>
-							<input type="checkbox" id="blueworx-form-<?php echo esc_attr( (string) $form_id ); ?>" name="<?php echo esc_attr( $name ); ?>" value="<?php echo esc_attr( (string) $form_id ); ?>" <?php checked( $is_active ); ?> <?php disabled( empty( $boxes ) ); ?>>
+							<input type="checkbox" id="blueworx-form-<?php echo esc_attr( (string) $form_id ); ?>" name="<?php echo esc_attr( $name ); ?>" value="<?php echo esc_attr( (string) $form_id ); ?>" <?php checked( $is_active ); ?>>
 						</td>
 						<td><label for="blueworx-form-<?php echo esc_attr( (string) $form_id ); ?>"><?php echo esc_html( $title ); ?></label></td>
 						<td><?php echo esc_html( (string) $form_id ); ?></td>
-						<td>
-							<?php if ( empty( $boxes ) ) : ?>
-								<?php echo esc_html__( 'None: needs a required checkbox that starts unticked', 'blueworx-client-wso' ); ?>
-							<?php else : ?>
-								<select name="<?php echo esc_attr( self::OPTION_NAME . '[sureforms_consent][' . $form_id . ']' ); ?>" aria-label="<?php echo esc_attr( sprintf( /* translators: %s: form title */ __( 'Marketing consent checkbox for %s', 'blueworx-client-wso' ), $title ) ); ?>">
-									<option value=""><?php echo esc_html__( 'Choose the box', 'blueworx-client-wso' ); ?></option>
-									<?php foreach ( $boxes as $box ) : ?>
-										<option value="<?php echo esc_attr( (string) $box['block_id'] ); ?>" <?php selected( $chosen['block_id'] ?? '', $box['block_id'] ); ?>><?php echo esc_html( wp_strip_all_tags( (string) ( $box['label'] !== '' ? $box['label'] : $box['block_id'] ) ) ); ?></option>
-									<?php endforeach; ?>
-								</select>
-							<?php endif; ?>
-						</td>
 						<td>
 							<span class="blueworx-history-status blueworx-form-status <?php echo $is_active ? 'is-success is-active' : 'is-inactive'; ?>"><?php echo $is_active ? esc_html__( 'Active', 'blueworx-client-wso' ) : esc_html__( 'Inactive', 'blueworx-client-wso' ); ?></span>
 						</td>
@@ -1040,12 +1120,17 @@ final class BlueWorx_DataTalks_Sync {
 				<?php endforeach; ?>
 			</tbody>
 		</table>
-		<p class="description"><?php echo esc_html__( 'For each form, choose the checkbox whose wording says the person agrees to marketing from WSO, tick the form, then save. Untick a form and save to take it off the Active list.', 'blueworx-client-wso' ); ?></p>
+		<p class="description"><?php echo esc_html__( 'Tick a form and save to make it Active. Untick a form and save to take it off the Active list.', 'blueworx-client-wso' ); ?></p>
 		<?php
 	}
 
 	private function get_settings(): array {
 		$settings = get_option( self::OPTION_NAME, array() );
+		$settings = is_array( $settings ) ? $settings : array();
+
+		// Old settings carried a per-form consent pick. The plugin no longer reads consent, so the key is dropped.
+		// The Active list stays exactly as saved.
+		unset( $settings['sureforms_consent'] );
 
 		return wp_parse_args(
 			$settings,
@@ -1053,7 +1138,6 @@ final class BlueWorx_DataTalks_Sync {
 				'enabled'           => '0',
 				'learndash_enabled' => '0',
 				'sureforms_forms'   => array(),
-				'sureforms_consent' => array(),
 				'access_key'        => '',
 				'secret_key'        => '',
 				'region'            => 'eu-west-1',

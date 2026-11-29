@@ -8,11 +8,48 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Entries up to 1.10.2 were carried over from `readme.txt`, which stays as the
 WordPress-facing copy of the same history.
 
+## 1.24.2
+
+- The upgrade step that carried over each form's old consent pick is removed. When the DataTalks settings are read, the old per-form consent pick is simply dropped. The Active list stays exactly as saved: forms on it send, forms off it don't, and the update itself does not change the list. After updating from 1.24.0 or earlier, check the Active list on the DataTalks Sync screen: a form that showed Inactive under the old consent rules but was still on the saved list now shows Active and sends, so switch off any form that has no compulsory marketing consent box.
+
+## 1.24.1
+
+- Sign-up forms sent to DataTalks no longer read or judge any consent wording. Every form marked Active on the DataTalks Sync screen sends its sign-ups to DataTalks, and an Inactive form sends nothing. The client owns the compulsory marketing consent box on their forms, so the settings page no longer asks for a consent box per form: it shows one plain line, "Only switch on forms that have a compulsory marketing consent box. Everyone who submits an active form is added to WSO marketing." This replaces the consent-box rules described in 1.23.0 to 1.23.5. Email and name reading (including inside repeaters) is unchanged.
+- A repeater that submits one list per field keeps each list position as its own row, so an email in the first row and a name in the second are never sent as one person.
+- A value nested under another block (such as an emergency-contact block with an email subfield) is no longer read as the form's Email field; only the field's own groups and repeaters count.
+
 ## 1.24.0
 
 - The Handover support chat button now shows on every page of the public site (not in wp-admin). The plugin loads Handover's chat script itself, so nothing is pasted into a page. It can be switched off on the BlueWorx Labs screen under Plugin functions, Frontend, "Support chat"; it is on by default.
 - New block "Support chat" (in the Widgets group) for the embedded chat window: full width, 640px tall, rounded corners, no border. The page it goes on is still to be confirmed with WSO. It is a plain block, so it can be placed on a locked page like the sections, and it works whether or not the chat button is switched on. It also stays full width inside a Row or Group, including a Group with a narrow text column.
 - Nothing else on the site changes.
+
+## 1.23.5
+
+- Marketing consent wording must now be explicit about WSO. A box qualifies only when it names WSO (or World Squash Officiating) and asks to hear from WSO: marketing, news, offers, updates, a newsletter, or being kept in touch or contacted. A box about anything else, about another organisation, or worded as a refusal ("do not send me marketing") no longer qualifies. Clear opt-ins such as "WSO may email me about events" or "Keep me posted on WSO news" now do. A site can add other names for the organisation with the `blueworx_datatalks_consent_organisation_names` filter.
+- An Email field inside a repeater or group is read again, and so is a consent box there, including when the value is sent as a list.
+- A custom consent box offered by a site's own code with no block ID (it is named by its slug) can be picked as a form's consent box, as long as no other field on the form shares the slug. It follows the same rules as every other box: required, not pre-ticked, explicit wording, and ticked in the submission.
+- WSO must be named as the sender in the same part of the wording that asks to hear from it, so "I accept the WSO terms and agree to hear from my club" no longer qualifies. A promise elsewhere in the wording ("WSO will never share my email") does not stop a clear opt-in qualifying, and "WSO partners" do not count as WSO.
+- When the sign-up email comes from a repeater row, only a consent tick in that same row (or a box outside every repeater) counts; another row's tick no longer authorises it. A number below the top level of a submission is a list or row position, never a field's slug.
+- A custom box's slug must be unique among every field on the form, not just those of its own type. A box picked by slug is saved as `slug:<slug>`, so it can no longer be confused with a box whose block ID is the same text (earlier saved picks, which are block IDs, keep working).
+- Consent wording is read more carefully: a box that names another sender ("WSO news from my club") or refuses contact ("I would prefer not to receive…") does not qualify, a promise about what WSO will not do with the email ("never use my email for third-party marketing") does not undo a clear opt-in, and words in brackets stay with the part around them ("receive emails (including offers) from WSO").
+- A consent tick inside a repeater row counts for an email from that same row, including when the box sits in a group inside the row. When a site's own code supplies the email, only a tick outside every repeater counts. A custom block outside SureForms that shares a slug is counted when checking the slug is unique, a custom block ID can no longer read like a "slug:" pick, and an Email field name ending in a number is matched again.
+- Only a form whose picked, compulsory consent box was ticked in the submission sends anyone to DataTalks. Tests cover each change.
+- A box that only says WSO will contact the person ("WSO will contact me to confirm my booking") is no longer an opt-in: the wording must give permission (agree, would like, subscribe, "WSO may email me", and so on), and contact about a booking or order, with no marketing named, never counts. "World Squash Federation" is no longer read as WSO; only "WSO" and "World Squash Officiating" are (more names can be added with the `blueworx_datatalks_consent_organisation_names` filter).
+- A list in one opt-in statement ("newsletters and event invitations from WSO", "news, offers & events") stays together, so it qualifies again.
+- The name sent with a sign-up now comes only from the same repeater row as the email, or from outside every repeater; with no match the name is left blank.
+- A consent box picked in the settings is saved exactly as offered (a slug such as `caf%c3%a9` is no longer rewritten), and a pick that is not one of the form's eligible boxes is dropped.
+- An exact block ID wins over a numbered one: with boxes `marketing` and `marketing-1`, ticking one no longer counts as ticking the other.
+- The plugin no longer needs the optional PHP Ctype extension.
+- Permission must be given in the same sentence as the contact: "I agree to the privacy policy. WSO will email me about my application" no longer qualifies. Messages about the person's own booking, order or payment ("booking updates") are not marketing; emails about events and ticket sales are, and "would love to receive" counts as agreement.
+- Each item of a list has its own sender: "newsletters from WSO and event invitations from my club" is an opt-in to WSO's newsletters.
+- A longer block ID that fits a submitted name wins over a shorter one, so "marketing-lbl-extra" is never read as the box "marketing".
+- When the same email is in more than one repeater row, a name is sent only if every one of those rows gives the same name; a first name from one row is never joined to a last name from another.
+- A repeater that submits flat numbered names (`…-0`, `…-1`) keeps each number as its own row, so a consent tick from row 1 never covers the email in row 0.
+- The person must agree to the contact itself: "I accept the privacy policy, which explains how WSO will contact me" is not an opt-in. Whether a message is a service message (a booking) or marketing is judged separately for WSO's own part of a sentence, "WSO might email me" is a prediction, not permission ("may" and "can" are), a promise in brackets ("we will never share your details") no longer cancels a clear opt-in, and "I consent to WSO sending me marketing emails" qualifies.
+- The repeater a numbered field sits in is now part of its row, so a tick in one repeater's first row no longer covers an email in another repeater's first row.
+- A policy the person accepts is cut off together with what it goes on to explain ("I accept the privacy policy, which explains when WSO may email me" does not qualify). A refusal in brackets ("do not email me") still counts; only a promise there is ignored. A list is judged for WSO's own parts together: "WSO updates and reminders about my booking" is a service message, while "newsletters and booking confirmations from WSO" is an opt-in. "I consent to my club sending me marketing emails and to WSO notifying the organisers" does not qualify, because WSO must be the one contacting the person. "Marketing emails that WSO might send me" qualifies when the person clearly consents, and a promise elsewhere in the sentence ("WSO will never share my details") no longer cancels the opt-in.
+- A note or promise addressed to the reader ("you can unsubscribe if you no longer wish to receive them", "we will not contact you more than once a month") is ignored, in brackets or not; only a refusal in the person's own words ("do not email me") rejects a box. Permission has to come from the parts of the wording that speak for WSO, so "I'd like my club to send me offers, and WSO will email me event updates" does not qualify, and neither does "WSO emails about my booking and my club's newsletter". Only the clause a policy explains is cut off after it, so "I accept the privacy policy, which explains how WSO uses my data, and wish to receive WSO newsletters" qualifies.
 
 ## 1.23.4
 
