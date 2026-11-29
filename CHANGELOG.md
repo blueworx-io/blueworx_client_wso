@@ -10,7 +10,7 @@ WordPress-facing copy of the same history.
 
 ## 1.24.2
 
-- The upgrade step that carried over each form's old consent pick is removed. When the DataTalks settings are read, the old per-form consent pick is simply dropped. The Active list stays exactly as saved: forms on it send, forms off it don't, and no form is switched on or off by the update. After updating from 1.24.0 or earlier, check the Active list on the DataTalks Sync screen: a form that showed Inactive under the old consent rules but was still on the saved list now shows Active.
+- The upgrade step that carried over each form's old consent pick is removed. When the DataTalks settings are read, the old per-form consent pick is simply dropped. The Active list stays exactly as saved: forms on it send, forms off it don't, and the update itself does not change the list. After updating from 1.24.0 or earlier, check the Active list on the DataTalks Sync screen: a form that showed Inactive under the old consent rules but was still on the saved list now shows Active and sends, so switch off any form that has no compulsory marketing consent box.
 
 ## 1.24.1
 
