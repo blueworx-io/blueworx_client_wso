@@ -864,6 +864,14 @@ final class BlueWorx_DataTalks_Sync {
 			}
 		}
 
+		// A repeater with no block ID is told apart from another one only by what the submission names, so
+		// nothing is left out of its path: two such repeaters never share a row.
+		foreach ( $ancestors as $ancestor ) {
+			if ( 'srfm/repeater' === $ancestor['type'] && '' === $ancestor['block_id'] ) {
+				return implode( '/', $path );
+			}
+		}
+
 		$kept = array();
 		foreach ( $path as $part ) {
 			$is_group = false;
@@ -1134,20 +1142,6 @@ final class BlueWorx_DataTalks_Sync {
 
 			$matches = 0;
 			$on_form = $this->form_fields( $form_id );
-			$shared  = 0 === strpos( $pick, 'slug:' ) ? count(
-				array_filter(
-					$on_form,
-					static function ( array $field ) use ( $pick ): bool {
-						return 'slug:' . $field['slug'] === $pick;
-					}
-				)
-			) : 0;
-
-			// A slug that more than one field carries cannot name one box (the old rules kept such a form off).
-			if ( $shared > 1 ) {
-				continue;
-			}
-
 			// The boxes on the form itself, and the ones a site's own code offered with the old filter.
 			$boxes   = array_values(
 				array_filter(
@@ -1158,6 +1152,32 @@ final class BlueWorx_DataTalks_Sync {
 				)
 			);
 			$offered = apply_filters( 'blueworx_datatalks_form_consent_fields', $boxes, $form_id );
+
+			// A slug that more than one field carries, on the form or among the boxes a site offers, cannot
+			// name one box (the old rules kept such a form off).
+			if ( 0 === strpos( $pick, 'slug:' ) ) {
+				$seen = 0;
+				foreach ( $on_form as $field ) {
+					if ( 'slug:' . $field['slug'] === $pick ) {
+						++$seen;
+					}
+				}
+				// A box a site offers that is not a block of the form is one more field with that slug.
+				foreach ( is_array( $offered ) ? array_filter( $offered, 'is_array' ) : array() as $field ) {
+					$known = array_filter(
+						$on_form,
+						static function ( array $other ) use ( $field ): bool {
+							return $other['type'] === ( $field['type'] ?? '' ) && $other['block_id'] === strtolower( (string) ( $field['block_id'] ?? '' ) ) && $other['slug'] === strtolower( (string) ( $field['slug'] ?? '' ) );
+						}
+					);
+					if ( empty( $known ) && 'slug:' . strtolower( (string) ( $field['slug'] ?? '' ) ) === $pick ) {
+						++$seen;
+					}
+				}
+				if ( $seen > 1 ) {
+					continue;
+				}
+			}
 
 			foreach ( is_array( $offered ) ? $offered : array() as $field ) {
 				if ( ! is_array( $field ) ) {
@@ -1218,6 +1238,8 @@ final class BlueWorx_DataTalks_Sync {
 		$old = is_string( $raw ) ? maybe_unserialize( $raw ) : null;
 
 		if ( ! is_array( $old ) || ! array_key_exists( 'sureforms_consent', $old ) ) {
+			// The database is already upgraded: what was read was a stale cached copy.
+			$this->clear_settings_cache();
 			return;
 		}
 
@@ -1231,6 +1253,10 @@ final class BlueWorx_DataTalks_Sync {
 			)
 		);
 
+		$this->clear_settings_cache();
+	}
+
+	private function clear_settings_cache(): void {
 		wp_cache_delete( self::OPTION_NAME, 'options' );
 		wp_cache_delete( 'alloptions', 'options' );
 		wp_cache_delete( 'notoptions', 'options' );
@@ -1241,6 +1267,13 @@ final class BlueWorx_DataTalks_Sync {
 		$settings = is_array( $settings ) ? $settings : array();
 
 		// Until the upgrade has been saved (it runs once the site has loaded), read the old shape as the new.
+		if ( array_key_exists( 'sureforms_consent', $settings ) && did_action( 'wp_loaded' ) ) {
+			// Normally already saved. If not (or if this is a stale cached copy), do it now and read again.
+			$this->upgrade_legacy_settings();
+			$settings = get_option( self::OPTION_NAME, array() );
+			$settings = is_array( $settings ) ? $settings : array();
+		}
+
 		if ( array_key_exists( 'sureforms_consent', $settings ) ) {
 			$settings = $this->migrate_legacy_settings( $settings );
 		}

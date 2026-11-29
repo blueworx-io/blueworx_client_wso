@@ -589,4 +589,36 @@ test.describe('SureForms sign-ups to DataTalks', () => {
       wpEval(`wp_delete_post( ${id}, true );`);
     }
   });
+
+  test('after an upgrade, a custom box with its own block ID that shares the picked slug keeps the form off', () => {
+    const id = createForm('Slug clash', [EMAIL, '<!-- wp:srfm/checkbox {"slug":"wso-ok","label":"Send me WSO marketing","required":true} /-->'].join(''));
+    const plugin = `<?php add_filter( "blueworx_datatalks_form_consent_fields", function ( $fields ) {
+  $fields[] = array( "type" => "srfm/custom-box", "block_id" => "c2c2c2c2", "slug" => "wso-ok", "label" => "Another box", "required" => true, "checked" => false );
+  return $fields;
+} );`;
+    wpEval(
+      `wp_mkdir_p( WPMU_PLUGIN_DIR );
+      file_put_contents( WPMU_PLUGIN_DIR . '/blueworx-test-boxes.php', base64_decode( '${Buffer.from(plugin).toString('base64')}' ) );`
+    );
+    try {
+      legacy([id], { [id]: 'slug:wso-ok' });
+      expect(submit(id, { [KEY.email]: 'clash@example.test', 'wso-ok': 'on' })).toHaveLength(0);
+    } finally {
+      wpEval(`@unlink( WPMU_PLUGIN_DIR . '/blueworx-test-boxes.php' ); wp_delete_post( ${id}, true );`);
+    }
+  });
+
+  test('two repeaters without block IDs never share a row', () => {
+    const named = (slug, inner) => `<!-- wp:srfm/repeater ${JSON.stringify({ slug, label: slug })} -->${inner}<!-- /wp:srfm/repeater -->`;
+    const id = createForm('Two slug repeaters', [named('ra', EMAIL), named('rb', FIRST)].join(''));
+    try {
+      setSettings([id]);
+      const sent = submit(id, { ra: { email: ['a@example.test'] }, rb: { 'first-name': ['Grace'] } });
+      expect(sent).toHaveLength(1);
+      expect(sent[0].body.data.email).toBe('a@example.test');
+      expect(sent[0].body.data.first_name || '').toBe('');
+    } finally {
+      wpEval(`wp_delete_post( ${id}, true );`);
+    }
+  });
 });
