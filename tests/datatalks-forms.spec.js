@@ -446,4 +446,62 @@ test.describe('SureForms sign-ups to DataTalks', () => {
     expect(stored).toContain(`"sureforms_forms";a:1:{i:0;i:${formB};}`);
     expect(stored).not.toContain('sureforms_consent');
   });
+
+  test('a repeater that submits one list per field keeps each list position as its own row', () => {
+    const id = createForm('List rows', repeater([FIRST, EMAIL].join('')));
+    try {
+      setSettings([id]);
+      // The only email is in the first row and the only name is in the second: two different people.
+      const apart = submit(id, { people: { email: ['first.row@example.test', ''], 'first-name': ['', 'Grace'] } });
+      expect(apart).toHaveLength(1);
+      expect(apart[0].body.data.email).toBe('first.row@example.test');
+      expect(apart[0].body.data.first_name || '').toBe('');
+      // A name in the email's own position is used.
+      const same = submit(id, { people: { email: ['first.row@example.test', ''], 'first-name': ['Ada', 'Grace'] } });
+      expect(same).toHaveLength(1);
+      expect(same[0].body.data.first_name).toBe('Ada');
+    } finally {
+      wpEval(`wp_delete_post( ${id}, true );`);
+    }
+  });
+
+  test('an email subfield of another block is not the form’s Email field', () => {
+    const other = '<!-- wp:site/emergency {"slug":"emergency-contact","label":"Emergency contact"} /-->';
+    const id = createForm('Emergency contact', [FIRST, EMAIL, other].join(''));
+    try {
+      setSettings([id]);
+      // The form's own Email field is blank: the emergency contact is not added to marketing instead.
+      expect(submit(id, { [KEY.email]: '', 'emergency-contact': { email: 'emergency@example.test' } })).toHaveLength(0);
+      // With the Email field filled in, only that address is sent.
+      const sent = submit(id, { [KEY.email]: 'me@example.test', 'emergency-contact': { email: 'emergency@example.test' } });
+      expect(sent).toHaveLength(1);
+      expect(sent[0].body.data.email).toBe('me@example.test');
+    } finally {
+      wpEval(`wp_delete_post( ${id}, true );`);
+    }
+  });
+
+  test('after an upgrade, a form that showed Inactive stays off until an admin switches it on', () => {
+    // Settings saved by the old version: forms ticked, with the consent box picked for some of them.
+    const legacy = (forms, picks) =>
+      wpEval(
+        `update_option( ${JSON.stringify(OPTION)}, array(
+          'enabled' => '0', 'learndash_enabled' => '0',
+          'sureforms_forms' => ${JSON.stringify(forms)},
+          'sureforms_consent' => array_map( 'strval', (array) json_decode( ${JSON.stringify(JSON.stringify(picks))}, true ) ),
+          'access_key' => 'test-access', 'secret_key' => 'test-secret', 'region' => 'eu-west-1', 'service' => 'execute-api',
+        ) );
+        delete_option( 'blueworx_datatalks_sync_history' );`
+      );
+    // formA was Active (box picked and present). formB had no box picked, formC has no box at all,
+    // and formG's picked box starts ticked: all three were Inactive.
+    legacy([formA, formB, formC, formG], { [formA]: '91a2b3c4', [formG]: '91a2b3c4' });
+    expect(submit(formA, SUBMISSION)).toHaveLength(1);
+    expect(submit(formB, SUBMISSION)).toHaveLength(0);
+    expect(submit(formC, SUBMISSION)).toHaveLength(0);
+    expect(submit(formG, SUBMISSION)).toHaveLength(0);
+    // A pick whose box has gone from the form is off too.
+    legacy([formA], { [formA]: 'gone0000' });
+    expect(submit(formA, SUBMISSION)).toHaveLength(0);
+  });
 });

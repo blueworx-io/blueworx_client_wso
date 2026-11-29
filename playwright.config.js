@@ -29,7 +29,19 @@ module.exports = defineConfig({
   projects: [
     {
       name: 'wordpress',
-      use: { ...devices['Desktop Chrome'] },
+      use: {
+        ...devices['Desktop Chrome'],
+        // The support chat is on by default and is somebody else's service. Make its hosts unresolvable in the test browser
+        // so no spec can reach the live service: the name does not resolve at all, so it fails at once. The
+        // support chat spec answers these hosts itself.
+        launchOptions: {
+          args: [
+            '--host-resolver-rules=MAP handover.support ~NOTFOUND, MAP *.handover.support ~NOTFOUND',
+            // A web proxy would otherwise carry these requests out to the live service.
+            '--proxy-bypass-list=handover.support;*.handover.support',
+          ],
+        },
+      },
     },
   ],
 });

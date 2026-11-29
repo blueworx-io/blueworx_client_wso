@@ -8,9 +8,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Entries up to 1.10.2 were carried over from `readme.txt`, which stays as the
 WordPress-facing copy of the same history.
 
-## 1.23.6
+## 1.24.1
 
 - Sign-up forms sent to DataTalks no longer read or judge any consent wording. Every form marked Active on the DataTalks Sync screen sends its sign-ups to DataTalks, and an Inactive form sends nothing. The client owns the compulsory marketing consent box on their forms, so the settings page no longer asks for a consent box per form: it shows one plain line, "Only switch on forms that have a compulsory marketing consent box. Everyone who submits an active form is added to WSO marketing." This replaces the consent-box rules described in 1.23.0 to 1.23.5. Email and name reading (including inside repeaters) is unchanged.
+- Upgrading: a form that was ticked but showed Inactive under the old rules (no consent box picked, or the box was removed or starts ticked) stays off until an admin switches it on. Only forms that were really Active stay Active.
+- A repeater that submits one list per field keeps each list position as its own row, so an email in the first row and a name in the second are never sent as one person.
+- A value nested under another block (such as an emergency-contact block with an email subfield) is no longer read as the form's Email field; only the field's own groups and repeaters count.
+
+## 1.24.0
+
+- The Handover support chat button now shows on every page of the public site (not in wp-admin). The plugin loads Handover's chat script itself, so nothing is pasted into a page. It can be switched off on the BlueWorx Labs screen under Plugin functions, Frontend, "Support chat"; it is on by default.
+- New block "Support chat" (in the Widgets group) for the embedded chat window: full width, 640px tall, rounded corners, no border. The page it goes on is still to be confirmed with WSO. It is a plain block, so it can be placed on a locked page like the sections, and it works whether or not the chat button is switched on. It also stays full width inside a Row or Group, including a Group with a narrow text column.
+- Nothing else on the site changes.
 
 ## 1.23.5
 
