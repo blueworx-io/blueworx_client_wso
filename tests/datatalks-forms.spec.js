@@ -305,7 +305,7 @@ test.describe('SureForms sign-ups to DataTalks', () => {
     const fs = require('fs');
     const path = require('path');
     const source = fs.readFileSync(path.join(__dirname, '..', 'includes', 'class-blueworx-datatalks-sync.php'), 'utf8');
-    expect(source).not.toMatch(/blueworx_datatalks_form_consent_fields|has_marketing_consent|label_asks_for_marketing/);
+    expect(source).not.toMatch(/has_marketing_consent|label_asks_for_marketing|consent_fields\(|chosen_consent_field/);
   });
 
   test('a company name is never sent as the person’s name', () => {
@@ -503,5 +503,68 @@ test.describe('SureForms sign-ups to DataTalks', () => {
     // A pick whose box has gone from the form is off too.
     legacy([formA], { [formA]: 'gone0000' });
     expect(submit(formA, SUBMISSION)).toHaveLength(0);
+  });
+
+  // Settings as the old version saved them: forms ticked, with the consent box picked for some of them.
+  const legacy = (forms, picks) =>
+    wpEval(
+      `update_option( ${JSON.stringify(OPTION)}, array(
+        'enabled' => '0', 'learndash_enabled' => '0',
+        'sureforms_forms' => ${JSON.stringify(forms)},
+        'sureforms_consent' => array_map( 'strval', (array) json_decode( ${JSON.stringify(JSON.stringify(picks))}, true ) ),
+        'access_key' => 'test-access', 'secret_key' => 'test-secret', 'region' => 'eu-west-1', 'service' => 'execute-api',
+      ) );
+      delete_option( 'blueworx_datatalks_sync_history' );`
+    );
+
+  test('the upgrade is saved once: a form left off stays off even if its box is edited later', () => {
+    legacy([formA, formG], { [formA]: '91a2b3c4', [formG]: '91a2b3c4' });
+    expect(submit(formA, SUBMISSION)).toHaveLength(1);
+
+    const stored = readOption(OPTION);
+    expect(stored).not.toContain('sureforms_consent');
+    expect(stored).toContain(`"sureforms_forms";a:1:{i:0;i:${formA};}`);
+
+    // formG's box started ticked, so it was Inactive. Fixing the box does not switch the form on.
+    const fixed = PRECHECKED.replace(',"checked":true', '');
+    wpEval(`wp_set_current_user( 1 ); wp_update_post( array( 'ID' => ${formG}, 'post_content' => wp_slash( ${JSON.stringify(fixed)} ) ) );`);
+    try {
+      expect(submit(formG, SUBMISSION)).toHaveLength(0);
+    } finally {
+      wpEval(`wp_set_current_user( 1 ); wp_update_post( array( 'ID' => ${formG}, 'post_content' => wp_slash( ${JSON.stringify(PRECHECKED)} ) ) );`);
+    }
+  });
+
+  test('after an upgrade, a form that was Active with a custom consent box offered by the site stays Active', () => {
+    const id = createForm('Custom box', EMAIL);
+    const offer = `add_filter( 'blueworx_datatalks_form_consent_fields', function ( $fields ) {
+      $fields[] = array( 'type' => 'srfm/custom-box', 'block_id' => 'c1c1c1c1', 'slug' => 'wso-ok', 'label' => 'Send me WSO marketing', 'required' => true, 'checked' => false );
+      return $fields;
+    } );`;
+    try {
+      legacy([id], { [id]: 'c1c1c1c1' });
+      expect(submit(id, { [KEY.email]: 'custom@example.test' }, 'accepted', offer)).toHaveLength(1);
+      expect(readOption(OPTION)).toContain(`i:${id};`);
+    } finally {
+      wpEval(`wp_delete_post( ${id}, true );`);
+    }
+  });
+
+  test('a field in a group and a field beside it, at the same list position of a repeater, are one row', () => {
+    const group = `<!-- wp:srfm/group {"block_id":"8a8a8a8a","slug":"extras","label":"Extras"} -->${EMAIL}<!-- /wp:srfm/group -->`;
+    const id = createForm('Group lists', repeater([FIRST, group].join('')));
+    try {
+      setSettings([id]);
+      const sent = submit(id, { people: { 'first-name': ['Ada', 'Grace'], extras: { email: ['pos0@example.test', ''] } } });
+      expect(sent).toHaveLength(1);
+      expect(sent[0].body.data.email).toBe('pos0@example.test');
+      expect(sent[0].body.data.first_name).toBe('Ada');
+      // A name only at the other position is another person's.
+      const apart = submit(id, { people: { 'first-name': ['', 'Grace'], extras: { email: ['pos0@example.test', ''] } } });
+      expect(apart).toHaveLength(1);
+      expect(apart[0].body.data.first_name || '').toBe('');
+    } finally {
+      wpEval(`wp_delete_post( ${id}, true );`);
+    }
   });
 });

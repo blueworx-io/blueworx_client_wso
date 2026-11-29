@@ -23,6 +23,13 @@ final class BlueWorx_DataTalks_Sync {
 	 */
 	private array $handled = array();
 
+	/**
+	 * True while old settings are being saved in their new shape, so that save does not start another.
+	 *
+	 * @var bool
+	 */
+	private bool $migrating = false;
+
 	public function __construct() {
 		add_action( 'admin_menu', array( $this, 'add_settings_page' ) );
 		add_action( 'admin_init', array( $this, 'register_settings' ) );
@@ -737,13 +744,13 @@ final class BlueWorx_DataTalks_Sync {
 			// custom field shares a slug with the rest just the same, so it counts when checking.
 			if ( strpos( $name, 'srfm/' ) === 0 || ( '' !== $name && is_string( $attr['slug'] ?? null ) && '' !== $attr['slug'] ) ) {
 				$fields[] = array(
-					'type'     => $name,
-					'block_id' => strtolower( (string) ( $attr['block_id'] ?? '' ) ),
-					'slug'     => strtolower( (string) ( $attr['slug'] ?? '' ) ),
-					'label'    => (string) ( $attr['label'] ?? '' ),
-					'required' => ! empty( $attr['required'] ),
-					'checked'  => ! empty( $attr['checked'] ),
-					'parent'   => $repeaters,
+					'type'      => $name,
+					'block_id'  => strtolower( (string) ( $attr['block_id'] ?? '' ) ),
+					'slug'      => strtolower( (string) ( $attr['slug'] ?? '' ) ),
+					'label'     => (string) ( $attr['label'] ?? '' ),
+					'required'  => ! empty( $attr['required'] ),
+					'checked'   => ! empty( $attr['checked'] ),
+					'parent'    => $repeaters,
 					// The groups and repeaters this field sits in, outermost first. A submitted value is
 					// only this field's when every container named in its path is one of them.
 					'ancestors' => $ancestors,
@@ -811,13 +818,16 @@ final class BlueWorx_DataTalks_Sync {
 
 		foreach ( $parts as $i => $part ) {
 			if ( '' !== $part && $this->name_is_field( $part, $field, $i > 1, $context ) && $this->path_is_inside_ancestors( array_slice( $parts, 0, $i ), $field ) ) {
-				$row = implode( '/', array_slice( $parts, 0, $i ) );
+				$row    = implode( '/', array_slice( $parts, 0, $i ) );
 				$parent = '' !== (string) ( $field['parent'] ?? '' ) ? '/' . $field['parent'] : '';
 
 				// A repeater that submits one list per field ("…/email/0", "…/email/1") puts each list
 				// position in its own row. A row number already in the path stays the row.
+				// The row is the repeater and the list position: a group the field sits in is left out, so a
+				// field in a group and one beside it, at the same position, are in the same row.
 				if ( '' !== $parent && '' === $this->row_scope( $row ) && isset( $parts[ $i + 1 ] ) && $this->is_digits( $parts[ $i + 1 ] ) ) {
-					$row .= $parent . '/' . $parts[ $i + 1 ];
+					$end = $this->repeater_path_end( array_slice( $parts, 0, $i ), $field );
+					$row = implode( '/', array_slice( $parts, 0, $end ) ) . $parent . '/' . $parts[ $i + 1 ];
 				}
 
 				// A repeater that submits flat numbered names ("…-0", "…-1") puts each number in its own row.
@@ -831,6 +841,33 @@ final class BlueWorx_DataTalks_Sync {
 		}
 
 		return null;
+	}
+
+	/**
+	 * How many parts of the path lead up to and include the repeater the field sits in (all of
+	 * them when that repeater is not named, as when it is flattened away).
+	 *
+	 * @param string[] $path  The parts of the submitted key in front of the field's name.
+	 * @param array    $field The field, as form_fields() returns it.
+	 */
+	private function repeater_path_end( array $path, array $field ): int {
+		$repeater = null;
+
+		foreach ( is_array( $field['ancestors'] ?? null ) ? $field['ancestors'] : array() as $ancestor ) {
+			if ( 'srfm/repeater' === $ancestor['type'] ) {
+				$repeater = $ancestor;
+			}
+		}
+
+		if ( null !== $repeater ) {
+			foreach ( $path as $index => $part ) {
+				if ( ( '' !== $repeater['block_id'] && $this->name_has_block_id( $part, 'repeater', $repeater['block_id'] ) ) || ( '' !== $repeater['slug'] && $part === $repeater['slug'] ) ) {
+					return $index + 1;
+				}
+			}
+		}
+
+		return count( $path );
 	}
 
 	/**
@@ -852,7 +889,8 @@ final class BlueWorx_DataTalks_Sync {
 			}
 
 			$found = false;
-			for ( $a = $next; $a < count( $ancestors ); $a++ ) {
+			$total = count( $ancestors );
+			for ( $a = $next; $a < $total; $a++ ) {
 				$type = preg_replace( '#^srfm/#', '', (string) $ancestors[ $a ]['type'] );
 				if ( ( '' !== $ancestors[ $a ]['block_id'] && $this->name_has_block_id( $part, $type, $ancestors[ $a ]['block_id'] ) ) || ( '' !== $ancestors[ $a ]['slug'] && $part === $ancestors[ $a ]['slug'] ) ) {
 					$next  = $a + 1;
@@ -1054,16 +1092,13 @@ final class BlueWorx_DataTalks_Sync {
 	 * Settings saved before the consent rules were removed carry a per-form consent pick. A form
 	 * only sent anyone when it was ticked AND had a usable pick, so only those forms stay on:
 	 * a form that was ticked but showed Inactive (no pick, or its box was removed, optional or
-	 * pre-ticked) stays off until an admin switches it on. Nothing about wording is judged.
+	 * pre-ticked) stays off until an admin switches it on. Wording is not judged: the client owns
+	 * consent, and the box the admin picked is taken as the one that was meant.
 	 *
 	 * @param array $settings The saved settings.
 	 * @return array The settings without the old consent picks.
 	 */
 	private function migrate_legacy_settings( array $settings ): array {
-		if ( ! array_key_exists( 'sureforms_consent', $settings ) ) {
-			return $settings;
-		}
-
 		$picks = is_array( $settings['sureforms_consent'] ) ? $settings['sureforms_consent'] : array();
 		$kept  = array();
 
@@ -1074,10 +1109,38 @@ final class BlueWorx_DataTalks_Sync {
 				continue;
 			}
 
-			foreach ( $this->form_fields( $form_id ) as $field ) {
-				$id = '' !== $field['block_id'] ? $field['block_id'] : ( ! empty( $field['slug_unique'] ) ? 'slug:' . $field['slug'] : '' );
+			// The boxes on the form itself, and the ones a site's own code offered with the old filter.
+			$boxes   = array_values(
+				array_filter(
+					$this->form_fields( $form_id ),
+					static function ( array $field ): bool {
+						return in_array( $field['type'], array( 'srfm/gdpr', 'srfm/checkbox' ), true );
+					}
+				)
+			);
+			$offered = apply_filters( 'blueworx_datatalks_form_consent_fields', $boxes, $form_id );
 
-				if ( '' !== $id && $id === $pick && in_array( $field['type'], array( 'srfm/gdpr', 'srfm/checkbox' ), true ) && ( $field['required'] || 'srfm/gdpr' === $field['type'] ) && ! $field['checked'] ) {
+			foreach ( is_array( $offered ) ? $offered : array() as $field ) {
+				if ( ! is_array( $field ) ) {
+					continue;
+				}
+
+				$field = array_merge(
+					array(
+						'type'        => '',
+						'block_id'    => '',
+						'slug'        => '',
+						'required'    => false,
+						'checked'     => false,
+						'slug_unique' => false,
+					),
+					$field
+				);
+				$block = strtolower( (string) $field['block_id'] );
+				$slug  = strtolower( (string) $field['slug'] );
+				$id    = '' !== $block ? $block : ( '' !== $slug ? 'slug:' . $slug : '' );
+
+				if ( '' !== $id && $id === $pick && ( $field['required'] || 'srfm/gdpr' === $field['type'] ) && ! $field['checked'] ) {
 					$kept[] = $form_id;
 					break;
 				}
@@ -1092,7 +1155,18 @@ final class BlueWorx_DataTalks_Sync {
 
 	private function get_settings(): array {
 		$settings = get_option( self::OPTION_NAME, array() );
-		$settings = is_array( $settings ) ? $this->migrate_legacy_settings( $settings ) : array();
+		$settings = is_array( $settings ) ? $settings : array();
+
+		if ( array_key_exists( 'sureforms_consent', $settings ) ) {
+			$settings = $this->migrate_legacy_settings( $settings );
+
+			// Saved once, so a form left off stays off even if its box is edited afterwards.
+			if ( ! $this->migrating ) {
+				$this->migrating = true;
+				update_option( self::OPTION_NAME, $settings );
+				$this->migrating = false;
+			}
+		}
 
 		return wp_parse_args(
 			$settings,
