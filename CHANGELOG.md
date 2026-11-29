@@ -10,12 +10,11 @@ WordPress-facing copy of the same history.
 
 ## 1.24.2
 
-- The upgrade step that carried over each form's old consent pick is removed. When the DataTalks settings are read, the old per-form consent pick is simply dropped. The Active list stays exactly as saved: forms on it send, forms off it don't, and no form is switched on or off by the update. This replaces the "Upgrading" note in 1.24.1.
+- The upgrade step that carried over each form's old consent pick is removed. When the DataTalks settings are read, the old per-form consent pick is simply dropped. The Active list stays exactly as saved: forms on it send, forms off it don't, and no form is switched on or off by the update. After updating from 1.24.0 or earlier, check the Active list on the DataTalks Sync screen: a form that showed Inactive under the old consent rules but was still on the saved list now shows Active.
 
 ## 1.24.1
 
 - Sign-up forms sent to DataTalks no longer read or judge any consent wording. Every form marked Active on the DataTalks Sync screen sends its sign-ups to DataTalks, and an Inactive form sends nothing. The client owns the compulsory marketing consent box on their forms, so the settings page no longer asks for a consent box per form: it shows one plain line, "Only switch on forms that have a compulsory marketing consent box. Everyone who submits an active form is added to WSO marketing." This replaces the consent-box rules described in 1.23.0 to 1.23.5. Email and name reading (including inside repeaters) is unchanged.
-- Upgrading: a form that was ticked but showed Inactive under the old rules (no consent box picked, or the box was removed or starts ticked) stays off until an admin switches it on. Forms whose picked box still exists keep their place; the wording of that box is no longer read, so a box reworded since stays as it was. Including a form whose consent box a site's own code offered. A saved pick that more than one field carries stays off. This is saved once, as soon as the site has loaded after the update (a change an admin saves at the same moment is never overwritten), so a form left off stays off even if its box is edited later.
 - A repeater that submits one list per field keeps each list position as its own row, so an email in the first row and a name in the second are never sent as one person.
 - A value nested under another block (such as an emergency-contact block with an email subfield) is no longer read as the form's Email field; only the field's own groups and repeaters count.
 
