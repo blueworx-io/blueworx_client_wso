@@ -727,10 +727,23 @@ final class BlueWorx_DataTalks_Sync {
 		return $fields;
 	}
 
+	/**
+	 * What tells one repeater from another in a row: its block ID, or, when it has none, its place
+	 * among its siblings (so two repeaters without block IDs never share a row).
+	 *
+	 * @param array $attr     The repeater's attributes.
+	 * @param int   $position Its place among the blocks around it.
+	 */
+	private function repeater_key( array $attr, int $position ): string {
+		$id = str_replace( '/', '', strtolower( (string) ( $attr['block_id'] ?? '' ) ) );
+
+		return '' !== $id ? $id : '#' . $position;
+	}
+
 	private function collect_fields( array $blocks, string $repeaters = '', array $ancestors = array() ): array {
 		$fields = array();
 
-		foreach ( $blocks as $block ) {
+		foreach ( $blocks as $position => $block ) {
 			$name            = (string) ( $block['blockName'] ?? '' );
 			$attr            = is_array( $block['attrs'] ?? null ) ? $block['attrs'] : array();
 			$inner_ancestors = $ancestors;
@@ -759,7 +772,7 @@ final class BlueWorx_DataTalks_Sync {
 			}
 
 			if ( ! empty( $block['innerBlocks'] ) ) {
-				$fields = array_merge( $fields, $this->collect_fields( $block['innerBlocks'], 'srfm/repeater' === $name ? $repeaters . '.' . str_replace( '/', '', strtolower( (string) ( $attr['block_id'] ?? '' ) ) ) : $repeaters, $inner_ancestors ) );
+				$fields = array_merge( $fields, $this->collect_fields( $block['innerBlocks'], 'srfm/repeater' === $name ? $repeaters . '.' . $this->repeater_key( $attr, (int) $position ) : $repeaters, $inner_ancestors ) );
 			}
 		}
 
@@ -861,14 +874,6 @@ final class BlueWorx_DataTalks_Sync {
 				if ( $this->part_names_container( $part, $repeater ) ) {
 					return implode( '/', array_slice( $path, 0, $index + 1 ) );
 				}
-			}
-		}
-
-		// A repeater with no block ID is told apart from another one only by what the submission names, so
-		// nothing is left out of its path: two such repeaters never share a row.
-		foreach ( $ancestors as $ancestor ) {
-			if ( 'srfm/repeater' === $ancestor['type'] && '' === $ancestor['block_id'] ) {
-				return implode( '/', $path );
 			}
 		}
 
@@ -1123,8 +1128,9 @@ final class BlueWorx_DataTalks_Sync {
 	 * Settings saved before the consent rules were removed carry a per-form consent pick. A form
 	 * only sent anyone when it was ticked AND had a usable pick, so only those forms stay on:
 	 * a form that was ticked but showed Inactive (no pick, or its box was removed, optional or
-	 * pre-ticked) stays off until an admin switches it on. Wording is not judged: the client owns
-	 * consent, and the box the admin picked is taken as the one that was meant.
+	 * pre-ticked, or the pick is ambiguous) stays off until an admin switches it on. Wording is not
+	 * judged: the client owns consent, so a form whose picked box still exists keeps its place even if
+	 * the box was reworded since.
 	 *
 	 * @param array $settings The saved settings.
 	 * @return array The settings without the old consent picks.

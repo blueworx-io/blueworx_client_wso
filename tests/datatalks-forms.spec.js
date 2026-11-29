@@ -621,4 +621,31 @@ test.describe('SureForms sign-ups to DataTalks', () => {
       wpEval(`wp_delete_post( ${id}, true );`);
     }
   });
+
+  test('two repeaters with neither a block ID nor a name in the submission still keep their rows apart', () => {
+    const bare = (inner) => `<!-- wp:srfm/repeater {"label":"Bare"} -->${inner}<!-- /wp:srfm/repeater -->`;
+    const id = createForm('Bare repeaters', [bare(EMAIL), bare(FIRST)].join(''));
+    try {
+      setSettings([id]);
+      const sent = submit(id, { email: ['a@example.test'], 'first-name': ['Grace'] });
+      expect(sent).toHaveLength(1);
+      expect(sent[0].body.data.email).toBe('a@example.test');
+      expect(sent[0].body.data.first_name || '').toBe('');
+    } finally {
+      wpEval(`wp_delete_post( ${id}, true );`);
+    }
+  });
+
+  test('a field in a group inside a repeater with no block ID still shares its row with the field beside it', () => {
+    const group = `<!-- wp:srfm/group {"block_id":"8a8a8a8a","slug":"extras","label":"Extras"} -->${FIRST}<!-- /wp:srfm/group -->`;
+    const id = createForm('Bare repeater group', `<!-- wp:srfm/repeater {"label":"Bare"} -->${EMAIL}${group}<!-- /wp:srfm/repeater -->`);
+    try {
+      setSettings([id]);
+      const sent = submit(id, { email: ['a@example.test'], extras: { 'first-name': ['Ada'] } });
+      expect(sent).toHaveLength(1);
+      expect(sent[0].body.data.first_name).toBe('Ada');
+    } finally {
+      wpEval(`wp_delete_post( ${id}, true );`);
+    }
+  });
 });
