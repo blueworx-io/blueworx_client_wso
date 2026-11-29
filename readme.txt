@@ -4,7 +4,7 @@ Tags: blueworx, users, api
 Requires at least: 6.3
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.23.5
+Stable tag: 1.23.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,6 +24,9 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 4. Open **BlueWorx Labs** in the main admin menu to view WSO role protections and toggle features.
 
 == Changelog ==
+
+= 1.23.6 =
+Sign-up forms sent to DataTalks no longer read or judge any consent wording. Every form marked Active on the DataTalks Sync screen sends its sign-ups to DataTalks, and an Inactive form sends nothing. The client owns the compulsory marketing consent box on their forms, so the settings page no longer asks for a consent box per form: it shows one plain line, "Only switch on forms that have a compulsory marketing consent box. Everyone who submits an active form is added to WSO marketing." This replaces the consent-box rules described in 1.23.0 to 1.23.5. Email and name reading (including inside repeaters) is unchanged.
 
 = 1.23.5 =
 Sign-up forms sent to DataTalks are stricter and fairer about consent: a form's consent box must name WSO and ask to hear from WSO, clear wordings such as "WSO may email me about events" now qualify, an email field inside a repeater is read again, and a custom consent box with no block ID can still be picked.

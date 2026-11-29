@@ -32,7 +32,7 @@ const OLD_STYLE = [
 ].join('');
 // No field labelled as a person's name at all.
 const NO_NAME = [COMPANY, EMAIL, GDPR].join('');
-// A marketing box that starts ticked is not consent.
+// A form whose marketing box starts ticked: the plugin does not judge it.
 const PRECHECKED = [FIRST, EMAIL, block('gdpr', { block_id: '91a2b3c4', slug: 'consent', label: 'I agree to hear from WSO', checked: true })].join('');
 // A text field that happens to use the slug "email", next to the real Email field with another slug.
 const TRAP = [
@@ -49,9 +49,6 @@ let formE;
 let formF;
 let formG;
 let formH;
-// The consent box the admin has picked on each form (block ID), where one is picked.
-const PICK = {};
-
 function createForm(title, content) {
   return Number(
     wpEval(
@@ -68,16 +65,11 @@ function createForm(title, content) {
 
 // Credentials are fake: the request never leaves WordPress.
 function setSettings(activeIds) {
-  const picks = {};
-  for (const id of activeIds) {
-    if (PICK[id]) picks[id] = PICK[id];
-  }
   wpEval(
     `update_option( ${JSON.stringify(OPTION)}, array(
       'enabled'           => '0',
       'learndash_enabled' => '0',
       'sureforms_forms'   => ${JSON.stringify(activeIds)},
-      'sureforms_consent' => array_map( 'strval', (array) json_decode( ${JSON.stringify(JSON.stringify(picks))}, true ) ),
       'access_key'        => 'test-access',
       'secret_key'        => 'test-secret',
       'region'            => 'eu-west-1',
@@ -147,13 +139,6 @@ test.describe('SureForms sign-ups to DataTalks', () => {
     formF = createForm('Age check', AGE_ONLY);
     formG = createForm('Prechecked', PRECHECKED);
     formH = createForm('Trap slug', TRAP);
-    PICK[formA] = '91a2b3c4';
-    PICK[formB] = '91a2b3c4';
-    PICK[formD] = '13a2b3c4';
-    PICK[formE] = '91a2b3c4';
-    PICK[formG] = '91a2b3c4';
-    PICK[formH] = '23a2b3c4';
-    // formC has no checkbox to pick, and nobody picked the age box on formF.
   });
 
   test.afterAll(() => {
@@ -174,6 +159,17 @@ test.describe('SureForms sign-ups to DataTalks', () => {
     expect(sent[0].body.data.email).toBe('ref.sign.up@example.test');
     expect(sent[0].body.data.first_name).toBe('Ada');
     expect(sent[0].body.data.last_name).toBe('Lovelace');
+  });
+
+  test('an Active form sends every submission: the plugin does not read or judge any consent box', () => {
+    // The client owns the consent box on their forms. Whatever a form holds, and whatever
+    // was ticked, an Active form sends and an Inactive form does not.
+    setSettings([formC, formF, formG]);
+
+    expect(submit(formC, { [KEY.email]: 'plain@example.test', [KEY.first]: 'Pat' })).toHaveLength(1); // no checkbox on the form
+    expect(submit(formF, { [KEY.email]: 'age@example.test', 'srfm-checkbox-d1a2b3c4-lbl-QWdl-over-18': 'true' })).toHaveLength(1);
+    expect(submit(formG, { [KEY.email]: 'pre@example.test', [KEY.consent]: 'true' })).toHaveLength(1);
+    expect(submit(formA, { [KEY.email]: 'inactive@example.test', [KEY.consent]: 'true' })).toHaveLength(0);
   });
 
   test('older SureForms (no accepted hook) still sends, and both hooks send once', () => {
@@ -202,29 +198,6 @@ test.describe('SureForms sign-ups to DataTalks', () => {
     expect(sent).toHaveLength(1);
   });
 
-  test('consent must be ticked in the submission itself', () => {
-    setSettings([formA]);
-
-    const left = { ...SUBMISSION };
-    delete left[KEY.consent];
-    expect(submit(formA, left)).toHaveLength(0); // box hidden or missing
-    expect(submit(formA, { ...SUBMISSION, [KEY.consent]: '' })).toHaveLength(0);
-    expect(submit(formA, { ...SUBMISSION, [KEY.consent]: 'false' })).toHaveLength(0);
-    expect(submit(formA, SUBMISSION)).toHaveLength(1);
-  });
-
-  test('a required box nobody picked as the marketing consent does not make a form sendable', () => {
-    setSettings([formF]);
-
-    expect(submit(formF, { [KEY.email]: 'age@example.test', 'srfm-checkbox-d1a2b3c4-lbl-QWdl-over-18': 'true' })).toHaveLength(0);
-  });
-
-  test('a marketing box that starts ticked makes the form ineligible', () => {
-    setSettings([formG]);
-
-    expect(submit(formG, { [KEY.email]: 'pre@example.test', [KEY.consent]: 'true' })).toHaveLength(0);
-  });
-
   test('slug-keyed data: a text field called "email" is not the Email field', () => {
     setSettings([formH]);
 
@@ -236,476 +209,86 @@ test.describe('SureForms sign-ups to DataTalks', () => {
     expect(sent[0].body.data.email).toBe('real@example.test');
   });
 
-  test('a box whose wording changes to something else stops qualifying', () => {
-    setSettings([formA]);
-    expect(submit(formA, SUBMISSION)).toHaveLength(1);
-
-    const original = CONSENT;
-    const reworded = CONSENT.replace('I agree to hear from WSO', 'I am over 18');
-    const setContent = (content) =>
-      wpEval(`wp_set_current_user( 1 ); wp_update_post( array( 'ID' => ${formA}, 'post_content' => wp_slash( ${JSON.stringify(content)} ) ) );`);
-    setContent(reworded);
-    try {
-      expect(submit(formA, SUBMISSION)).toHaveLength(0);
-    } finally {
-      setContent(original);
-    }
-    expect(submit(formA, SUBMISSION)).toHaveLength(1);
-  });
-
   test('only the field ID in its own place counts, not the same text inside another field’s key', () => {
     setSettings([formA]);
-    const left = { ...SUBMISSION };
-    delete left[KEY.consent];
 
-    // The consent box's ID appears in another field's slug part: that field is not the consent box.
-    expect(submit(formA, { ...left, 'srfm-input-77a2b3c4-lbl-eHg-91a2b3c4': 'true' })).toHaveLength(0);
     // The Email field's ID inside another key does not make that key the Email field.
     const sent = submit(formA, { ...SUBMISSION, [KEY.email]: '', 'srfm-input-77a2b3c4-lbl-eHg-e1a2b3c4': 'other@example.test' });
     expect(sent).toHaveLength(0);
   });
 
-  test('a custom box offered by a site follows the same rules', () => {
-    PICK[formC] = 'c1c1c1c1';
-    const offer = (checked, label) => `add_filter( 'blueworx_datatalks_form_consent_fields', function ( $fields ) {
-      $fields[] = array( 'type' => 'srfm/custom-box', 'block_id' => 'c1c1c1c1', 'slug' => 'wso-ok', 'label' => ${JSON.stringify(label)}, 'required' => true, 'checked' => ${checked} );
-      return $fields;
-    } );`;
-    const data = { [KEY.email]: 'custom@example.test', 'srfm-custom-box-c1c1c1c1-lbl-eHg-wso-ok': 'true' };
-    // The form needs an Email field with this key.
-    wpEval(`wp_set_current_user( 1 ); wp_update_post( array( 'ID' => ${formC}, 'post_content' => wp_slash( ${JSON.stringify(EMAIL)} ) ) );`);
-    setSettings([formC]);
+  const repeater = (inner) => `<!-- wp:srfm/repeater {"block_id":"9a9a9a9a","slug":"people","label":"People"} -->${inner}<!-- /wp:srfm/repeater -->`;
+  const R = 'srfm-repeater-9a9a9a9a-lbl-UGVvcGxl-people';
 
-    try {
-      expect(submit(formC, data, 'accepted', offer('false', 'Send me WSO marketing'))).toHaveLength(1);
-      expect(submit(formC, data, 'accepted', offer('true', 'Send me WSO marketing'))).toHaveLength(0); // starts ticked
-      expect(submit(formC, data, 'accepted', offer('false', 'I am over 18'))).toHaveLength(0); // not marketing wording
-      expect(submit(formC, { [KEY.email]: 'custom@example.test' }, 'accepted', offer('false', 'Send me WSO marketing'))).toHaveLength(0); // not ticked
-    } finally {
-      delete PICK[formC];
-      wpEval(`wp_set_current_user( 1 ); wp_update_post( array( 'ID' => ${formC}, 'post_content' => wp_slash( ${JSON.stringify(NO_CONSENT)} ) ) );`);
-    }
-  });
-
-  // Runs one submission against a throwaway form whose consent box has the given wording.
-  function sendsWithLabel(label) {
-    const content = [FIRST, EMAIL, block('gdpr', { block_id: '91a2b3c4', slug: 'consent', label })].join('');
-    const id = createForm('Wording check', content);
-    PICK[id] = '91a2b3c4';
-    try {
-      setSettings([id]);
-      return submit(id, { [KEY.email]: 'wording@example.test', [KEY.consent]: 'true' }).length === 1;
-    } finally {
-      delete PICK[id];
-      wpEval(`wp_delete_post( ${id}, true );`);
-    }
-  }
-
-  test('a consent box must say the person agrees to hear from WSO', () => {
-    for (const label of [
-      'I agree to receive marketing emails', // does not name WSO
-      'I agree to hear from the Squash Federation', // another organisation
-      'I accept the WSO terms and conditions', // nothing about hearing from WSO
-      'Please do not send me WSO marketing', // a refusal
-      'I am over 18',
-    ]) {
-      expect(sendsWithLabel(label), label).toBe(false);
-    }
-  });
-
-  test('clearly worded WSO opt-ins are accepted', () => {
-    for (const label of [
-      'WSO may email me about courses and events',
-      'Keep me posted on World Squash Officiating news',
-      'Yes, I would like to receive updates from WSO (you can unsubscribe at any time)',
-      'I agree to receive WSO&#039;s newsletter',
-    ]) {
-      expect(sendsWithLabel(label), label).toBe(true);
-    }
-  });
-
-  test('an Email field and the consent box inside a repeater are still read', () => {
-    const repeater = (inner) => `<!-- wp:srfm/repeater {"block_id":"9a9a9a9a","slug":"people","label":"People"} -->${inner}<!-- /wp:srfm/repeater -->`;
-    const id = createForm('Repeater form', [FIRST, repeater([EMAIL, GDPR].join(''))].join(''));
-    PICK[id] = '91a2b3c4';
+  test('an Email field inside a repeater is still read', () => {
+    const id = createForm('Repeater form', [FIRST, repeater(EMAIL)].join(''));
     try {
       setSettings([id]);
       // The repeater nests its rows.
-      const nested = submit(id, { 'srfm-repeater-9a9a9a9a-lbl-UGVvcGxl-people': { 0: { [KEY.email]: 'rep@example.test', [KEY.consent]: 'true' } } });
+      const nested = submit(id, { [R]: { 0: { [KEY.email]: 'rep@example.test' } } });
       expect(nested).toHaveLength(1);
       expect(nested[0].body.data.email).toBe('rep@example.test');
       // A list of values for the field.
-      const listed = submit(id, { [KEY.email]: ['list@example.test'], [KEY.consent]: ['true'] });
+      const listed = submit(id, { [KEY.email]: ['list@example.test'] });
       expect(listed).toHaveLength(1);
       expect(listed[0].body.data.email).toBe('list@example.test');
       // Two different addresses in the rows are still not told apart.
-      expect(
-        submit(id, { 'srfm-repeater-9a9a9a9a-lbl-UGVvcGxl-people': [{ [KEY.email]: 'a@example.test', [KEY.consent]: 'true' }, { [KEY.email]: 'b@example.test', [KEY.consent]: 'true' }] })
-      ).toHaveLength(0);
-      // A box that was not ticked in the repeater row sends nothing.
-      expect(submit(id, { 'srfm-repeater-9a9a9a9a-lbl-UGVvcGxl-people': { 0: { [KEY.email]: 'rep@example.test' } } })).toHaveLength(0);
+      expect(submit(id, { [R]: [{ [KEY.email]: 'a@example.test' }, { [KEY.email]: 'b@example.test' }] })).toHaveLength(0);
     } finally {
-      delete PICK[id];
       wpEval(`wp_delete_post( ${id}, true );`);
-    }
-  });
-
-  test('a custom consent box with no block ID can be picked by its slug, and follows the same rules', () => {
-    const offer = (extra) => `add_filter( 'blueworx_datatalks_form_consent_fields', function ( $fields ) {
-      $fields[] = array( 'type' => 'site/consent', 'slug' => 'wso-ok', 'label' => 'Send me WSO marketing', 'required' => true${extra} );
-      return $fields;
-    } );`;
-    const withClash = [EMAIL, block('input', { block_id: '31a2b3c4', slug: 'wso-ok', label: 'Something else' })].join('');
-    const id = createForm('Custom slug box', EMAIL);
-    PICK[id] = 'slug:wso-ok';
-    const data = { [KEY.email]: 'slug@example.test', 'wso-ok': 'on' };
-    const setContent = (content) =>
-      wpEval(`wp_set_current_user( 1 ); wp_update_post( array( 'ID' => ${id}, 'post_content' => wp_slash( ${JSON.stringify(content)} ) ) );`);
-    try {
-      setSettings([id]);
-      expect(submit(id, data, 'accepted', offer(''))).toHaveLength(1);
-      expect(submit(id, { [KEY.email]: 'slug@example.test' }, 'accepted', offer(''))).toHaveLength(0); // not ticked
-      expect(submit(id, data, 'accepted', offer(", 'checked' => true"))).toHaveLength(0); // starts ticked
-      expect(submit(id, data, 'accepted', offer(", 'label' => 'I am over 18'"))).toHaveLength(0); // wording
-      setContent(withClash); // another field shares the slug: cannot tell them apart
-      expect(submit(id, data, 'accepted', offer(''))).toHaveLength(0);
-    } finally {
-      delete PICK[id];
-      wpEval(`wp_delete_post( ${id}, true );`);
-    }
-  });
-
-  test('the opt-in itself must name WSO as the sender, and an unrelated promise does not undo it', () => {
-    for (const label of [
-      'I accept the WSO terms and agree to hear from my club',
-      'I accept the WSO terms to hear from my club',
-      'I agree to hear from WSO partners',
-    ]) {
-      expect(sendsWithLabel(label), label).toBe(false);
-    }
-    expect(sendsWithLabel('I agree to receive WSO news. WSO will never share my email')).toBe(true);
-  });
-
-  test('a repeated consent tick must come from the row that supplied the email', () => {
-    const repeater = (inner) => `<!-- wp:srfm/repeater {"block_id":"9a9a9a9a","slug":"people","label":"People"} -->${inner}<!-- /wp:srfm/repeater -->`;
-    const R = 'srfm-repeater-9a9a9a9a-lbl-UGVvcGxl-people';
-    const id = createForm('Repeater rows', [FIRST, repeater([EMAIL, GDPR].join(''))].join(''));
-    const outer = createForm('Consent outside the repeater', [GDPR, repeater(EMAIL)].join(''));
-    PICK[id] = '91a2b3c4';
-    PICK[outer] = '91a2b3c4';
-    try {
-      setSettings([id, outer]);
-      // Row 0 has the only email, but its box is not ticked; row 1 ticked a box and gave no email.
-      expect(submit(id, { [R]: { 0: { [KEY.email]: 'row0@example.test' }, 1: { [KEY.consent]: 'true' } } })).toHaveLength(0);
-      // The tick in the email's own row counts, whatever the other row holds.
-      const same = submit(id, { [R]: { 0: { [KEY.email]: 'row1@example.test', [KEY.consent]: 'true' }, 1: { [KEY.consent]: 'false' } } });
-      expect(same).toHaveLength(1);
-      expect(same[0].body.data.email).toBe('row1@example.test');
-      // A box outside the repeater covers the whole form.
-      expect(submit(outer, { [KEY.consent]: 'true', [R]: { 0: { [KEY.email]: 'out@example.test' } } })).toHaveLength(1);
-      expect(submit(outer, { [R]: { 0: { [KEY.email]: 'out@example.test' } } })).toHaveLength(0);
-    } finally {
-      delete PICK[id];
-      delete PICK[outer];
-      wpEval(`wp_delete_post( ${id}, true ); wp_delete_post( ${outer}, true );`);
-    }
-  });
-
-  test('a custom box sharing its slug with another field of the same type is not trusted', () => {
-    // Two boxes of one type with no block ID and one slug; the site offers only one of them.
-    const twin = (label) => `<!-- wp:srfm/checkbox ${JSON.stringify({ slug: 'wso-ok', label, required: true })} /-->`;
-    const id = createForm('Twin slugs', [EMAIL, twin('Send me WSO marketing'), twin('Remember me')].join(''));
-    PICK[id] = 'slug:wso-ok';
-    const offerOne = `add_filter( 'blueworx_datatalks_form_consent_fields', function ( $fields ) {
-      return array( array( 'type' => 'srfm/checkbox', 'slug' => 'wso-ok', 'label' => 'Send me WSO marketing', 'required' => true ) );
-    } );`;
-    try {
-      setSettings([id]);
-      expect(submit(id, { [KEY.email]: 'twin@example.test', 'wso-ok': 'on' }, 'accepted', offerOne)).toHaveLength(0);
-      // Take the twin away and the same box is accepted, so the slug being shared was the only reason.
-      wpEval(`wp_set_current_user( 1 ); wp_update_post( array( 'ID' => ${id}, 'post_content' => wp_slash( ${JSON.stringify([EMAIL, twin('Send me WSO marketing')].join(''))} ) ) );`);
-      expect(submit(id, { [KEY.email]: 'twin@example.test', 'wso-ok': 'on' }, 'accepted', offerOne)).toHaveLength(1);
-    } finally {
-      delete PICK[id];
-      wpEval(`wp_delete_post( ${id}, true );`);
-    }
-  });
-
-  test('a number that is a list position is not a field slug', () => {
-    const offer = `add_filter( 'blueworx_datatalks_form_consent_fields', function ( $fields ) {
-      $fields[] = array( 'type' => 'site/consent', 'slug' => '7', 'label' => 'Send me WSO marketing', 'required' => true );
-      return $fields;
-    } );`;
-    const id = createForm('Numeric slug', EMAIL);
-    PICK[id] = 'slug:7';
-    try {
-      setSettings([id]);
-      // The box is missing, but an unrelated list has an item at position 7.
-      expect(submit(id, { [KEY.email]: 'num@example.test', [KEY.notes]: { 7: 'x' } }, 'accepted', offer)).toHaveLength(0);
-      // The box itself, named by its number at the top level, still counts.
-      expect(submit(id, { [KEY.email]: 'num@example.test', 7: 'on' }, 'accepted', offer)).toHaveLength(1);
-    } finally {
-      delete PICK[id];
-      wpEval(`wp_delete_post( ${id}, true );`);
-    }
-  });
-
-  test('a slug and a block ID that are the same text stay two different choices, through the settings screen', async ({ page }) => {
-    const id = createForm('Round trip', EMAIL);
-    const plugin = `<?php add_filter( "blueworx_datatalks_form_consent_fields", function ( $fields, $form_id ) {
-  if ( (int) get_option( "blueworx_test_boxes_form" ) !== (int) $form_id ) { return $fields; }
-  $fields[] = array( "type" => "srfm/custom-box", "block_id" => "wso-ok", "slug" => "by-block", "label" => "Send me WSO marketing (block ID)", "required" => true );
-  $fields[] = array( "type" => "srfm/custom-slug", "slug" => "wso-ok", "label" => "Send me WSO marketing (slug)", "required" => true );
-  return $fields;
-}, 10, 2 );`;
-    wpEval(
-      `wp_mkdir_p( WPMU_PLUGIN_DIR );
-      file_put_contents( WPMU_PLUGIN_DIR . '/blueworx-test-boxes.php', base64_decode( '${Buffer.from(plugin).toString('base64')}' ) );
-      update_option( 'blueworx_test_boxes_form', ${id} );`
-    );
-    try {
-      setSettings([]);
-      await loginAsAdmin(page);
-      await page.goto(SCREEN);
-      const row = page.locator(`tr[data-form-id="${id}"]`);
-      await row.locator('select').selectOption({ label: 'Send me WSO marketing (slug)' });
-      await row.locator('input[type="checkbox"]').check();
-      await page.locator('input#submit').first().click();
-      await page.waitForURL(/settings-updated/);
-
-      await expect(row.locator('.blueworx-form-status')).toHaveText('Active');
-      expect(readOption(OPTION)).toContain('slug:wso-ok');
-      await expect(row.locator('select option:checked')).toHaveText('Send me WSO marketing (slug)');
-
-      // The slug box is the one that counts, not the block ID box with the same text.
-      expect(submit(id, { [KEY.email]: 'rt@example.test', 'srfm-custom-box-wso-ok-lbl-eHg-by-block': 'true' })).toHaveLength(0);
-      expect(submit(id, { [KEY.email]: 'rt@example.test', 'wso-ok': 'on' })).toHaveLength(1);
-
-      // Choosing the other one saves a different value.
-      await row.locator('select').selectOption({ label: 'Send me WSO marketing (block ID)' });
-      await page.locator('input#submit').first().click();
-      await page.waitForURL(/settings-updated/);
-      await expect(row.locator('select option:checked')).toHaveText('Send me WSO marketing (block ID)');
-      expect(submit(id, { [KEY.email]: 'rt@example.test', 'srfm-custom-box-wso-ok-lbl-eHg-by-block': 'true' })).toHaveLength(1);
-      expect(submit(id, { [KEY.email]: 'rt@example.test', 'wso-ok': 'on' })).toHaveLength(0);
-    } finally {
-      wpEval(
-        `@unlink( WPMU_PLUGIN_DIR . '/blueworx-test-boxes.php' ); delete_option( 'blueworx_test_boxes_form' ); wp_delete_post( ${id}, true );`
-      );
-    }
-  });
-
-  test('a sender other than WSO, or a refusal worded as a preference, does not qualify; privacy promises and brackets do not matter', () => {
-    for (const label of [
-      'I agree to receive WSO news from my club',
-      'I would prefer not to receive WSO marketing emails',
-      'WSO will never use my email for third-party marketing',
-    ]) {
-      expect(sendsWithLabel(label), label).toBe(false);
-    }
-    for (const label of [
-      'I agree to receive WSO news. WSO will never use my email for third-party marketing',
-      'I agree to receive emails (including offers) from WSO',
-    ]) {
-      expect(sendsWithLabel(label), label).toBe(true);
     }
   });
 
   test('an Email field named with a trailing number is still read', () => {
     setSettings([formA]);
 
-    const sent = submit(formA, { 'srfm-email-e1a2b3c4-0': 'numbered@example.test', [KEY.consent]: 'true' });
+    const sent = submit(formA, { 'srfm-email-e1a2b3c4-0': 'numbered@example.test' });
     expect(sent).toHaveLength(1);
     expect(sent[0].body.data.email).toBe('numbered@example.test');
-
-    // A numbered repeat is its own row: a tick from row 1 is not consent for the email in row 0.
-    expect(submit(formA, { 'srfm-email-e1a2b3c4-0': 'numbered@example.test', 'srfm-gdpr-91a2b3c4-1': 'true' })).toHaveLength(0);
-    expect(submit(formA, { 'srfm-email-e1a2b3c4-0': 'numbered@example.test', 'srfm-gdpr-91a2b3c4-0': 'true' })).toHaveLength(1);
-    expect(submit(formA, { 'srfm-email-e1a2b3c4-1': 'numbered@example.test', 'srfm-gdpr-91a2b3c4-1': 'true' })).toHaveLength(1);
-  });
-
-  test('an email supplied by a site filter takes only a tick from outside the repeater rows', () => {
-    const repeater = (inner) => `<!-- wp:srfm/repeater {"block_id":"9a9a9a9a","slug":"people","label":"People"} -->${inner}<!-- /wp:srfm/repeater -->`;
-    const R = 'srfm-repeater-9a9a9a9a-lbl-UGVvcGxl-people';
-    const id = createForm('Filtered email', [GDPR, repeater(block('input', { block_id: '41a2b3c4', slug: 'friend', label: 'Friend' }))].join(''));
-    PICK[id] = '91a2b3c4';
-    const filter = `add_filter( 'blueworx_datatalks_form_contact', function ( $contact ) {
-      $contact['email'] = 'filtered@example.test';
-      return $contact;
-    } );`;
-    try {
-      setSettings([id]);
-      expect(submit(id, { [R]: { 0: { [KEY.consent]: 'true' } } }, 'accepted', filter)).toHaveLength(0);
-      expect(submit(id, { [KEY.consent]: 'true', [R]: { 0: { 'srfm-input-41a2b3c4-lbl-RnJpZW5k-friend': 'x' } } }, 'accepted', filter)).toHaveLength(1);
-    } finally {
-      delete PICK[id];
-      wpEval(`wp_delete_post( ${id}, true );`);
-    }
-  });
-
-  test('a consent box in a group counts for the email beside the group in the same repeater row', () => {
-    const wrap = (name, attrs, inner) => `<!-- wp:${name} ${JSON.stringify(attrs)} -->${inner}<!-- /wp:${name} -->`;
-    const R = 'srfm-repeater-9a9a9a9a-lbl-UGVvcGxl-people';
-    const content = wrap('srfm/repeater', { block_id: '9a9a9a9a', slug: 'people', label: 'People' }, EMAIL + wrap('srfm/group', { block_id: '8a8a8a8a', slug: 'extras', label: 'Extras' }, GDPR));
-    const id = createForm('Grouped consent', content);
-    PICK[id] = '91a2b3c4';
-    try {
-      setSettings([id]);
-      const same = submit(id, { [R]: { 0: { [KEY.email]: 'grp@example.test', 'srfm-group-8a8a8a8a-lbl-RXh0cmFz-extras': { [KEY.consent]: 'true' } } } });
-      expect(same).toHaveLength(1);
-      expect(same[0].body.data.email).toBe('grp@example.test');
-      // The group's tick is in another row.
-      expect(
-        submit(id, { [R]: { 0: { [KEY.email]: 'grp@example.test' }, 1: { 'srfm-group-8a8a8a8a-lbl-RXh0cmFz-extras': { [KEY.consent]: 'true' } } } })
-      ).toHaveLength(0);
-    } finally {
-      delete PICK[id];
-      wpEval(`wp_delete_post( ${id}, true );`);
-    }
-  });
-
-  test('a custom block outside SureForms that shares the slug also makes it untrustworthy', () => {
-    const box = `<!-- wp:srfm/checkbox ${JSON.stringify({ slug: 'wso-ok', label: 'Send me WSO marketing', required: true })} /-->`;
-    const other = '<!-- wp:site/consent {"slug":"wso-ok"} /-->';
-    const id = createForm('Foreign twin', [EMAIL, box, other].join(''));
-    PICK[id] = 'slug:wso-ok';
-    const data = { [KEY.email]: 'foreign@example.test', 'wso-ok': 'on' };
-    try {
-      setSettings([id]);
-      expect(submit(id, data)).toHaveLength(0);
-      wpEval(`wp_set_current_user( 1 ); wp_update_post( array( 'ID' => ${id}, 'post_content' => wp_slash( ${JSON.stringify([EMAIL, box].join(''))} ) ) );`);
-      expect(submit(id, data)).toHaveLength(1);
-    } finally {
-      delete PICK[id];
-      wpEval(`wp_delete_post( ${id}, true );`);
-    }
-  });
-
-  test('a custom block ID that reads like a slug pick cannot stand in for the slug box', () => {
-    const offer = `add_filter( 'blueworx_datatalks_form_consent_fields', function ( $fields ) {
-      $fields[] = array( 'type' => 'srfm/custom-box', 'block_id' => 'slug:wso-ok', 'slug' => 'by-block', 'label' => 'Send me WSO marketing (block ID)', 'required' => true );
-      $fields[] = array( 'type' => 'srfm/custom-slug', 'slug' => 'wso-ok', 'label' => 'Send me WSO marketing (slug)', 'required' => true );
-      return $fields;
-    } );`;
-    const id = createForm('Lookalike ID', EMAIL);
-    PICK[id] = 'slug:wso-ok';
-    try {
-      setSettings([id]);
-      expect(submit(id, { [KEY.email]: 'look@example.test', 'srfm-custom-box-slug:wso-ok-lbl-eHg-by-block': 'true' }, 'accepted', offer)).toHaveLength(0);
-      expect(submit(id, { [KEY.email]: 'look@example.test', 'wso-ok': 'on' }, 'accepted', offer)).toHaveLength(1);
-    } finally {
-      delete PICK[id];
-      wpEval(`wp_delete_post( ${id}, true );`);
-    }
-  });
-
-  test('a form is not sent when its consent box cannot be found in the submission', () => {
-    setSettings([formA]);
-    wpEval(`update_option( ${JSON.stringify(OPTION)}, array_merge( get_option( ${JSON.stringify(OPTION)} ), array( 'sureforms_consent' => array( ${formA} => 'gone0000' ) ) ) );`);
-
-    expect(submit(formA, SUBMISSION)).toHaveLength(0);
-  });
-
-  test('contact about a booking is not an opt-in, and World Squash Federation is not WSO', () => {
-    for (const label of [
-      'I acknowledge that WSO will contact me to confirm my booking',
-      'I agree that WSO will contact me to confirm my booking',
-      'WSO may contact me to confirm my booking',
-      'I agree to receive news from World Squash Federation',
-    ]) {
-      expect(sendsWithLabel(label), label).toBe(false);
-    }
-    expect(sendsWithLabel('I agree to receive news from World Squash Officiating'), 'full name').toBe(true);
-  });
-
-  test('a list in one opt-in statement stays together', () => {
-    for (const label of [
-      'I agree to receive newsletters and event invitations from WSO',
-      'I agree to receive news, offers & events from WSO',
-      'I agree to receive emails or texts from WSO',
-    ]) {
-      expect(sendsWithLabel(label), label).toBe(true);
-    }
-    // A second, separate statement still does not borrow the first one's sender.
-    expect(sendsWithLabel('I accept the WSO terms and agree to hear from my club')).toBe(false);
   });
 
   test('the name sent comes from the same repeater row as the email', () => {
-    const repeater = (inner) => `<!-- wp:srfm/repeater {"block_id":"9a9a9a9a","slug":"people","label":"People"} -->${inner}<!-- /wp:srfm/repeater -->`;
-    const R = 'srfm-repeater-9a9a9a9a-lbl-UGVvcGxl-people';
-    const id = createForm('Names in rows', repeater([FIRST, EMAIL, GDPR].join('')));
-    PICK[id] = '91a2b3c4';
+    const id = createForm('Names in rows', repeater([FIRST, EMAIL].join('')));
     try {
       setSettings([id]);
-      // Row 0 holds the email and consent; the only first name is in row 1.
-      const other = submit(id, { [R]: { 0: { [KEY.email]: 'a@example.test', [KEY.consent]: 'true' }, 1: { [KEY.first]: 'Grace' } } });
+      // Row 0 holds the email; the only first name is in row 1.
+      const other = submit(id, { [R]: { 0: { [KEY.email]: 'a@example.test' }, 1: { [KEY.first]: 'Grace' } } });
       expect(other).toHaveLength(1);
       expect(other[0].body.data.email).toBe('a@example.test');
       expect(other[0].body.data.first_name || '').toBe('');
       // The name in the email's own row is used.
-      const own = submit(id, { [R]: { 0: { [KEY.email]: 'a@example.test', [KEY.consent]: 'true', [KEY.first]: 'Ada' }, 1: { [KEY.first]: 'Grace' } } });
+      const own = submit(id, { [R]: { 0: { [KEY.email]: 'a@example.test', [KEY.first]: 'Ada' }, 1: { [KEY.first]: 'Grace' } } });
       expect(own).toHaveLength(1);
       expect(own[0].body.data.first_name).toBe('Ada');
     } finally {
-      delete PICK[id];
       wpEval(`wp_delete_post( ${id}, true );`);
     }
   });
 
-  test('an exact block ID wins over a numbered one', () => {
-    const offer = `add_filter( 'blueworx_datatalks_form_consent_fields', function ( $fields ) {
-      $fields[] = array( 'type' => 'srfm/custom-box', 'block_id' => 'marketing', 'slug' => 'm-one', 'label' => 'Send me WSO marketing', 'required' => true );
-      $fields[] = array( 'type' => 'srfm/custom-box', 'block_id' => 'marketing-1', 'slug' => 'm-two', 'label' => 'Send me WSO news', 'required' => true );
-      return $fields;
-    } );`;
-    wpEval(`wp_set_current_user( 1 ); wp_update_post( array( 'ID' => ${formC}, 'post_content' => wp_slash( ${JSON.stringify(EMAIL)} ) ) );`);
+  test('two rows with the same email never lend each other a name part', () => {
+    const id = createForm('Shared email rows', repeater([FIRST, LAST, EMAIL].join('')));
     try {
-      PICK[formC] = 'marketing';
-      setSettings([formC]);
-      const second = { [KEY.email]: 'num@example.test', 'srfm-custom-box-marketing-1': 'true' };
-      const first = { [KEY.email]: 'num@example.test', 'srfm-custom-box-marketing': 'true' };
-      // Ticking "marketing-1" is not ticking "marketing".
-      expect(submit(formC, second, 'accepted', offer)).toHaveLength(0);
-      expect(submit(formC, first, 'accepted', offer)).toHaveLength(1);
-      PICK[formC] = 'marketing-1';
-      setSettings([formC]);
-      expect(submit(formC, second, 'accepted', offer)).toHaveLength(1);
-      expect(submit(formC, first, 'accepted', offer)).toHaveLength(0);
+      setSettings([id]);
+      const mixed = submit(id, {
+        [R]: {
+          0: { [KEY.email]: 'shared@example.test', [KEY.first]: 'Ada' },
+          1: { [KEY.email]: 'shared@example.test', [KEY.last]: 'Lovelace' },
+        },
+      });
+      expect(mixed).toHaveLength(1);
+      expect(mixed[0].body.data.first_name || '').toBe('');
+      expect(mixed[0].body.data.last_name || '').toBe('');
+      // Rows that agree on the name keep it.
+      const same = submit(id, {
+        [R]: {
+          0: { [KEY.email]: 'shared@example.test', [KEY.first]: 'Ada', [KEY.last]: 'Lovelace' },
+          1: { [KEY.email]: 'shared@example.test', [KEY.first]: 'Ada', [KEY.last]: 'Lovelace' },
+        },
+      });
+      expect(same[0].body.data.first_name).toBe('Ada');
+      expect(same[0].body.data.last_name).toBe('Lovelace');
     } finally {
-      delete PICK[formC];
-      wpEval(`wp_set_current_user( 1 ); wp_update_post( array( 'ID' => ${formC}, 'post_content' => wp_slash( ${JSON.stringify(NO_CONSENT)} ) ) );`);
-    }
-  });
-
-  test('a slug with a percent sign is saved exactly as offered, through the settings screen', async ({ page }) => {
-    const id = createForm('Percent slug', EMAIL);
-    const plugin = `<?php add_filter( "blueworx_datatalks_form_consent_fields", function ( $fields, $form_id ) {
-  if ( (int) get_option( "blueworx_test_boxes_form" ) !== (int) $form_id ) { return $fields; }
-  $fields[] = array( "type" => "srfm/custom-slug", "slug" => "caf%c3%a9", "label" => "Send me WSO marketing", "required" => true );
-  return $fields;
-}, 10, 2 );`;
-    wpEval(
-      `wp_mkdir_p( WPMU_PLUGIN_DIR );
-      file_put_contents( WPMU_PLUGIN_DIR . '/blueworx-test-boxes.php', base64_decode( '${Buffer.from(plugin).toString('base64')}' ) );
-      update_option( 'blueworx_test_boxes_form', ${id} );`
-    );
-    try {
-      setSettings([]);
-      await loginAsAdmin(page);
-      await page.goto(SCREEN);
-      const row = page.locator(`tr[data-form-id="${id}"]`);
-      await row.locator('select').selectOption({ label: 'Send me WSO marketing' });
-      await row.locator('input[type="checkbox"]').check();
-      await page.locator('input#submit').first().click();
-      await page.waitForURL(/settings-updated/);
-
-      await expect(row.locator('.blueworx-form-status')).toHaveText('Active');
-      expect(readOption(OPTION)).toContain('slug:caf%c3%a9');
-      expect(submit(id, { [KEY.email]: 'pct@example.test', 'caf%c3%a9': 'on' })).toHaveLength(1);
-    } finally {
-      wpEval(
-        `@unlink( WPMU_PLUGIN_DIR . '/blueworx-test-boxes.php' ); delete_option( 'blueworx_test_boxes_form' ); wp_delete_post( ${id}, true );`
-      );
+      wpEval(`wp_delete_post( ${id}, true );`);
     }
   });
 
@@ -718,145 +301,11 @@ test.describe('SureForms sign-ups to DataTalks', () => {
     }
   });
 
-  test('permission must come in the same statement, and booking updates are not marketing', () => {
-    for (const label of [
-      'I agree to the privacy policy. WSO will email me about my application',
-      'I agree to receive booking updates from WSO',
-    ]) {
-      expect(sendsWithLabel(label), label).toBe(false);
-    }
-    for (const label of [
-      'I agree to receive emails about upcoming events and ticket sales from WSO',
-      'I would love to receive the WSO newsletter',
-    ]) {
-      expect(sendsWithLabel(label), label).toBe(true);
-    }
-  });
-
-  test('what the person agrees to must be the contact, and only WSO\'s own message has to be marketing', () => {
-    for (const label of [
-      'I accept the privacy policy, which explains how WSO will contact me about this form',
-      'I agree that WSO may contact me about my booking and my club may send me event invitations',
-      'WSO might email me about events',
-      'I do not agree to receive WSO news',
-    ]) {
-      expect(sendsWithLabel(label), label).toBe(false);
-    }
-    for (const label of [
-      'I agree to receive the WSO newsletter (we will never share your details)',
-      'I consent to WSO sending me marketing emails',
-    ]) {
-      expect(sendsWithLabel(label), label).toBe(true);
-    }
-  });
-
-  test('policy wording, refusals in brackets, shared booking details and other senders in one sentence', () => {
-    for (const label of [
-      'I accept the privacy policy, which explains when WSO may email me about events',
-      'I agree to receive WSO newsletters (do not email me)',
-      'I agree to receive WSO updates and reminders about my booking',
-      'I consent to my club sending me marketing emails and to WSO notifying the organisers of my attendance',
-      'I do not consent to WSO newsletters and WSO offers',
-    ]) {
-      expect(sendsWithLabel(label), label).toBe(false);
-    }
-    for (const label of [
-      'I consent to marketing emails that WSO might send me',
-      'I agree to receive the WSO newsletter, and WSO will never share my details',
-      'I agree to receive newsletters and booking confirmations from WSO',
-    ]) {
-      expect(sendsWithLabel(label), label).toBe(true);
-    }
-  });
-
-  test('flat numbered rows of two repeaters are different rows', () => {
-    const repeater = (id, inner) => `<!-- wp:srfm/repeater {"block_id":"${id}","slug":"r-${id}","label":"R"} -->${inner}<!-- /wp:srfm/repeater -->`;
-    const apart = createForm('Two repeaters', [repeater('aaaa1111', EMAIL), repeater('bbbb2222', GDPR)].join(''));
-    const together = createForm('One repeater', repeater('aaaa1111', [EMAIL, GDPR].join('')));
-    PICK[apart] = '91a2b3c4';
-    PICK[together] = '91a2b3c4';
-    try {
-      setSettings([apart, together]);
-      const flat = { 'srfm-email-e1a2b3c4-0': 'rows@example.test', 'srfm-gdpr-91a2b3c4-0': 'true' };
-      expect(submit(apart, flat)).toHaveLength(0);
-      expect(submit(together, flat)).toHaveLength(1);
-      expect(submit(together, { 'srfm-email-e1a2b3c4-0': 'rows@example.test', 'srfm-gdpr-91a2b3c4-1': 'true' })).toHaveLength(0);
-    } finally {
-      delete PICK[apart];
-      delete PICK[together];
-      wpEval(`wp_delete_post( ${apart}, true ); wp_delete_post( ${together}, true );`);
-    }
-  });
-  test('a note or promise to the reader never cancels an opt-in, and permission has to come from WSO\'s own part', () => {
-    for (const label of [
-      'I would like to receive WSO newsletters (you can unsubscribe if you no longer wish to receive them)',
-      'I would like to receive WSO newsletters (we will not contact you more than once a month)',
-      'I accept the privacy policy, which explains how WSO uses my data, and wish to receive WSO newsletters',
-      'I accept the privacy policy, which explains how WSO uses my data, and subscribe to WSO news',
-    ]) {
-      expect(sendsWithLabel(label), label).toBe(true);
-    }
-    for (const label of [
-      "I'd like my club to send me offers, and WSO will email me event updates",
-      "I agree to receive WSO emails about my booking and my club's newsletter",
-      'I accept the privacy policy, which explains how we use your data, and when WSO may email me about events',
-    ]) {
-      expect(sendsWithLabel(label), label).toBe(false);
-    }
-  });
-  test('each item of a list keeps its own sender', () => {
-    expect(sendsWithLabel('I agree to receive newsletters from WSO and event invitations from my club')).toBe(true);
-    expect(sendsWithLabel('I agree to receive newsletters from my club and event invitations from my sponsors')).toBe(false);
-  });
-
-  test('two rows with the same email never lend each other a name part', () => {
-    const repeater = (inner) => `<!-- wp:srfm/repeater {"block_id":"9a9a9a9a","slug":"people","label":"People"} -->${inner}<!-- /wp:srfm/repeater -->`;
-    const R = 'srfm-repeater-9a9a9a9a-lbl-UGVvcGxl-people';
-    const id = createForm('Shared email rows', repeater([FIRST, LAST, EMAIL, GDPR].join('')));
-    PICK[id] = '91a2b3c4';
-    try {
-      setSettings([id]);
-      const mixed = submit(id, {
-        [R]: {
-          0: { [KEY.email]: 'shared@example.test', [KEY.consent]: 'true', [KEY.first]: 'Ada' },
-          1: { [KEY.email]: 'shared@example.test', [KEY.consent]: 'true', [KEY.last]: 'Lovelace' },
-        },
-      });
-      expect(mixed).toHaveLength(1);
-      expect(mixed[0].body.data.first_name || '').toBe('');
-      expect(mixed[0].body.data.last_name || '').toBe('');
-      // Rows that agree on the name keep it.
-      const same = submit(id, {
-        [R]: {
-          0: { [KEY.email]: 'shared@example.test', [KEY.consent]: 'true', [KEY.first]: 'Ada', [KEY.last]: 'Lovelace' },
-          1: { [KEY.email]: 'shared@example.test', [KEY.consent]: 'true', [KEY.first]: 'Ada', [KEY.last]: 'Lovelace' },
-        },
-      });
-      expect(same[0].body.data.first_name).toBe('Ada');
-      expect(same[0].body.data.last_name).toBe('Lovelace');
-    } finally {
-      delete PICK[id];
-      wpEval(`wp_delete_post( ${id}, true );`);
-    }
-  });
-
-  test('a longer block ID that carries a label marker is its own box', () => {
-    const offer = `add_filter( 'blueworx_datatalks_form_consent_fields', function ( $fields ) {
-      $fields[] = array( 'type' => 'srfm/custom-box', 'block_id' => 'marketing', 'slug' => 'm-one', 'label' => 'Send me WSO marketing', 'required' => true );
-      $fields[] = array( 'type' => 'srfm/custom-box', 'block_id' => 'marketing-lbl-extra', 'slug' => 'm-two', 'label' => 'Send me WSO news', 'required' => true );
-      return $fields;
-    } );`;
-    wpEval(`wp_set_current_user( 1 ); wp_update_post( array( 'ID' => ${formC}, 'post_content' => wp_slash( ${JSON.stringify(EMAIL)} ) ) );`);
-    try {
-      PICK[formC] = 'marketing';
-      setSettings([formC]);
-      expect(submit(formC, { [KEY.email]: 'lbl@example.test', 'srfm-custom-box-marketing-lbl-extra': 'true' }, 'accepted', offer)).toHaveLength(0);
-      expect(submit(formC, { [KEY.email]: 'lbl@example.test', 'srfm-custom-box-marketing': 'true' }, 'accepted', offer)).toHaveLength(1);
-      expect(submit(formC, { [KEY.email]: 'lbl@example.test', 'srfm-custom-box-marketing-lbl-eHg-m-one': 'true' }, 'accepted', offer)).toHaveLength(1);
-    } finally {
-      delete PICK[formC];
-      wpEval(`wp_set_current_user( 1 ); wp_update_post( array( 'ID' => ${formC}, 'post_content' => wp_slash( ${JSON.stringify(NO_CONSENT)} ) ) );`);
-    }
+  test('the plugin no longer reads consent wording', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const source = fs.readFileSync(path.join(__dirname, '..', 'includes', 'class-blueworx-datatalks-sync.php'), 'utf8');
+    expect(source).not.toMatch(/blueworx_datatalks_form_consent_fields|has_marketing_consent|label_asks_for_marketing/);
   });
 
   test('a company name is never sent as the person’s name', () => {
@@ -871,7 +320,6 @@ test.describe('SureForms sign-ups to DataTalks', () => {
     const none = submit(formE, {
       'srfm-input-c0a2b3c4-lbl-Q29tcGFueQ-company-name': 'Acme Ltd',
       'srfm-email-e1a2b3c4-lbl-RW1haWw-email': 'who@example.test',
-      'srfm-gdpr-91a2b3c4-lbl-Q29uc2VudA-consent': 'true',
     });
     expect(none).toHaveLength(1);
     expect(none[0].body.data.first_name).toBe('');
@@ -890,24 +338,19 @@ test.describe('SureForms sign-ups to DataTalks', () => {
   test('two different emails in one submission send nothing', () => {
     setSettings([formA]);
 
-    expect(
-      submit(formA, { [KEY.email]: 'one@example.test', [KEY.billing]: 'two@example.test', [KEY.consent]: 'true' })
-    ).toHaveLength(0);
+    expect(submit(formA, { [KEY.email]: 'one@example.test', [KEY.billing]: 'two@example.test' })).toHaveLength(0);
   });
 
   test('only the form email field is used, and names are sent as submitted', () => {
     setSettings([formA]);
 
     // An address typed in a notes field is not the sign-up.
-    expect(
-      submit(formA, { [KEY.email]: '', [KEY.notes]: 'Call me on ref.other@example.test', [KEY.consent]: 'true' })
-    ).toHaveLength(0);
+    expect(submit(formA, { [KEY.email]: '', [KEY.notes]: 'Call me on ref.other@example.test' })).toHaveLength(0);
 
     const sent = submit(formA, {
       [KEY.email]: 'oconnor@example.test',
       [KEY.first]: 'Sean',
       [KEY.last]: 'A &amp; B',
-      [KEY.consent]: 'true',
     });
     expect(sent).toHaveLength(1);
     expect(sent[0].body.data.last_name).toBe('A &amp; B');
@@ -923,7 +366,7 @@ test.describe('SureForms sign-ups to DataTalks', () => {
       }`
     );
 
-    const sent = submit(formA, { [KEY.email]: 'member.match@example.test', [KEY.first]: 'Mia', [KEY.consent]: 'true' });
+    const sent = submit(formA, { [KEY.email]: 'member.match@example.test', [KEY.first]: 'Mia' });
 
     wpEval(
       `require_once ABSPATH . 'wp-admin/includes/user.php';
@@ -940,11 +383,6 @@ test.describe('SureForms sign-ups to DataTalks', () => {
     setSettings([formA]);
 
     expect(submit(formB, SUBMISSION)).toHaveLength(0);
-  });
-
-  test('a form with no consent checkbox sends nothing, even if it was ticked', () => {
-    setSettings([formC]);
-
     expect(submit(formC, SUBMISSION)).toHaveLength(0);
   });
 
@@ -956,6 +394,16 @@ test.describe('SureForms sign-ups to DataTalks', () => {
     expect(submit(formB, SUBMISSION)).toHaveLength(0);
   });
 
+  test('a post that is not a SureForms form is never sent, even if its ID is on the list', () => {
+    const pageId = Number(wpEval(`wp_set_current_user( 1 ); echo (int) wp_insert_post( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Not a form' ) );`).trim());
+    try {
+      setSettings([pageId]);
+      expect(submit(pageId, SUBMISSION)).toHaveLength(0);
+    } finally {
+      wpEval(`wp_delete_post( ${pageId}, true );`);
+    }
+  });
+
   test('the screen shows which forms are Active and saves the picks', async ({ page }) => {
     setSettings([formA]);
     await loginAsAdmin(page);
@@ -965,30 +413,26 @@ test.describe('SureForms sign-ups to DataTalks', () => {
     const rowB = page.locator(`tr[data-form-id="${formB}"]`);
     const rowC = page.locator(`tr[data-form-id="${formC}"]`);
 
+    // The plain line beside the picker.
+    await expect(page.locator('#blueworx-datatalks-forms')).toContainText(
+      'Only switch on forms that have a compulsory marketing consent box. Everyone who submits an active form is added to WSO marketing.'
+    );
+
     await expect(rowA.locator('.blueworx-form-status')).toHaveText('Active');
     await expect(rowB.locator('.blueworx-form-status')).toHaveText('Inactive');
     await expect(rowC.locator('.blueworx-form-status')).toHaveText('Inactive');
-    await expect(rowC.locator('input[type="checkbox"]')).toBeDisabled();
-    // A required box that only confirms age is not a marketing consent box, so it is not on offer.
-    await expect(page.locator(`tr[data-form-id="${formF}"] input[type="checkbox"]`)).toBeDisabled();
-    // A box that starts ticked cannot be picked: the form has no usable box, so it stays off.
-    await expect(page.locator(`tr[data-form-id="${formG}"] input[type="checkbox"]`)).toBeDisabled();
-
-    // A form ticked without a consent box picked is refused, with a message.
-    await rowB.locator('input[type="checkbox"]').check();
-    await page.locator('input#submit').first().click();
-    await page.waitForURL(/settings-updated/);
-    await expect(page.locator('#setting-error-blueworx_form_' + formB)).toContainText('choose its marketing consent checkbox');
-    await expect(rowB.locator('.blueworx-form-status')).toHaveText('Inactive');
+    // No consent box is read or chosen here: every form can be switched on.
+    await expect(rowC.locator('input[type="checkbox"]')).toBeEnabled();
+    await expect(page.locator('#blueworx-datatalks-forms select')).toHaveCount(0);
 
     // More than one form can be picked, and a form can be taken off again.
-    await rowB.locator('select').selectOption('91a2b3c4');
     await rowB.locator('input[type="checkbox"]').check();
     await page.locator('input#submit').first().click();
     await page.waitForURL(/settings-updated/);
 
     await expect(rowA.locator('.blueworx-form-status')).toHaveText('Active');
     await expect(rowB.locator('.blueworx-form-status')).toHaveText('Active');
+    expect(submit(formB, SUBMISSION)).toHaveLength(1);
 
     await rowA.locator('input[type="checkbox"]').uncheck();
     await page.locator('input#submit').first().click();
@@ -996,8 +440,10 @@ test.describe('SureForms sign-ups to DataTalks', () => {
 
     await expect(rowA.locator('.blueworx-form-status')).toHaveText('Inactive');
     await expect(rowB.locator('.blueworx-form-status')).toHaveText('Active');
+    expect(submit(formA, SUBMISSION)).toHaveLength(0);
 
     const stored = readOption(OPTION);
     expect(stored).toContain(`"sureforms_forms";a:1:{i:0;i:${formB};}`);
+    expect(stored).not.toContain('sureforms_consent');
   });
 });

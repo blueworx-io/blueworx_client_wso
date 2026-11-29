@@ -81,31 +81,12 @@ final class BlueWorx_DataTalks_Sync {
 			$secret_key = $existing['secret_key'];
 		}
 
-		// A form is only made Active with a marketing consent box picked for it.
-		$consent = $this->sanitize_consent_picks( $settings['sureforms_consent'] ?? array() );
-		$forms   = array();
-		foreach ( $this->sanitize_form_ids( $settings['sureforms_forms'] ?? array() ) as $form_id ) {
-			$box = $this->chosen_consent_field( $form_id, array( 'sureforms_consent' => $consent ) );
-			if ( ! empty( $box ) ) {
-				$forms[] = $form_id;
-				continue;
-			}
-			add_settings_error(
-				'blueworx_datatalks_sync',
-				'blueworx_form_' . $form_id,
-				sprintf(
-					/* translators: %s: form title */
-					__( '%s was not made Active: choose its marketing consent checkbox first.', 'blueworx-client-wso' ),
-					get_the_title( $form_id ) !== '' ? get_the_title( $form_id ) : '#' . $form_id
-				)
-			);
-		}
+		$forms = $this->sanitize_form_ids( $settings['sureforms_forms'] ?? array() );
 
 		return array(
 			'enabled'           => ! empty( $settings['enabled'] ) ? '1' : '0',
 			'learndash_enabled' => ! empty( $settings['learndash_enabled'] ) ? '1' : '0',
 			'sureforms_forms'   => $forms,
-			'sureforms_consent' => $consent,
 			'access_key'        => sanitize_text_field( $settings['access_key'] ?? '' ),
 			'secret_key'        => $secret_key,
 			'region'            => sanitize_text_field( $settings['region'] ?? 'eu-west-1' ),
@@ -217,7 +198,7 @@ final class BlueWorx_DataTalks_Sync {
 						<div class="blueworx-panel-header">
 							<div>
 								<h2><?php echo esc_html__( 'Sign-up forms', 'blueworx-client-wso' ); ?></h2>
-								<p><?php echo esc_html__( 'People who submit an Active form are added to WSO marketing in DataTalks. An Inactive form sends nothing. Choose each form’s marketing consent checkbox to make it Active.', 'blueworx-client-wso' ); ?></p>
+								<p><?php echo esc_html__( 'Only switch on forms that have a compulsory marketing consent box. Everyone who submits an active form is added to WSO marketing.', 'blueworx-client-wso' ); ?></p>
 							</div>
 						</div>
 						<div class="blueworx-panel-body">
@@ -532,7 +513,7 @@ final class BlueWorx_DataTalks_Sync {
 
 	/**
 	 * A SureForms form was submitted. Sends the person to DataTalks only when the
-	 * form is on the Active list and has a required consent checkbox.
+	 * form is on the Active list. The site owns the consent box on its forms.
 	 *
 	 * @param mixed $entry_id   The SureForms entry ID (0 when the form does not store entries).
 	 * @param mixed $form_id    The SureForms form ID.
@@ -552,21 +533,7 @@ final class BlueWorx_DataTalks_Sync {
 			return;
 		}
 
-		$flat = array();
-		$this->flatten_submission( $submission, '', $flat );
-
 		$contact = $this->extract_contact( $form_id, $submission );
-
-		if ( ! $this->has_marketing_consent( $form_id, $flat, $settings, $contact['rows'] ) ) {
-			$this->add_history_record(
-				array(
-					'trigger' => $this->form_trigger( $form_id ),
-					'status'  => 'Failed',
-					'message' => 'The marketing consent box was not ticked in the submission, so nothing was sent.',
-				)
-			);
-			return;
-		}
 
 		if ( $contact['email'] === '' ) {
 			$this->add_history_record(
@@ -633,7 +600,7 @@ final class BlueWorx_DataTalks_Sync {
 	 * @param int   $form_id    The SureForms form ID.
 	 * @param array $submission The submitted fields.
 	 * @return array{email:string,first_name:string,last_name:string,rows:string[]} The rows are where the email was
-	 *         found (see submitted_entries()), so the consent tick can be taken from the same row.
+	 *         found (see submitted_entries()), so a name is taken from the same row.
 	 */
 	private function extract_contact( int $form_id, array $submission ): array {
 		$flat   = array();
@@ -788,22 +755,7 @@ final class BlueWorx_DataTalks_Sync {
 	}
 
 	/**
-	 * What was submitted for the given fields. SureForms names a submitted field
-	 * after its block ID ("srfm-email-<id>-lbl-…-<slug>"); older versions use the
-	 * slug alone, and then only a slug no other field shares. Names are matched
-	 * exactly, never by a part of the name.
-	 *
-	 * @param array[]  $fields Fields to look up.
-	 * @param string[] $types  Only fields of these block types (all when empty).
-	 * @param string[] $flat   The flattened submission.
-	 * @return string[] Values that were submitted and are not empty.
-	 */
-	private function submitted_values( array $fields, array $types, array $flat ): array {
-		return array_column( $this->submitted_entries( $fields, $types, $flat ), 'value' );
-	}
-
-	/**
-	 * Like submitted_values(), but each value comes with its row: the path in front of
+	 * What was submitted for the given fields, each value with its row: the path in front of
 	 * the field's own name ('' at the top level, "/repeater/0" inside a repeater's first row).
 	 *
 	 * @param array[]  $fields Fields to look up.
@@ -927,290 +879,13 @@ final class BlueWorx_DataTalks_Sync {
 	}
 
 	/**
-	 * Active means: the admin ticked the form, it still exists, and the admin
-	 * has identified a marketing consent checkbox on it that is still there.
+	 * Active means: the admin ticked the form and it still exists. Consent is the
+	 * site owner's job: the plugin does not read or judge the form's wording.
 	 */
 	private function is_form_sendable( int $form_id, array $settings ): bool {
 		return $form_id > 0
 			&& in_array( $form_id, $this->sanitize_form_ids( $settings['sureforms_forms'] ?? array() ), true )
-			&& get_post_type( $form_id ) === self::FORM_POST_TYPE
-			&& ! empty( $this->chosen_consent_field( $form_id, $settings ) );
-	}
-
-	/**
-	 * The checkboxes on a form that can be its marketing consent box: SureForms'
-	 * GDPR block or a checkbox block, required, not ticked before the person
-	 * touches the form (a box that starts ticked is not consent), and worded as
-	 * agreement to marketing. Checked again on every sign-up, so a box whose
-	 * wording changes stops qualifying.
-	 *
-	 * @return array[] Fields, as form_fields() returns them.
-	 */
-	private function consent_fields( int $form_id ): array {
-		$filtered = $this->offered_checkboxes( $form_id );
-		$defaults = array(
-			'type'        => '',
-			'block_id'    => '',
-			'slug'        => '',
-			'label'       => '',
-			'required'    => false,
-			'checked'     => false,
-			'slug_unique' => false,
-		);
-		$eligible = array();
-		$on_form  = $this->form_fields( $form_id );
-		$slugs    = array_count_values( array_filter( array_column( $on_form, 'slug' ), 'strlen' ) );
-
-		// Every field counts when checking a slug is shared: the ones on the form, and the ones
-		// the site adds that are not on it. Only a box the form itself holds is not counted twice.
-		foreach ( $filtered as $field ) {
-			$field = array_merge( $defaults, $field );
-			$slug  = strtolower( (string) $field['slug'] );
-			$known = array_filter(
-				$on_form,
-				static function ( array $other ) use ( $field, $slug ): bool {
-					return $other['type'] === $field['type'] && $other['block_id'] === strtolower( (string) $field['block_id'] ) && $other['slug'] === $slug;
-				}
-			);
-
-			if ( '' !== $slug && empty( $known ) ) {
-				$slugs[ $slug ] = ( $slugs[ $slug ] ?? 0 ) + 1;
-			}
-		}
-
-		// The same rules for every box, built in or offered by a site.
-		foreach ( $filtered as $field ) {
-			$field             = array_merge( $defaults, $field );
-			$field['block_id'] = strtolower( (string) $field['block_id'] );
-
-			// A custom box with no block ID (older SureForms, or a site's own block) is named by
-			// its slug in the submission. That is only safe when no other field shares the slug.
-			if ( '' === (string) $field['block_id'] ) {
-				$slug = strtolower( (string) $field['slug'] );
-
-				$field['slug']        = $slug;
-				$field['slug_unique'] = '' !== $slug && 1 === ( $slugs[ $slug ] ?? 0 );
-			}
-
-			// SureForms' GDPR block is always a required box; a checkbox is only when it is set to be.
-			$required = $field['required'] || 'srfm/gdpr' === $field['type'];
-
-			if ( $required && ! $field['checked'] && '' !== $this->consent_id( $field ) && $this->label_asks_for_marketing( (string) $field['label'] ) ) {
-				$eligible[] = $field;
-			}
-		}
-
-		return $eligible;
-	}
-
-	/**
-	 * The checkboxes of the form that could be a consent box, plus any a site offers.
-	 *
-	 * @return array[] Fields as the `blueworx_datatalks_form_consent_fields` filter returns them.
-	 */
-	private function offered_checkboxes( int $form_id ): array {
-		$fields = array_values(
-			array_filter(
-				$this->form_fields( $form_id ),
-				static function ( array $field ): bool {
-					return in_array( $field['type'], array( 'srfm/gdpr', 'srfm/checkbox' ), true );
-				}
-			)
-		);
-
-		/**
-		 * Lets a site offer other checkboxes (a custom block, say) as the consent box.
-		 * Each field needs a type, block_id, slug and label, and must be required, start
-		 * unticked and be worded as agreement to marketing: the same rules as the
-		 * built-in boxes. What the person submitted for it is checked on every sign-up.
-		 *
-		 * @param array[] $fields  The consent boxes found on the form.
-		 * @param int     $form_id The SureForms form ID.
-		 */
-		$filtered = apply_filters( 'blueworx_datatalks_form_consent_fields', $fields, $form_id );
-
-		return array_values( array_filter( is_array( $filtered ) ? $filtered : array(), 'is_array' ) );
-	}
-
-	/**
-	 * The name a consent box is picked by: its block ID, or "slug:" and its slug when the
-	 * box has no block ID and no other field shares the slug. The two kinds never collide.
-	 */
-	private function consent_id( array $field ): string {
-		if ( ! empty( $field['block_id'] ) ) {
-			// Plain characters only, so a block ID can never read as "slug:…".
-			return preg_match( '/^[a-z0-9_-]+$/', (string) $field['block_id'] ) ? (string) $field['block_id'] : '';
-		}
-
-		return ! empty( $field['slug_unique'] ) ? 'slug:' . $field['slug'] : '';
-	}
-
-	/**
-	 * Whether a checkbox's wording is an explicit agreement to hear from WSO: WSO is
-	 * named as the sender in the same part of the wording that asks for marketing, news,
-	 * offers or contact. "I am over 18", "I accept the WSO terms and agree to hear from
-	 * my club", a box about some other organisation's updates, and a box worded as a
-	 * refusal ("do not send me WSO marketing") do not count. A promise elsewhere in the
-	 * wording ("WSO will never share my email") does not stop a clear opt-in qualifying.
-	 */
-	private function label_asks_for_marketing( string $label ): bool {
-		$text = strtolower( trim( preg_replace( '/\s+/u', ' ', html_entity_decode( wp_strip_all_tags( $label ), ENT_QUOTES, 'UTF-8' ) ) ) );
-		$text = str_replace( '’', "'", $text );
-
-		if ( '' === $text ) {
-			return false;
-		}
-
-		/**
-		 * The names that mean the organisation in a consent box's wording.
-		 *
-		 * @param string[] $names Lower case names.
-		 */
-		$names = apply_filters( 'blueworx_datatalks_consent_organisation_names', array( 'wso', 'world squash officiating' ) );
-		$names = array_values( array_filter( array_map( 'strtolower', array_map( 'strval', is_array( $names ) ? $names : array() ) ) ) );
-
-		if ( empty( $names ) ) {
-			return false;
-		}
-
-		// Longest first, so "world squash officiating" is read whole. Not WSO's partners, clubs or members.
-		usort(
-			$names,
-			static function ( string $x, string $y ): int {
-				return strlen( $y ) - strlen( $x );
-			}
-		);
-		$name = '(?<![\p{L}\p{N}])(?:' . implode( '|', array_map( static fn( $n ) => preg_quote( $n, '/' ), $names ) ) . ')(?![\p{L}\p{N}])(?!(?:\'s)?\s+(?:partners?|sponsors?|affiliates?|clubs?|members?|third|sister))';
-
-		$intent = '/marketing|newsletter|promotion|offers|\bnews\b|updates?\b|communications?|mailing list|subscrib|opt[- ]?in|hear from|in touch|keep me|(?:e-?mail|contact|message|text|call|write to|inform|notify) me\b|sign me up|(?:receive|get)\b.*\b(?:e-?mails?|messages?|information)/u';
-		// A refusal to be contacted: "do not send me", "prefer not to receive". A promise about what WSO
-		// will not do with the person's details ("never use my email for third-party marketing") is not one.
-		$refuse = '/\b(?:no thanks|(?:do not|don\'t|dont) want|prefer not|rather not|opt me out)\b|\b(?:do not|don\'t|dont|never|not|no longer|would not|won\'t|without)\s+(?:[\p{L}\']+\s+){0,3}?(?:send me|send us|e-?mail me|e-?mail us|contact|message|text|call|receive|get|want|hear|keep me|inform|notify|write to|market)\b/u';
-		$denied = '/\b(?:not|never|no|without)\b|n\'t/u';
-		// Somebody other than WSO named as the sender: "from my club", "by our sponsors".
-		$other = '/\b(?:from|by)\s+(?!(?:the\s+)?(?:' . $name . '|time to time|now on|e-?mail|text|sms|post|phone|letter)\b)/u';
-
-		// Permission has to be given, in the same statement: "agree", "consent", "would like", "would love", "yes", "subscribe", "keep me ..." and the like.
-		// "WSO will contact me to confirm my booking" says what to expect, not that the person agrees to marketing, and
-		// an agreement in another sentence ("I agree to the privacy policy.") does not carry over.
-		$grant = '/\b(?:agree[sd]?|accept(?:s|ed)?|accepte|consent[s]?|happy|willing|like|love|wish|glad|keen|delighted|pleased|interested|want|allow|permit|permission|authori[sz]e|yes|ok|okay|please|opt|subscribe|sign me up|keep me|add me|send me|stay in touch|keep in touch|oui|ja)\b/u';
-		// Agreement to a policy or to terms, not to being contacted, and what the policy goes on to explain.
-		$policy = '/\b(?:accept\w*|agree\w*|consent\w*|acknowledge\w*|understand\w*|read|have read)(?:\s+(?:to|with|that|and|the|our|your|my|these|those|all|of))*\s+(?:[\p{L}]+\s+){0,2}?(?:privacy|terms|conditions|polic(?:y|ies)|t&cs|notice|disclaimer)(?:\s+(?:policy|policies|and conditions|of use|notice|statement|terms))?\b(?:\s*,?\s*(?:which|that)\b[^,]*)?/u';
-		// "I do not agree", "never consent": the permission itself is refused.
-		$refused_grant = '/\b(?:not|never|no|don\'t|dont|won\'t|wouldn\'t)\s+(?:[\p{L}\']+\s+){0,2}?(?:agree|consent|accept|want|like|wish|happy|willing)\w*/u';
-		// A message about the person's own booking, order or payment is a service message, not marketing, unless marketing is named too.
-		$service   = '/\b(?:(?:my|your|the|a)\s+(?:booking|bookings|order|orders|registration|payment|payments|appointment|application|purchase|account)|booking|bookings|booked|confirm|confirms|confirmation|confirmations|receipt|receipts|invoice|invoices|reminder|reminders)\b/u';
-		$marketing = '/marketing|newsletter|promotion|offers|\bnews\b|mailing list|\bsales?\b|discounts?|invitations?/u';
-		// Somebody else as the subject of the contact: "my club may send me ...".
-		$subject_other = '/\b(?:my|our|your|their)\s+(?!(?:' . $name . ')\b)(?:[\p{L}]+(?:\s+[\p{L}]+)?\s+(?:may|can|will|would|might|to|sending|emailing|contacting|messaging|texting|calling)\b|[\p{L}]+\'s\b)/u';
-		// The contact has to be with the person: "email me", "keep us posted", not "notify the organisers".
-		$verb  = '(?:e-?mail|contact|message|text|call|write to|inform|notify|update|send|keep)\b(?:\s+[\p{L}\']+){0,3}?\s+(?:me|us)\b';
-		$modal = '/' . $name . '\s+(?:may|can)\s+(?:[\p{L}\']+\s+){0,3}?' . $verb . '/u';
-
-		// Each statement on its own: a full stop, "but" or a new statement ends one ("and agree to...", ", I would like..."). A list ("newsletters and event invitations from WSO",
-		// "news, offers & events") stays in one statement, and so does a bracket: what is in it belongs to the part around it.
-		$starts = "i|we|you|agree|accept|consent|confirm|understand|acknowledge|certify|have|am|do|don't|please|never|not|no|will|would|they|it|that|this";
-		// A promise in brackets ("we will never share your details") is not part of the opt-in; a refusal in brackets still is.
-		$text       = preg_replace_callback(
-			'/\(([^)]*)\)/u',
-			static function ( array $m ) use ( $denied, $refuse ): string {
-				$promise = preg_match( '/\byou(?:r|rs)?\b/u', $m[1] ) && ! preg_match( '/\b(?:i|me|my|us)\b/u', $m[1] );
-
-				return ( $promise || ( preg_match( $denied, $m[1] ) && ! preg_match( $refuse, $m[1] ) ) ) ? ' ' : ' ' . $m[1] . ' ';
-			},
-			$text
-		);
-		$text       = str_replace( array( '(', ')' ), ' ', (string) $text );
-		$statements = preg_split( '/[.;:!?\n–—]+| - |\b(?:but|while|whereas)\b|(?:,|&|\b(?:and|also|plus|or|as well as)\b)(?=\s*(?:' . $starts . ')\b)/u', $text );
-		$optin      = false;
-
-		foreach ( is_array( $statements ) ? $statements : array() as $statement ) {
-			$statement = trim( $statement );
-
-			if ( '' === $statement || ! preg_match( $intent, $statement ) ) {
-				continue;
-			}
-
-			// A note addressed to the reader ("you can unsubscribe at any time") is neither an opt-in nor a refusal.
-			if ( preg_match( '/\byou(?:r|rs)?\b/u', $statement ) && ! preg_match( '/\b(?:i|me|my|us)\b/u', $statement ) ) {
-				continue;
-			}
-
-			// A statement that refuses contact ends it, whoever it names.
-			if ( preg_match( $refuse, $statement ) ) {
-				return false;
-			}
-
-			// "I do not agree to ...": no permission.
-			if ( preg_match( $refused_grant, $statement ) ) {
-				continue;
-			}
-
-			// What the person agrees to must be the contact: accepting a privacy policy, and what it explains, is not it.
-			$agrees = (string) preg_replace( $policy, ' ', $statement );
-
-			// The parts of a list that speak for WSO: a part about another sender (from my club, "my club may send me",
-			// "my club's newsletter"), or a promise or condition ("WSO will never share my details"), is left out. The rest
-			// is judged together, and the permission has to come from those parts too.
-			$pool = array();
-			foreach ( preg_split( '/,|&|\b(?:and|also|plus|or|as well as)\b/u', $agrees ) as $item ) {
-				if ( '' !== trim( $item ) && ! preg_match( $other, $item ) && ! preg_match( $subject_other, $item ) && ! preg_match( $denied, $item ) ) {
-					$pool[] = trim( $item );
-				}
-			}
-			$mine = implode( ' | ', $pool );
-
-			// "WSO may email me" gives permission itself, but not after a policy was accepted: that is not what was agreed to.
-			$has_grant = (bool) preg_match( $grant, $mine );
-			$has_modal = $agrees === $statement && preg_match( $modal, $mine );
-
-			if ( '' === $mine || ( ! $has_grant && ! $has_modal ) ) {
-				continue;
-			}
-			// Contact about a booking or an order, with no marketing named, is not an opt-in.
-			if ( preg_match( $service, $mine ) && ! preg_match( $marketing, $mine ) ) {
-				continue;
-			}
-
-			// WSO must be the sender, as in: from WSO, WSO marketing, WSO may email me, keep me posted on WSO, subscribe to WSO.
-			if ( preg_match( $modal, $mine ) ) {
-				$optin = true;
-			} elseif (
-				$has_grant && (
-					preg_match( '/(?:from|by|de|du|d\')\s*(?:the\s+)?' . $name . '/u', $mine )
-					|| preg_match( '/' . $name . '(?:\'s)?\s+(?:marketing|newsletters?|news|offers|updates|promotions?|promotional|communications?|mailing list|e-?mails?|messages?)\b/u', $mine )
-					|| preg_match( '/' . $name . '\s+(?:to|will|would|might|could|shall)\s+(?:[\p{L}\']+\s+){0,3}?' . $verb . '/u', $mine )
-					|| preg_match( '/' . $name . '\s+(?:sending|emailing|contacting|messaging|texting|calling|informing|notifying|updating)\s+(?:me|us)\b/u', $mine )
-					|| preg_match( '/\b(?:keep|kept)\b.*\b(?:informed|posted|updated|up to date|in the loop)\b.*\b(?:about|on|of|with|by)\s+' . $name . '/u', $mine )
-					|| preg_match( '/(?:subscribe|sign me up|opt[- ]?in)\b.{0,30}\b(?:to|for|with)\s+' . $name . '/u', $mine )
-				)
-			) {
-				$optin = true;
-			}
-		}
-		return $optin;
-	}
-
-	/**
-	 * The consent box the admin picked for a form, or an empty array when none
-	 * is picked or it is no longer on the form.
-	 *
-	 * @return array Field, as form_fields() returns it.
-	 */
-	private function chosen_consent_field( int $form_id, array $settings ): array {
-		$picked = (string) ( $settings['sureforms_consent'][ $form_id ] ?? '' );
-
-		if ( $picked === '' ) {
-			return array();
-		}
-
-		foreach ( $this->consent_fields( $form_id ) as $field ) {
-			if ( '' !== $this->consent_id( $field ) && $this->consent_id( $field ) === $picked ) {
-				return $field;
-			}
-		}
-
-		return array();
+			&& get_post_type( $form_id ) === self::FORM_POST_TYPE;
 	}
 
 	/**
@@ -1227,54 +902,6 @@ final class BlueWorx_DataTalks_Sync {
 		}
 
 		return '';
-	}
-
-	/**
-	 * Whether the person ticked the form's marketing consent checkbox in this
-	 * submission. A box that is missing from the submission (hidden, or never
-	 * ticked) is not consent, and neither is one that cannot be found. When the
-	 * email came from a repeater row, only a tick in that row, or outside every
-	 * repeater, counts: another row's tick is another person's consent.
-	 *
-	 * @param int      $form_id    The SureForms form ID.
-	 * @param string[] $flat       The flattened submission.
-	 * @param array    $settings   The sync settings.
-	 * @param string[] $email_rows Rows the sign-up email was found in (empty when it was not read from the form,
-	 *                             and then only a tick outside every repeater counts).
-	 */
-	private function has_marketing_consent( int $form_id, array $flat, array $settings, array $email_rows = array() ): bool {
-		$field = $this->chosen_consent_field( $form_id, $settings );
-
-		if ( empty( $field ) ) {
-			return false;
-		}
-
-		// Every field of the form, the site's own boxes too: an exact block ID beats a numbered one.
-		$known   = array(
-			'type'     => '',
-			'block_id' => '',
-		);
-		$context = array_merge(
-			$this->form_fields( $form_id ),
-			array_map(
-				static function ( array $other ) use ( $known ): array {
-					return array_merge( $known, $other );
-				},
-				$this->offered_checkboxes( $form_id )
-			)
-		);
-
-		foreach ( $this->submitted_entries( array( $field ), array(), $flat, $context ) as $entry ) {
-			if ( in_array( strtolower( $entry['value'] ), array( '0', 'false', 'off', 'no', 'unchecked' ), true ) ) {
-				continue;
-			}
-
-			if ( $this->row_matches_email( $entry['row'], $email_rows ) ) {
-				return true;
-			}
-		}
-
-		return false;
 	}
 
 	/**
@@ -1300,40 +927,6 @@ final class BlueWorx_DataTalks_Sync {
 		}
 
 		return false;
-	}
-
-	/**
-	 * The consent box picked for each form, kept only where it is still a box the form can use.
-	 *
-	 * @param mixed $picks Form ID => block ID, as submitted.
-	 * @return array<int,string>
-	 */
-	private function sanitize_consent_picks( $picks ): array {
-		$clean = array();
-
-		if ( ! is_array( $picks ) ) {
-			return $clean;
-		}
-
-		foreach ( $picks as $form_id => $picked ) {
-			$form_id = absint( $form_id );
-
-			if ( $form_id < 1 || ! is_scalar( $picked ) || get_post_type( $form_id ) !== self::FORM_POST_TYPE ) {
-				continue;
-			}
-
-			// The choice is kept exactly as the form offers it (a slug can hold characters like "%"):
-			// it is compared with the eligible boxes, never rewritten.
-			foreach ( $this->consent_fields( $form_id ) as $box ) {
-				$id = $this->consent_id( $box );
-				if ( '' !== $id && $id === strtolower( (string) $picked ) ) {
-					$clean[ $form_id ] = $id;
-					break;
-				}
-			}
-		}
-
-		return $clean;
 	}
 
 	private function sanitize_form_ids( $ids ): array {
@@ -1376,7 +969,6 @@ final class BlueWorx_DataTalks_Sync {
 					<th scope="col"><?php echo esc_html__( 'Send', 'blueworx-client-wso' ); ?></th>
 					<th scope="col"><?php echo esc_html__( 'Form', 'blueworx-client-wso' ); ?></th>
 					<th scope="col"><?php echo esc_html__( 'ID', 'blueworx-client-wso' ); ?></th>
-					<th scope="col"><?php echo esc_html__( 'Marketing consent checkbox', 'blueworx-client-wso' ); ?></th>
 					<th scope="col"><?php echo esc_html__( 'Status', 'blueworx-client-wso' ); ?></th>
 				</tr>
 			</thead>
@@ -1384,30 +976,16 @@ final class BlueWorx_DataTalks_Sync {
 				<?php foreach ( $forms as $form ) : ?>
 					<?php
 					$form_id   = (int) $form->ID;
-					$boxes     = $this->consent_fields( $form_id );
-					$chosen    = $this->chosen_consent_field( $form_id, $settings );
-					$is_active = ! empty( $chosen ) && in_array( $form_id, $active, true );
+					$is_active = in_array( $form_id, $active, true );
 					/* translators: %d: form ID */
 					$title = $form->post_title !== '' ? $form->post_title : sprintf( __( 'Form #%d', 'blueworx-client-wso' ), $form_id );
 					?>
 					<tr data-form-id="<?php echo esc_attr( (string) $form_id ); ?>">
 						<td>
-							<input type="checkbox" id="blueworx-form-<?php echo esc_attr( (string) $form_id ); ?>" name="<?php echo esc_attr( $name ); ?>" value="<?php echo esc_attr( (string) $form_id ); ?>" <?php checked( $is_active ); ?> <?php disabled( empty( $boxes ) ); ?>>
+							<input type="checkbox" id="blueworx-form-<?php echo esc_attr( (string) $form_id ); ?>" name="<?php echo esc_attr( $name ); ?>" value="<?php echo esc_attr( (string) $form_id ); ?>" <?php checked( $is_active ); ?>>
 						</td>
 						<td><label for="blueworx-form-<?php echo esc_attr( (string) $form_id ); ?>"><?php echo esc_html( $title ); ?></label></td>
 						<td><?php echo esc_html( (string) $form_id ); ?></td>
-						<td>
-							<?php if ( empty( $boxes ) ) : ?>
-								<?php echo esc_html__( 'None: needs a required checkbox that starts unticked', 'blueworx-client-wso' ); ?>
-							<?php else : ?>
-								<select name="<?php echo esc_attr( self::OPTION_NAME . '[sureforms_consent][' . $form_id . ']' ); ?>" aria-label="<?php echo esc_attr( sprintf( /* translators: %s: form title */ __( 'Marketing consent checkbox for %s', 'blueworx-client-wso' ), $title ) ); ?>">
-									<option value=""><?php echo esc_html__( 'Choose the box', 'blueworx-client-wso' ); ?></option>
-									<?php foreach ( $boxes as $box ) : ?>
-										<option value="<?php echo esc_attr( $this->consent_id( $box ) ); ?>" <?php selected( $this->consent_id( $chosen ), $this->consent_id( $box ) ); ?>><?php echo esc_html( wp_strip_all_tags( (string) ( $box['label'] !== '' ? $box['label'] : $this->consent_id( $box ) ) ) ); ?></option>
-									<?php endforeach; ?>
-								</select>
-							<?php endif; ?>
-						</td>
 						<td>
 							<span class="blueworx-history-status blueworx-form-status <?php echo $is_active ? 'is-success is-active' : 'is-inactive'; ?>"><?php echo $is_active ? esc_html__( 'Active', 'blueworx-client-wso' ) : esc_html__( 'Inactive', 'blueworx-client-wso' ); ?></span>
 						</td>
@@ -1415,7 +993,7 @@ final class BlueWorx_DataTalks_Sync {
 				<?php endforeach; ?>
 			</tbody>
 		</table>
-		<p class="description"><?php echo esc_html__( 'For each form, choose the checkbox whose wording says the person agrees to marketing from WSO, tick the form, then save. Untick a form and save to take it off the Active list.', 'blueworx-client-wso' ); ?></p>
+		<p class="description"><?php echo esc_html__( 'Tick a form and save to make it Active. Untick a form and save to take it off the Active list.', 'blueworx-client-wso' ); ?></p>
 		<?php
 	}
 
@@ -1428,7 +1006,6 @@ final class BlueWorx_DataTalks_Sync {
 				'enabled'           => '0',
 				'learndash_enabled' => '0',
 				'sureforms_forms'   => array(),
-				'sureforms_consent' => array(),
 				'access_key'        => '',
 				'secret_key'        => '',
 				'region'            => 'eu-west-1',

@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Entries up to 1.10.2 were carried over from `readme.txt`, which stays as the
 WordPress-facing copy of the same history.
 
+## 1.23.6
+
+- Sign-up forms sent to DataTalks no longer read or judge any consent wording. Every form marked Active on the DataTalks Sync screen sends its sign-ups to DataTalks, and an Inactive form sends nothing. The client owns the compulsory marketing consent box on their forms, so the settings page no longer asks for a consent box per form: it shows one plain line, "Only switch on forms that have a compulsory marketing consent box. Everyone who submits an active form is added to WSO marketing." This replaces the consent-box rules described in 1.23.0 to 1.23.5. Email and name reading (including inside repeaters) is unchanged.
+
 ## 1.23.5
 
 - Marketing consent wording must now be explicit about WSO. A box qualifies only when it names WSO (or World Squash Officiating) and asks to hear from WSO: marketing, news, offers, updates, a newsletter, or being kept in touch or contacted. A box about anything else, about another organisation, or worded as a refusal ("do not send me marketing") no longer qualifies. Clear opt-ins such as "WSO may email me about events" or "Keep me posted on WSO news" now do. A site can add other names for the organisation with the `blueworx_datatalks_consent_organisation_names` filter.
