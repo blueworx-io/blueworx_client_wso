@@ -4,7 +4,7 @@ Tags: blueworx, users, api
 Requires at least: 6.3
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.24.2
+Stable tag: 1.24.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,6 +24,9 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 4. Open **BlueWorx Labs** in the main admin menu to view WSO role protections and toggle features.
 
 == Changelog ==
+
+= 1.24.3 =
+Appraisals page text sizes now follow the Figma type scale: the intro heading is 36px (at most 1000px wide), eyebrow labels are 14px semibold, small text is 14px, body text is 16px, and on a phone the hero heading is 40px, the framework and call to action headings 32px and the option titles 22px. Other pages are unchanged.
 
 = 1.24.2 =
 The old per-form consent pick is dropped when the DataTalks settings are read (this applies to sites updating from 1.24.0 or earlier). The Active list stays exactly as saved: forms on it send, forms off it do not, and the update itself does not change the list. After updating from 1.24.0 or earlier, check the Active list on the DataTalks Sync screen: a form that showed Inactive under the old consent rules but was still on the saved list now shows Active and sends, so switch off any form that has no compulsory marketing consent box.
