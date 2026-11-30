@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Entries up to 1.10.2 were carried over from `readme.txt`, which stays as the
 WordPress-facing copy of the same history.
 
+## 1.24.3
+
+- Appraisals page text sizes now follow the Figma type scale (file 2T8kLnGHB3NBbhyngS0YPJ). Desktop: the intro heading and its blue line are 36px on a line of 1.15, at most 1000px wide so they wrap as the design does. Eyebrow labels (and the small headings over the notes) are 14px semibold on desktop and phone. Small text (intro columns, intro and framework notes, option steps and notes, price notes) is 14px on a line of 1.5. Body text (framework paragraph, option intros, call to action side text) is 16px on a line of 1.6. Phone: the hero heading is 40px, the framework and call to action headings 32px, and the option titles 22px. Other pages are unchanged.
+
 ## 1.24.2
 
 - The upgrade step that carried over each form's old consent pick is removed. When the DataTalks settings are read, the old per-form consent pick is simply dropped. The Active list stays exactly as saved: forms on it send, forms off it don't, and the update itself does not change the list. After updating from 1.24.0 or earlier, check the Active list on the DataTalks Sync screen: a form that showed Inactive under the old consent rules but was still on the saved list now shows Active and sends, so switch off any form that has no compulsory marketing consent box.

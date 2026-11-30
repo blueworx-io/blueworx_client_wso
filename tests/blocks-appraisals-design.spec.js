@@ -1,8 +1,8 @@
 const { test, expect } = require('@playwright/test');
 const { createPageWithBlocks, pageIdBySlug, wpEval } = require('./helpers');
 
-// The Appraisals page as the Figma design draws it (file IaM3evRwHu0FvMJJq6J4OI, node 319:2693):
-// smaller headings, the hero words at the bottom, the blue phrase of the opening statement on its
+// The Appraisals page as the Figma design draws it (file 2T8kLnGHB3NBbhyngS0YPJ, page "5.2 · Appraisals"):
+// the type scale, the hero words at the bottom, the blue phrase of the opening statement on its
 // own line, and no yellow stripe on the face to face photo. Only the page at /appraisals/ looks
 // like this; the other product pages keep their own look.
 
@@ -34,6 +34,10 @@ function fontSize(page, selector) {
   return page.locator(selector).first().evaluate((el) => getComputedStyle(el).fontSize);
 }
 
+function style(page, selector, property) {
+  return page.locator(selector).first().evaluate((el, p) => getComputedStyle(el)[p], property);
+}
+
 test.describe('Appraisals page matches the Figma design', () => {
   // Only the pages this suite makes are removed, by id. An address that is already taken is never reused,
   // so a page already on the test site is neither checked in its place nor deleted.
@@ -59,30 +63,51 @@ test.describe('Appraisals page matches the Figma design', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`/${SLUG}/`);
     expect(await fontSize(page, '.wso-hero__heading')).toBe('64px');
-    expect(await fontSize(page, '.wso-statement__heading')).toBe('34px');
+    expect(await fontSize(page, '.wso-statement__heading')).toBe('36px');
     expect(await fontSize(page, '.wso-framework__heading')).toBe('48px');
     expect(await fontSize(page, '.wso-cta__heading')).toBe('48px');
     expect(await fontSize(page, '.wso-options__title')).toBe('28px');
   });
 
-  test('desktop and phone: body, card and eyebrow text are the size the design draws', async ({ page }) => {
+  test('desktop: the intro heading has a line of 1.15 and is at most 1000px wide', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/${SLUG}/`);
+    expect(await style(page, '.wso-statement__heading', 'lineHeight')).toBe('41.4px');
+    expect(await style(page, '.wso-statement__heading', 'maxWidth')).toBe('1000px');
+    const width = await page.locator('.wso-statement__heading').evaluate((el) => el.getBoundingClientRect().width);
+    expect(width).toBeLessThanOrEqual(1000);
+  });
+
+  test('desktop and phone: body, small and eyebrow text are the size the design draws', async ({ page }) => {
     for (const width of [1440, 375]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(`/${SLUG}/`);
-      expect(await fontSize(page, '.wso-statement__text')).toBe('14px');
-      expect(await fontSize(page, '.wso-options__intro')).toBe('14px');
-      expect(await fontSize(page, '.wso-statement__card-text')).toBe('13px');
-      expect(await fontSize(page, '.wso-options__step')).toBe('13px');
-      expect(await fontSize(page, '.wso-statement__eyebrow')).toBe('13px');
-      expect(await fontSize(page, '.wso-hero__eyebrow')).toBe('13px');
+      // Body: 16px on a line of 1.6.
+      for (const selector of ['.wso-framework__text', '.wso-options__intro', '.wso-cta__side-text']) {
+        expect(await fontSize(page, selector), selector).toBe('16px');
+        expect(await style(page, selector, 'lineHeight'), selector).toBe('25.6px');
+      }
+      // Small: 14px on a line of 1.5.
+      for (const selector of ['.wso-statement__text', '.wso-statement__card-text', '.wso-framework__note-text', '.wso-options__detail', '.wso-options__step', '.wso-options__cost-text', '.wso-options__aside-text']) {
+        expect(await fontSize(page, selector), selector).toBe('14px');
+        expect(await style(page, selector, 'lineHeight'), selector).toBe('21px');
+      }
+      // Eyebrows, and the small headings over the notes: 14px semibold.
+      for (const selector of ['.wso-hero__eyebrow', '.wso-statement__eyebrow', '.wso-framework__eyebrow', '.wso-options__eyebrow', '.wso-cta__eyebrow', '.wso-statement__card-label', '.wso-framework__note-label']) {
+        expect(await fontSize(page, selector), selector).toBe('14px');
+        expect(await style(page, selector, 'fontWeight'), selector).toBe('600');
+      }
     }
   });
 
-  test('phone: the headings keep the shared sizes the design check has not measured', async ({ page }) => {
+  test('phone: the headings are the size the design draws', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto(`/${SLUG}/`);
+    expect(await fontSize(page, '.wso-hero__heading')).toBe('40px');
     expect(await fontSize(page, '.wso-statement__heading')).toBe('28px');
-    expect(await fontSize(page, '.wso-hero__heading')).toBe('34px');
+    expect(await fontSize(page, '.wso-framework__heading')).toBe('32px');
+    expect(await fontSize(page, '.wso-cta__heading')).toBe('32px');
+    expect(await fontSize(page, '.wso-options__title')).toBe('22px');
   });
 
   test('desktop: the hero words sit at the bottom of the hero', async ({ page }) => {
@@ -287,14 +312,16 @@ test.describe('Appraisals page matches the Figma design', () => {
       const after = blue.nextSibling;
       const blueText = blue.firstChild;
       return {
-        beforeBottom: rect(before, before.length - 2, before.length - 1).bottom,
+        beforeTop: rect(before, before.length - 2, before.length - 1).top,
+        lineHeight: parseFloat(getComputedStyle(el).lineHeight),
         blueTop: rect(blueText, 0, 1).top,
         blueLastTop: rect(blueText, blueText.length - 1, blueText.length).top,
         stopTop: after ? rect(after, 0, 1).top : null,
         stop: after ? after.textContent.charAt(0) : '',
       };
     });
-    expect(lines.blueTop).toBeGreaterThanOrEqual(lines.beforeBottom - 1);
+    // Glyph boxes overlap a little on a tight line, so measure by whole lines: the phrase starts a line below.
+    expect(lines.blueTop).toBeGreaterThanOrEqual(lines.beforeTop + lines.lineHeight * 0.9);
     if (lines.stop === '.') {
       expect(Math.abs(lines.stopTop - lines.blueLastTop)).toBeLessThan(2);
     }

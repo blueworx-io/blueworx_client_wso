@@ -1,5 +1,5 @@
 /*
- * The Appraisals page as the Figma design draws it (file IaM3evRwHu0FvMJJq6J4OI, node 319:2693).
+ * The Appraisals page as the Figma design draws it (file 2T8kLnGHB3NBbhyngS0YPJ, page "5.2 · Appraisals").
  * Loaded only on that page (see BlueWorx_Blocks::enqueue_page_design()), so the other product pages
  * keep their own look. Each rule starts "html body" so it outranks the blocks' own rules whichever
  * stylesheet is printed last. Colours, fonts and spacing stay the shared names; only what the design
@@ -7,52 +7,79 @@
  */
 
 /*
- * Text sizes, measured from the Figma design (estimates, to the theme's nearest named size). Each
- * names a size from assets/theme-names.css rather than typing one. Anything not listed here keeps
- * the shared size.
+ * Text sizes, read from the Figma type scale (file 2T8kLnGHB3NBbhyngS0YPJ, page "5.2 · Appraisals").
+ * Desktop: Display 64, H1 48, H2 36, H3 28, Body 16 on a line of 1.6, Small 14 on a line of 1.5,
+ * Eyebrow 14 semibold. Phone: Display 40, H1 32, H2 28, H3 22; Body, Small and Eyebrow stay the same.
+ * Each size names one from assets/theme-names.css rather than typing it. Anything not listed here
+ * keeps the shared size.
  */
 
-/* Body text: 14px on a line of 1.5, on desktop and phone. */
-html body .wso-section :is(.wso-statement__text, .wso-framework__text, .wso-options__intro, .wso-cta__text, .wso-cta__side-text) {
-	font-size: var(--text-sm);
-	line-height: 1.5;
+/* Body text: 16px on a line of 1.6, on desktop and phone. */
+html body .wso-section :is(.wso-framework__text, .wso-options__intro, .wso-cta__side-text) {
+	font-size: var(--text-md);
+	line-height: 1.6;
 }
 
-/* Card and list text: 13px. */
+/* Small text: 14px on a line of 1.5. */
 html body .wso-section :is(
+	.wso-statement__text,
+	.wso-cta__text,
 	.wso-statement__card-text,
 	.wso-framework__note-text,
 	.wso-options__detail,
 	.wso-options__step,
 	.wso-options__cost-text,
-	.wso-options__aside-text,
-	.wso-related__text
+	.wso-options__aside-text
 ) {
+	font-size: var(--text-sm);
+	line-height: 1.5;
+}
+
+/* The "Also from WSO" links are not in the list of sizes to change, so they keep the size they had. */
+html body .wso-section .wso-related__text {
 	font-size: var(--text-xs);
 }
 
-/* Eyebrow labels: 13px. */
-html body .wso-section .wso-eyebrow {
-	font-size: var(--text-xs);
+/* Eyebrow labels, and the small headings over the notes: 14px semibold. */
+html body .wso-section :is(.wso-eyebrow, .wso-statement__card-label, .wso-framework__note-label) {
+	font-size: var(--text-sm);
+	font-weight: 600;
 }
 
-/* Headings, on desktop. A phone keeps the shared sizes, which the design check has not measured. */
+/* Headings, on desktop. */
 @media (min-width: 783px) {
 	html body .wso-section .wso-hero__heading {
 		font-size: var(--text-hero-lg);
 	}
 
+	/* The intro heading (H2) is at most 1000px wide, so it wraps as the design does. */
 	html body .wso-section .wso-statement__heading {
-		font-size: var(--text-statement);
-		line-height: 1.2;
+		max-width: 1000px;
+		font-size: var(--text-h2);
+		line-height: 1.15;
 	}
 
-	html body .wso-section .wso-cta__heading {
+	html body .wso-section :is(.wso-framework__heading, .wso-cta__heading) {
 		font-size: var(--text-heading-lg);
 	}
 
 	html body .wso-section .wso-options__title {
 		font-size: var(--text-2xl);
+	}
+}
+
+/* Headings, on a phone. The intro heading keeps the shared 28px, which is the design's H2. */
+@media (max-width: 782px) {
+	html body .wso-section .wso-hero__heading {
+		font-size: var(--text-intro-heading);
+	}
+
+	html body .wso-section :is(.wso-framework__heading, .wso-cta__heading) {
+		font-size: var(--text-title);
+	}
+
+	html body .wso-section .wso-options__title {
+		font-size: var(--text-step-title);
 	}
 }
 
