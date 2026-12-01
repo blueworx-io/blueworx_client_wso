@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Entries up to 1.10.2 were carried over from `readme.txt`, which stays as the
 WordPress-facing copy of the same history.
 
+## 1.24.4
+
+- Updated the page lock to the shared version 1.0.9. Pages lock the same way; the lock now reads hand-written HTML, SVG pictures and maths the way a browser does, so text beside them stays editable and nothing extra can slip into a locked section.
+
 ## 1.24.3
 
 - Appraisals page text sizes now follow the Figma type scale (file 2T8kLnGHB3NBbhyngS0YPJ). Desktop: the intro heading and its blue line are 36px on a line of 1.15, at most 1000px wide so they wrap as the design does. Eyebrow labels (and the small headings over the notes) are 14px semibold on desktop and phone. Small text (intro columns, intro and framework notes, option steps and notes, price notes) is 14px on a line of 1.5. Body text (framework paragraph, option intros, call to action side text) is 16px on a line of 1.6. Phone: the hero heading is 40px, the framework and call to action headings 32px, and the option titles 22px. Other pages are unchanged.
