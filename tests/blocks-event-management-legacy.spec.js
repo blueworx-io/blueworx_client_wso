@@ -50,6 +50,11 @@ async function pictureVariance(page, selector) {
   }, png);
 }
 
+// The 13 Nov page with a different intro heading.
+function withIntro(heading) {
+  return legacyContent().replace(/"heading":"A hassle-free[^"]*"/, () => '"heading":' + JSON.stringify(heading));
+}
+
 test.describe('a page saved by the 13 Nov (1.19.1) layout gets the current design', () => {
   test.beforeAll(() => {
     createPageWithBlocks(SLUG, 'EM legacy', legacyContent());
@@ -91,7 +96,10 @@ test.describe('a page saved by the 13 Nov (1.19.1) layout gets the current desig
       await expect(page.locator('.wso-steps__ticks li')).toHaveText(['Referee Fees', 'Travel and Expenses', 'WSO Management']);
       // Looked at where it is, without scrolling to it first, as a page check or a screenshot taker does.
       const image = page.locator('.wso-steps__image');
-      expect(await image.getAttribute('decoding')).not.toBe('async');
+      expect(await image.getAttribute('loading')).toBe('eager');
+      expect(await image.getAttribute('decoding')).toBe('auto');
+      // Loaded while the page is still at the top: the photograph does not wait to be scrolled to.
+      expect(await page.evaluate(() => window.scrollY)).toBe(0);
       await expect.poll(() => image.evaluate((i) => i.complete && i.naturalWidth > 0), { timeout: 15000 }).toBe(true);
       const media = await page.locator('.wso-steps__media').evaluate((m) => {
         const r = m.getBoundingClientRect();
@@ -106,6 +114,42 @@ test.describe('a page saved by the 13 Nov (1.19.1) layout gets the current desig
   test('the saved page itself is not rewritten: the new reading happens when it is drawn', () => {
     const saved = Buffer.from(storedContent(SLUG), 'base64').toString('utf8');
     expect(saved).toBe(legacyContent());
+  });
+
+  // The same words written another way (a typed-out dash, other spacing) are still the first layout's intro.
+  const FIRST_INTRO = 'A hassle-free, <strong>single-fee, turnkey solution</strong> for appointing referees — to make the process as seamless as possible.';
+  const NBSP = String.fromCharCode(160);
+  const sameWords = {
+    'a typed-out dash': FIRST_INTRO.replace('—', '&mdash;'),
+    'extra spaces': FIRST_INTRO.replace('referees —', 'referees   —').replace('hassle-free, ', 'hassle-free,  '),
+    'a non-breaking space': FIRST_INTRO.replace('referees —', 'referees' + NBSP + '—'),
+  };
+  for (const [how, heading] of Object.entries(sameWords)) {
+    test(`the first layout's intro written with ${how} is still redrawn`, async ({ page }) => {
+      const slug = 'blocks-em-legacy-variant';
+      createPageWithBlocks(slug, 'EM legacy variant', withIntro(heading));
+      try {
+        await page.setViewportSize(DESKTOP);
+        await page.goto(`/${slug}/`);
+        await expect(page.locator('.wso-statement__heading strong')).toHaveText(BLUE_LINE);
+        expect(await page.locator('.wso-statement__heading br').count()).toBe(1);
+      } finally {
+        deletePageBySlug(slug);
+      }
+    });
+  }
+
+  test('an intro that differs in its markup (bold written as b) is left as written', async ({ page }) => {
+    const slug = 'blocks-em-legacy-markup';
+    createPageWithBlocks(slug, 'EM legacy markup', withIntro(FIRST_INTRO.replace('<strong>', '<b>').replace('</strong>', '</b>')));
+    try {
+      await page.setViewportSize(DESKTOP);
+      await page.goto(`/${slug}/`);
+      await expect(page.locator('.wso-statement__heading b')).toHaveText('single-fee, turnkey solution');
+      expect(await page.locator('.wso-statement__heading br').count()).toBe(0);
+    } finally {
+      deletePageBySlug(slug);
+    }
   });
 
   test('wording WSO has changed is left exactly as they wrote it', async ({ page }) => {

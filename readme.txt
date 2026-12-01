@@ -26,7 +26,7 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 == Changelog ==
 
 = 1.24.5 =
-The Event Management page saved by the first layout (1.19.1) now draws as the design has it, with WSO's words unchanged: the intro's blue highlight is the closing line, "— to make the process as seamless as possible.", on a new line. The saved page is not rewritten, and an intro WSO has reworded is left as written. The steps and proof photographs paint straight away instead of staying blank until scrolled to.
+The Event Management page saved by the first layout (1.19.1) now draws as the design has it, with WSO's words unchanged: the intro's blue highlight is the closing line, "— to make the process as seamless as possible.", on a new line. The saved page is not rewritten, and an intro WSO has reworded is left as written. The steps and proof photographs load at once instead of staying blank until scrolled to.
 
 = 1.24.4 =
 Updated the page lock to the shared version 1.0.9. Pages lock the same way; the lock now reads hand-written HTML, SVG pictures and maths the way a browser does, so text beside them stays editable and nothing extra can slip into a locked section.
