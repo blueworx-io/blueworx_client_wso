@@ -325,7 +325,10 @@ test.describe('page specifics', () => {
       );
       expect(imgs.length).toBeGreaterThan(1);
       for (const img of imgs) {
-        expect(img.decoding, img.section).toBe('async');
+        // The steps and proof photographs state decoding="auto": left to WordPress they decode in the background and
+        // stay unpainted until scrolled to, so a page check saw an empty half. The rest decode in the background.
+        const paintsAtOnce = ['wp-block-wso-section-steps', 'wp-block-wso-section-proof'].includes(img.section);
+        expect(img.decoding, img.section).toBe(paintsAtOnce ? 'auto' : 'async');
         if (img.section === 'wp-block-wso-section-hero') {
           expect(img.loading, img.section).toBeNull();
           expect(img.priority, img.section).toBe('high');

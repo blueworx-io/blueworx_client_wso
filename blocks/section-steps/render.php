@@ -64,7 +64,8 @@ if ( '' === $wso_eyebrow . $wso_heading . $wso_text . $wso_image_url && ! $wso_s
 	</div>
 	<?php if ( '' !== $wso_image_url ) : ?>
 		<div class="wso-steps__media">
-			<img class="wso-steps__image" src="<?php echo esc_url( $wso_image_url ); ?>" alt="<?php echo esc_attr( $wso_image_alt ); ?>" loading="lazy" decoding="async">
+			<?php // decoding="auto" is stated because WordPress adds decoding="async" to any image that does not say, and that left the photograph unpainted until scrolled to (an empty half to a page check). Lazy loading stays. ?>
+			<img class="wso-steps__image" src="<?php echo esc_url( $wso_image_url ); ?>" alt="<?php echo esc_attr( $wso_image_alt ); ?>" loading="lazy" decoding="auto">
 		</div>
 	<?php endif; ?>
 </section>

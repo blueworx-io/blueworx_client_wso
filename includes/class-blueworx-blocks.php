@@ -60,6 +60,20 @@ class BlueWorx_Blocks {
 	const DESIGN_PAGES = array( 'appraisals' );
 
 	/**
+	 * The Event Management intro heading as the first layout (1.19.1, 13 Nov) saved it: the blue on the middle words.
+	 *
+	 * @var string
+	 */
+	const EVENT_INTRO_FIRST = 'A hassle-free, <strong>single-fee, turnkey solution</strong> for appointing referees — to make the process as seamless as possible.';
+
+	/**
+	 * The same words as the design has them: the blue on the closing line, which starts a new line.
+	 *
+	 * @var string
+	 */
+	const EVENT_INTRO_CURRENT = 'A hassle-free, single-fee, turnkey solution for appointing referees<br><strong>— to make the process as seamless as possible.</strong>';
+
+	/**
 	 * The screen sizes WordPress's Hide can name.
 	 *
 	 * @var string[]
@@ -74,6 +88,7 @@ class BlueWorx_Blocks {
 		add_filter( 'register_block_type_args', array( $this, 'add_shared_styles' ), 10, 2 );
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_page_design' ), 20 );
 		add_filter( 'render_block', array( $this, 'mark_event_page' ), 10, 2 );
+		add_filter( 'render_block_data', array( $this, 'update_event_intro' ), 10, 1 );
 		add_action( 'wp_enqueue_scripts', array( $this, 'drop_unused_styles' ), 100 );
 		add_filter( 'hello_elementor_page_title', array( $this, 'hide_theme_page_title' ) );
 		add_action( 'wp_head', array( $this, 'print_title_swap_style' ), 20 );
@@ -541,6 +556,34 @@ class BlueWorx_Blocks {
 		}
 
 		return $known[ $post_id ]['result'];
+	}
+
+	/**
+	 * Draws the Event Management intro of a page saved by the first layout (1.19.1) the way the design has it,
+	 * so the live page needs nobody to type its words again. Only the exact wording the first layout saved is
+	 * read this way, and only on a page that is the Event Management page; a heading WSO has changed in any
+	 * way is left as written. Nothing is saved: the page's stored content is not touched, and the same
+	 * words are drawn, with the blue moved to the closing line.
+	 *
+	 * @param array $parsed_block The block about to be drawn.
+	 * @return array
+	 */
+	public function update_event_intro( $parsed_block ) {
+		if ( ! is_array( $parsed_block ) || 'wso/section-statement' !== ( $parsed_block['blockName'] ?? '' ) || ! isset( $parsed_block['attrs']['heading'] ) || ! is_string( $parsed_block['attrs']['heading'] ) ) {
+			return $parsed_block;
+		}
+
+		// Spacing and typed-out symbols (&mdash; for the dash) change nothing about the words.
+		$read = static function ( string $html ): string {
+			return trim( (string) preg_replace( '/\s+/u', ' ', html_entity_decode( $html, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ) );
+		};
+		if ( $read( $parsed_block['attrs']['heading'] ) !== $read( self::EVENT_INTRO_FIRST ) || ! self::is_event_page( (int) get_the_ID() ) ) {
+			return $parsed_block;
+		}
+
+		$parsed_block['attrs']['heading'] = self::EVENT_INTRO_CURRENT;
+
+		return $parsed_block;
 	}
 
 	/**
