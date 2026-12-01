@@ -4,7 +4,7 @@ Tags: blueworx, users, api
 Requires at least: 6.3
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.24.3
+Stable tag: 1.24.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,6 +24,9 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 4. Open **BlueWorx Labs** in the main admin menu to view WSO role protections and toggle features.
 
 == Changelog ==
+
+= 1.24.4 =
+Updated the page lock to the shared version 1.0.9. Pages lock the same way; the lock now reads hand-written HTML, SVG pictures and maths the way a browser does, so text beside them stays editable and nothing extra can slip into a locked section.
 
 = 1.24.3 =
 Appraisals page text sizes now follow the Figma type scale: the intro heading is 36px (at most 1000px wide), eyebrow labels are 14px semibold, small text is 14px, body text is 16px, and on a phone the hero heading is 40px, the framework and call to action headings 32px and the option titles 22px. Other pages are unchanged.
