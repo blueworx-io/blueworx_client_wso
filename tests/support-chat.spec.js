@@ -32,6 +32,29 @@ function setChat(value) {
     update_option( 'blueworx_labs_features', $f );`
   );
 }
+// Who sees the chat is its own saved choice. Read before anything else, exactly as stored (or that nothing was),
+// and put back exactly afterwards.
+const AUDIENCE_OPTION = 'blueworx_support_chat_audience';
+let savedAudience = null; // null until read: if setup fails first, cleanup changes nothing.
+function readAudience() {
+  return wpEval(
+    `$v = get_option( '${AUDIENCE_OPTION}', null );
+    echo base64_encode( serialize( array( 'has' => null !== $v, 'value' => $v ) ) );`
+  ).trim();
+}
+function restoreAudience(encoded) {
+  wpEval(
+    `$s = unserialize( base64_decode( '${encoded}' ) );
+    if ( $s['has'] ) { update_option( '${AUDIENCE_OPTION}', $s['value'] ); } else { delete_option( '${AUDIENCE_OPTION}' ); }`
+  );
+}
+function setAudience(value) {
+  wpEval(
+    value === null
+      ? `delete_option( '${AUDIENCE_OPTION}' );`
+      : `update_option( '${AUDIENCE_OPTION}', '${value}' );`
+  );
+}
 const WIDGET = 'https://handover.support/widget/v1mpQUvwYkpwcGZ8KA1N3mGA.js';
 const EMBED = 'https://wso.handover.support/?embed=1';
 
@@ -48,6 +71,7 @@ test.beforeEach(async ({ page }) => {
 test.describe('Support chat', () => {
   test.beforeAll(() => {
     saved = readSaved();
+    savedAudience = readAudience();
     createPageWithBlocks(SLUG, 'Support chat test', blockMarkup('wso/support-chat'));
     createPageWithBlocks(
       ROW_SLUG,
@@ -60,6 +84,8 @@ test.describe('Support chat', () => {
       '<!-- wp:group {"layout":{"type":"constrained","contentSize":"300px"}} --><div class="wp-block-group">' + blockMarkup('wso/support-chat') + '</div><!-- /wp:group -->'
     );
     setChat(null);
+    // The tests below that look at the page as a visitor need the chat shown to everyone.
+    setAudience('everyone');
   });
 
   test.afterAll(() => {
@@ -68,6 +94,9 @@ test.describe('Support chat', () => {
     deletePageBySlug(CONSTRAINED_SLUG);
     if (saved !== null) {
       restoreSaved(saved);
+    }
+    if (savedAudience !== null) {
+      restoreAudience(savedAudience);
     }
   });
 
@@ -186,6 +215,71 @@ test.describe('Support chat', () => {
     } finally {
       restoreSaved(original);
     }
+  });
+
+  test.describe('who sees the chat', () => {
+    test.afterEach(() => {
+      setAudience('everyone');
+      setChat(null);
+    });
+
+    test('a site that has never chosen shows the chat to admins only: a visitor gets no chat script', async ({ page }) => {
+      setAudience(null);
+      await page.goto('/');
+      await expect(page.locator('script[src*="handover.support"]')).toHaveCount(0);
+    });
+
+    test('with Admins only a signed-in admin gets the chat script and a visitor does not', async ({ page, browser }) => {
+      setAudience('admins');
+      const visitor = await browser.newPage();
+      try {
+        await visitor.goto('/');
+        await expect(visitor.locator('script[src*="handover.support"]')).toHaveCount(0);
+      } finally {
+        await visitor.close();
+      }
+      const { loginAsAdmin } = require('./helpers');
+      await loginAsAdmin(page);
+      await page.goto('/');
+      await expect(page.locator(`script[src^="${WIDGET}"]`)).toHaveCount(1);
+    });
+
+    test('with Everyone a visitor gets the chat script', async ({ page }) => {
+      setAudience('everyone');
+      await page.goto('/');
+      await expect(page.locator(`script[src^="${WIDGET}"]`)).toHaveCount(1);
+    });
+
+    test('the off switch still hides the chat from an admin, whoever it is set for', async ({ page }) => {
+      setAudience('everyone');
+      setChat('0');
+      const { loginAsAdmin } = require('./helpers');
+      await loginAsAdmin(page);
+      await page.goto('/');
+      await expect(page.locator('script[src*="handover.support"]')).toHaveCount(0);
+    });
+
+    test('an unknown saved value is treated as Admins only', async ({ page }) => {
+      setAudience('somebody-else');
+      await page.goto('/');
+      await expect(page.locator('script[src*="handover.support"]')).toHaveCount(0);
+    });
+
+    test('the choice is on the BlueWorx Labs screen beside the chat switch, Admins only to start with, and saves', async ({ page }) => {
+      setAudience(null);
+      const { loginAsAdmin } = require('./helpers');
+      await loginAsAdmin(page);
+      await page.goto('/wp-admin/admin.php?page=blueworx-wso-enhancements');
+      const select = page.getByLabel('Who sees the support chat');
+      await expect(select).toHaveValue('admins');
+      await select.selectOption('everyone');
+      await select.locator('xpath=ancestor::form').getByRole('button', { name: 'Save Changes' }).click();
+      await page.waitForURL(/settings-updated/);
+      await expect(page.getByLabel('Who sees the support chat')).toHaveValue('everyone');
+      expect(wpEval(`echo get_option( '${AUDIENCE_OPTION}' );`).trim()).toBe('everyone');
+      // The chat switch next to it is still saved as before.
+      await expect(page.getByLabel('Support chat', { exact: true })).toBeChecked();
+    });
   });
 
   test('the block is offered in the editor', async ({ page }) => {

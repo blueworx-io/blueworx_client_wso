@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Entries up to 1.10.2 were carried over from `readme.txt`, which stays as the
 WordPress-facing copy of the same history.
 
+## 1.25.0
+
+- The support chat now shows to admins only by default. A new setting on the BlueWorx Labs screen, "Who sees the support chat" (beside the Support chat switch), lets you choose Admins only (signed-in users who can manage the site) or Everyone. Sites updating from 1.24.x start on Admins only, so visitors stop seeing the chat straight away; choose Everyone to show it to all again. The Support chat switch still hides the chat from everyone when it is off. If a caching plugin stores whole pages, clear the cache after changing this.
+
 ## 1.24.4
 
 - Updated the page lock to the shared version 1.0.9. Pages lock the same way; the lock now reads hand-written HTML, SVG pictures and maths the way a browser does, so text beside them stays editable and nothing extra can slip into a locked section.

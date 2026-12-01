@@ -184,7 +184,7 @@ final class BlueWorx_Feature_Registry {
 					array(
 						'slug'        => 'support_chat',
 						'name'        => 'Support chat',
-						'description' => 'The Handover chat button on every page of the site. Switch off to hide it everywhere.',
+						'description' => 'The Handover chat button on every page of the site. Switch off to hide it everywhere; choose below who sees it.',
 						'default'     => '1',
 						'lock'        => false,
 					),

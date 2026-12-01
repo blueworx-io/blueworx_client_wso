@@ -317,6 +317,19 @@ final class BlueWorx_WSO_Enhancements {
 													<span class="blueworx-switch-slider"></span>
 												</label>
 											</li>
+											<?php if ( BlueWorx_Support_Chat::FEATURE === $item['slug'] ) : ?>
+												<li>
+													<div class="blueworx-fn-text">
+														<strong><label for="blueworx-support-chat-audience"><?php esc_html_e( 'Who sees the support chat', 'blueworx-client-wso' ); ?></label></strong>
+														<span><?php esc_html_e( 'Admins are signed-in users who can manage the site. Choose Everyone to show the chat button to all visitors.', 'blueworx-client-wso' ); ?></span>
+													</div>
+													<select id="blueworx-support-chat-audience" name="<?php echo esc_attr( BlueWorx_Support_Chat::AUDIENCE_OPTION ); ?>">
+														<?php foreach ( BlueWorx_Support_Chat::audiences() as $value => $label ) : ?>
+															<option value="<?php echo esc_attr( $value ); ?>" <?php selected( BlueWorx_Support_Chat::audience(), $value ); ?>><?php echo esc_html( $label ); ?></option>
+														<?php endforeach; ?>
+													</select>
+												</li>
+											<?php endif; ?>
 										<?php endforeach; ?>
 									</ul>
 								</div>
