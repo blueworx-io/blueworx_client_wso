@@ -288,6 +288,15 @@ test.describe('Courses page sections', () => {
     await expect(page.locator('.wso-jumpbar__links a:visible')).toHaveText(['For Referees', 'Back to top']);
   });
 
+  test('jump bar: a link to another page is not taken for a link on this one when this address has a query of its own', async ({ page }) => {
+    // Like /?page_id=42 against a link to /#faq: the query makes it a different page, so the link is left alone.
+    await page.setViewportSize({ width: 600, height: 900 });
+    await page.goto('/blocks-co-path/?foo=1');
+    await page.addStyleTag({ content: '@media (max-width: 782px) { #for-fans { display: none !important; } }' });
+    await page.evaluate(() => window.dispatchEvent(new Event('resize')));
+    await expect(page.locator('.wso-jumpbar__links a:visible')).toHaveText(['For Referees', 'For Fans', 'Back to top']);
+  });
+
   test('jump bar: a link to a named anchor stays while the anchor is on the page', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/blocks-co-anchor/');
@@ -301,6 +310,13 @@ test.describe('Courses page sections', () => {
       holder.querySelector('.wso-spotlight__copy').appendChild(p);
       window.dispatchEvent(new Event('resize'));
     });
+    await expect(shown).toHaveText(['For Fans', 'FAQ']);
+    // The anchor itself switched off while the section around it stays: a browser cannot scroll to it, so the link goes.
+    const off = await page.addStyleTag({ content: 'a[name="faq"] { display: none !important; }' });
+    await page.evaluate(() => window.dispatchEvent(new Event('resize')));
+    await expect(shown).toHaveText(['For Fans']);
+    await off.evaluate((n) => n.remove());
+    await page.evaluate(() => window.dispatchEvent(new Event('resize')));
     await expect(shown).toHaveText(['For Fans', 'FAQ']);
     // The anchor is in a section that is then hidden: the link goes with it.
     await page.addStyleTag({ content: '#for-fans { display: none !important; }' });

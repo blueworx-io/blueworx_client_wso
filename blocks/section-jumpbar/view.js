@@ -6,6 +6,20 @@
 ( function () {
 	'use strict';
 
+	// A query without the campaign and click-tracking tags that ride along on a visit, so two addresses for one page compare equal.
+	function pageQuery( search ) {
+		var params = new URLSearchParams( search );
+		var tracking = /^(utm_|mc_|hsa_|_hs)/i;
+		var named = [ 'fbclid', 'gclid', 'dclid', 'msclkid', 'yclid', 'igshid', 'gbraid', 'wbraid', 'ref' ];
+		[ ...params.keys() ].forEach( function ( key ) {
+			if ( tracking.test( key ) || named.indexOf( key.toLowerCase() ) !== -1 ) {
+				params.delete( key );
+			}
+		} );
+		params.sort();
+		return params.toString();
+	}
+
 	// The id a link jumps to, or '' when it is not a link to a place on this page. A link written with the
 	// page's own address in front of the # (such as /courses/#for-fans) counts as well as a bare #for-fans.
 	function targetId( link ) {
@@ -15,10 +29,10 @@
 		} catch ( e ) {
 			return '';
 		}
-		// The same page: the same address, and a link with no query of its own still means this page when the
-		// visit arrived with one (/courses/?utm_source=email).
-		var sameQuery = url.search === '' || url.search === window.location.search;
-		if ( url.origin !== window.location.origin || url.pathname !== window.location.pathname || ! sameQuery ) {
+		// The same page: the same address and the same query. Campaign tags are not part of a page's address, so a
+		// visit that arrived with one (/courses/?utm_source=email) is still the page /courses/ links to. Any other
+		// query is: /?page_id=42 is a different page from the homepage, which /#faq belongs to.
+		if ( url.origin !== window.location.origin || url.pathname !== window.location.pathname || pageQuery( url.search ) !== pageQuery( window.location.search ) ) {
 			return '';
 		}
 		if ( url.hash.length < 2 ) {
@@ -47,9 +61,10 @@
 		return null;
 	}
 
-	// An empty anchor has no box of its own, so it is drawn when the element holding it is.
+	// An empty anchor has no box of its own, so it is drawn when the element holding it is, and when nothing
+	// has switched the anchor itself off: a browser cannot scroll to an anchor that has display:none.
 	function anchorShown( anchor ) {
-		return isShown( anchor ) || isShown( anchor.parentElement );
+		return window.getComputedStyle( anchor ).display !== 'none' && isShown( anchor.parentElement );
 	}
 
 	function start( bar ) {
