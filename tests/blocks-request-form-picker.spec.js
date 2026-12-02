@@ -82,7 +82,7 @@ test.describe('Request section form dropdown, SureForms on', () => {
     otherId = make('Picker A & B');
     dupeId = make('Picker A & B');
     privateId = make('Picker private form', 'private');
-    markupId = make('Picker &lt;b&gt;bold&lt;/b&gt; form');
+    markupId = make('Picker &lt;!--&lt;script&gt; form');
     // A page that still holds an ID someone typed, which is not a form on this site.
     createPageWithBlocks(slug, 'Request picker on', blockMarkup('wso/section-request', { ...REQUEST, formId: 987654 }));
   });
@@ -111,7 +111,7 @@ test.describe('Request section form dropdown, SureForms on', () => {
         'Form 987654 (not in the list)',
       ])
     );
-    expect(labels).toContain('Picker <b>bold</b> form');
+    expect(labels).toContain('Picker <!--<script> form');
     await expect(select.locator('option', { hasText: 'Picker private form' })).toHaveCount(0);
     // Still on the typed ID until someone chooses.
     expect(await requestFormId(page)).toBe(987654);
@@ -121,6 +121,20 @@ test.describe('Request section form dropdown, SureForms on', () => {
 
     await select.selectOption({ label: 'No form: show the button instead' });
     expect(await requestFormId(page)).toBe(0);
+  });
+
+  test('form names reach the editor script with angle brackets and ampersands encoded', () => {
+    // Read the script WordPress prints ahead of the editor script: a raw "<!--<script>" in a name
+    // would put the browser in a state where the closing </script> is swallowed.
+    const printed = wpEval(
+      `wp_set_current_user( 1 ); wp_register_script( 'wso-blocks-editor', '' );
+      ( new BlueWorx_Blocks() )->print_form_choices();
+      echo implode( "\n", (array) wp_scripts()->get_data( 'wso-blocks-editor', 'before' ) );`
+    );
+    expect(printed).toContain('wsoFormChoices');
+    expect(printed).toContain('Picker');
+    expect(printed).not.toContain('<');
+    expect(printed).not.toContain('&');
   });
 
   test('a picked form is saved with the page and shown on the front', async ({ page }) => {
