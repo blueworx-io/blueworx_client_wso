@@ -229,15 +229,11 @@ test.describe('Support chat', () => {
       await expect(page.locator('script[src*="handover.support"]')).toHaveCount(0);
     });
 
-    test('with Admins only a signed-in admin gets the chat script and a visitor does not', async ({ page, browser }) => {
+    test('with Admins only a signed-in admin gets the chat script and a visitor does not', async ({ page }) => {
       setAudience('admins');
-      const visitor = await browser.newPage();
-      try {
-        await visitor.goto('/');
-        await expect(visitor.locator('script[src*="handover.support"]')).toHaveCount(0);
-      } finally {
-        await visitor.close();
-      }
+      // First as a visitor, on the configured test site, then signed in as an admin in the same page.
+      await page.goto('/');
+      await expect(page.locator('script[src*="handover.support"]')).toHaveCount(0);
       const { loginAsAdmin } = require('./helpers');
       await loginAsAdmin(page);
       await page.goto('/');
