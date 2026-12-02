@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { createPageWithBlocks, blockMarkup, deletePageBySlug } = require('./helpers');
+const { createPageWithBlocks, blockMarkup, deletePageBySlug, openEditor } = require('./helpers');
 
 // The sections made for the Courses page: the jump links bar, the course slider and the
 // spotlight card. Each is drawn on the server, so these tests read the page a visitor gets.
@@ -97,6 +97,31 @@ test.describe('Courses page sections', () => {
     );
     deletePageBySlug('blocks-co-one');
     createPageWithBlocks('blocks-co-one', 'CO one', blockMarkup('wso/section-courses', { ...COURSES, items: [CARD] }));
+    // The same page with its links in a different order from its sections, and one with six long links and no For Fans section.
+    deletePageBySlug('blocks-co-order');
+    createPageWithBlocks(
+      'blocks-co-order',
+      'CO order',
+      [
+        blockMarkup('wso/section-jumpbar', { ...JUMPBAR, items: [...JUMPBAR.items].reverse() }),
+        blockMarkup('wso/section-courses', COURSES),
+        blockMarkup('wso/section-courses', { ...COURSES, anchor: 'for-players', heading: 'FOR PLAYERS', background: 'white' }),
+        blockMarkup('wso/section-spotlight', SPOTLIGHT),
+      ].join('\n\n')
+    );
+    deletePageBySlug('blocks-co-many');
+    createPageWithBlocks(
+      'blocks-co-many',
+      'CO many',
+      [
+        blockMarkup('wso/section-jumpbar', {
+          label: 'Jump to',
+          items: ['For Referees', 'For Players', 'For Fans', 'Frequently asked questions', 'Contact the course team', 'Pricing and discounts'].map((label, i) => ({ label, url: i === 0 ? '#for-referees' : i === 1 ? '#for-players' : i === 2 ? '#for-fans' : '#nowhere-' + i })),
+        }),
+        blockMarkup('wso/section-courses', COURSES),
+        blockMarkup('wso/section-courses', { ...COURSES, anchor: 'for-players', heading: 'FOR PLAYERS', background: 'white' }),
+      ].join('\n\n')
+    );
     deletePageBySlug('blocks-co-stick');
     createPageWithBlocks(
       'blocks-co-stick',
@@ -115,7 +140,7 @@ test.describe('Courses page sections', () => {
     for (const key of Object.keys(SECTIONS)) {
       ['', 'blank', 'evil'].forEach((kind) => deletePageBySlug(slugOf(key, kind)));
     }
-    ['blocks-co-hidden', 'blocks-co-one', 'blocks-co-stick'].forEach(deletePageBySlug);
+    ['blocks-co-hidden', 'blocks-co-one', 'blocks-co-stick', 'blocks-co-order', 'blocks-co-many'].forEach(deletePageBySlug);
   });
 
   for (const key of Object.keys(SECTIONS)) {
@@ -169,6 +194,70 @@ test.describe('Courses page sections', () => {
     await expect(current).toHaveCount(1);
   });
 
+  test('jump bar: the current link follows the page, not the order of the links', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/blocks-co-order/');
+    const current = page.locator('.wso-jumpbar__links a[aria-current="true"]');
+    await expect(page.locator('.wso-jumpbar__links a')).toHaveText(['For Fans', 'For Players', 'For Referees']);
+    await page.evaluate(() => document.getElementById('for-fans').scrollIntoView({ behavior: 'instant' }));
+    await expect(current).toHaveText('For Fans');
+    await page.evaluate(() => document.getElementById('for-referees').scrollIntoView({ behavior: 'instant' }));
+    await expect(current).toHaveText('For Referees');
+    await expect(current).toHaveCount(1);
+  });
+
+  test('jump bar: a link to a section that is not drawn is left out, and comes back with it', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/blocks-co-stick/');
+    const fans = page.locator('.wso-jumpbar__links a', { hasText: 'For Fans' });
+    await expect(fans).toBeVisible();
+    // Hidden the way the editor's Hide setting hides a section on one screen size.
+    await page.addStyleTag({ content: '@media (max-width: 782px) { #for-fans { display: none !important; } }' });
+    await page.setViewportSize({ width: 600, height: 900 });
+    await expect(fans).toBeHidden();
+    await expect(page.locator('.wso-jumpbar__links a:visible')).toHaveText(['For Referees', 'For Players']);
+    // A hidden section reports a top of zero: it must not be taken for the one being read.
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect(page.locator('.wso-jumpbar__links a[aria-current="true"]')).toHaveText('For Players');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(fans).toBeVisible();
+  });
+
+  test('jump bar: a link to a section that is not on the page is left out', async ({ page }) => {
+    await page.goto('/blocks-co-order/');
+    await page.evaluate(() => document.getElementById('for-fans').remove());
+    await page.evaluate(() => window.dispatchEvent(new Event('resize')));
+    await expect(page.locator('.wso-jumpbar__links a:visible')).toHaveText(['For Players', 'For Referees']);
+  });
+
+  test('jump bar: when the links do not fit, the bar scrolls so every link can be reached', async ({ page }) => {
+    await page.setViewportSize({ width: 900, height: 800 });
+    await page.goto('/blocks-co-many/');
+    const links = page.locator('.wso-jumpbar__links a');
+    // The three links with no section are left out; put them back as plain links to the page so six long ones fill the bar.
+    await page.evaluate(() => document.querySelectorAll('.wso-jumpbar__links li').forEach((li) => { li.hidden = false; li.querySelector('a').setAttribute('href', '/contact/'); }));
+    const r = await page.evaluate(() => {
+      const ul = document.querySelector('.wso-jumpbar__links');
+      return { overflowX: getComputedStyle(ul).overflowX, overflowing: ul.scrollWidth > ul.clientWidth + 50, page: document.documentElement.scrollWidth };
+    });
+    expect(r).toEqual({ overflowX: 'auto', overflowing: true, page: 900 });
+    // The last link can be reached from the keyboard.
+    await links.last().focus();
+    await expect.poll(() => links.last().evaluate((a) => { const b = a.getBoundingClientRect(); return b.right <= 900 && b.left >= 0; })).toBe(true);
+  });
+
+  test('editor: the course preview is sent as a POST, so twelve cards do not overrun a web address', async ({ page }) => {
+    const methods = [];
+    page.on('request', (r) => {
+      if (/block-renderer/.test(decodeURIComponent(r.url())) && /section-courses/.test(decodeURIComponent(r.url()))) {
+        methods.push(r.method());
+      }
+    });
+    await openEditor(page, 'blocks-co-stick');
+    await expect.poll(() => methods.length, { timeout: 20000 }).toBeGreaterThan(0);
+    expect(new Set(methods)).toEqual(new Set(['POST']));
+  });
+
   test('courses: heading, count, and a card for each course', async ({ page }) => {
     await page.goto(`/${slugOf('courses')}/`);
     const s = page.locator(sel('courses'));
@@ -190,6 +279,27 @@ test.describe('Courses page sections', () => {
     await expect(cards.nth(1).locator('.wso-courses__facts dt')).toHaveText(['Format', 'Price', 'Benefits']);
     // A card with no address has no button.
     await expect(cards.nth(5).locator('a.wso-button')).toHaveCount(0);
+  });
+
+  test('contrast: the course labels and the register button are readable (4.5:1 or better)', async ({ page }) => {
+    await page.goto('/blocks-co-stick/');
+    const ratios = await page.evaluate(() => {
+      const channel = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+      const lum = (css) => { const [r, g, b] = css.match(/[\d.]+/g).map(Number); return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b); };
+      const ratio = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
+      const bg = (el) => { let n = el; while (n) { const c = getComputedStyle(n).backgroundColor; if (c && c !== 'rgba(0, 0, 0, 0)') return c; n = n.parentElement; } return 'rgb(255, 255, 255)'; };
+      const text = (sel) => { const el = document.querySelector(sel); return ratio(getComputedStyle(el).color, bg(el)); };
+      const button = document.querySelector('.wso-spotlight__button');
+      return {
+        level: text('#for-referees .wso-courses__level'),
+        levelOnWhite: text('#for-players .wso-courses__level'),
+        eyebrow: text('#for-referees .wso-courses__eyebrow'),
+        register: ratio(getComputedStyle(button).color, getComputedStyle(button).backgroundColor),
+      };
+    });
+    for (const [name, value] of Object.entries(ratios)) {
+      expect(value, name).toBeGreaterThanOrEqual(4.5);
+    }
   });
 
   test('courses: a card WSO hides is not drawn, and the count follows', async ({ page }) => {
@@ -268,8 +378,9 @@ test.describe('Courses page sections', () => {
       await page.waitForTimeout(500);
     }
     await expect(next).toBeDisabled();
+    const atEnd = await track.evaluate((t) => t.scrollLeft);
     await prev.click();
-    await expect.poll(() => track.evaluate((t) => t.scrollLeft)).toBeGreaterThan(0);
+    await expect.poll(() => track.evaluate((t) => t.scrollLeft)).toBeLessThan(atEnd - 100);
   });
 
   test('courses: the slider can be reached and scrolled from the keyboard', async ({ page }) => {

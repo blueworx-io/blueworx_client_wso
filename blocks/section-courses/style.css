@@ -24,6 +24,7 @@
 
 .wso-section .wso-courses__eyebrow {
 	margin-bottom: var(--space-3);
+	color: var(--color-plus);
 	font-weight: 600;
 }
 
@@ -156,7 +157,8 @@
 }
 
 .wso-section .wso-courses__level {
-	color: var(--color-primary);
+	/* The darker blue: the bright blue is under 3:1 on white, too faint for small text. */
+	color: var(--color-plus);
 	font-size: var(--text-sm);
 	font-weight: 600;
 	line-height: 1.4;

@@ -29,9 +29,19 @@
 	align-items: stretch;
 	gap: var(--jump-gap);
 	height: 100%;
+	min-width: 0;
 	margin: 0;
 	padding: 0;
+	overflow-x: auto;
+	overflow-y: hidden;
 	list-style: none;
+	/* Only shows when the links do not fit, so none is ever out of reach. */
+	scrollbar-width: thin;
+}
+
+/* A link whose section is not on this screen is left out. */
+.wso-section .wso-jumpbar__links li[hidden] {
+	display: none;
 }
 
 .wso-section .wso-jumpbar__links li {
@@ -77,7 +87,7 @@
 	}
 }
 
-/* A phone has no room for 40px gaps: the links sit closer, and slide sideways inside the bar if they still do not fit. */
+/* A phone has no room for 40px gaps: the links sit closer, and, as at every width, slide sideways inside the bar if they still do not fit. */
 @media (max-width: 782px) {
 	.wso-jumpbar.wso-jumpbar .wso-jumpbar__inner {
 		gap: var(--space-3);
@@ -85,8 +95,5 @@
 
 	.wso-section .wso-jumpbar__links {
 		gap: var(--space-4);
-		min-width: 0;
-		overflow-x: auto;
-		scrollbar-width: none;
 	}
 }

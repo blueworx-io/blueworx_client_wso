@@ -54,5 +54,5 @@
 				onChange: function ( v ) { set( { items: v } ); },
 			} ),
 		];
-	} );
+	}, { httpMethod: 'POST' } );
 }() );

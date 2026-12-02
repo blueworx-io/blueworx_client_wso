@@ -376,7 +376,8 @@
 
 	// A section whose preview is drawn by its render.php, with every field in the sidebar.
 	// panels( attributes, setAttributes ) returns the sidebar panels.
-	function serverBlock( name, panels ) {
+	// options.httpMethod: 'POST' sends the attributes in the body, for a block whose settings can be too long for a web address.
+	function serverBlock( name, panels, options ) {
 		wp.blocks.registerBlockType( name, {
 			edit: function ( props ) {
 				var blockProps = be.useBlockProps();
@@ -384,7 +385,7 @@
 					wp.element.Fragment,
 					null,
 					el.apply( null, [ be.InspectorControls, null ].concat( panels( props.attributes, props.setAttributes ) ) ),
-					el( 'div', blockProps, el( wp.serverSideRender, { block: name, attributes: props.attributes } ) )
+					el( 'div', blockProps, el( wp.serverSideRender, { block: name, attributes: props.attributes, httpMethod: options && options.httpMethod ? options.httpMethod : undefined } ) )
 				);
 			},
 			// Nothing is saved but the attributes: render.php draws the section.
