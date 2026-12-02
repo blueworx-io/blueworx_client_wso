@@ -267,6 +267,13 @@ test.describe('Support chat', () => {
 
     test('the choice is on the BlueWorx Labs screen beside the chat switch, Admins only to start with, and saves', async ({ page }) => {
       setAudience(null);
+      // Saving the screen writes every feature switch, not only the chat one. Keep the whole option exactly as it
+      // was (or absent) and put it back afterwards, so the other switches go back to their defaults.
+      const wholeOption = wpEval(
+        `$v = get_option( 'blueworx_labs_features', null );
+        echo base64_encode( serialize( array( 'has' => null !== $v, 'value' => $v ) ) );`
+      ).trim();
+      try {
       const { loginAsAdmin } = require('./helpers');
       await loginAsAdmin(page);
       await page.goto('/wp-admin/admin.php?page=blueworx-wso-enhancements');
@@ -279,6 +286,19 @@ test.describe('Support chat', () => {
       expect(wpEval(`echo get_option( '${AUDIENCE_OPTION}' );`).trim()).toBe('everyone');
       // The chat switch next to it is still saved as before.
       await expect(page.getByLabel('Support chat', { exact: true })).toBeChecked();
+      } finally {
+        wpEval(
+          `$s = unserialize( base64_decode( '${wholeOption}' ) );
+          if ( $s['has'] ) { update_option( 'blueworx_labs_features', $s['value'] ); } else { delete_option( 'blueworx_labs_features' ); }`
+        );
+      }
+      // Every feature switch is back exactly as it was before the save.
+      expect(
+        wpEval(
+          `$v = get_option( 'blueworx_labs_features', null );
+          echo base64_encode( serialize( array( 'has' => null !== $v, 'value' => $v ) ) );`
+        ).trim()
+      ).toBe(wholeOption);
     });
   });
 
