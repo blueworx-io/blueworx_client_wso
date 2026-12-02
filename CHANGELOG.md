@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Entries up to 1.10.2 were carried over from `readme.txt`, which stays as the
 WordPress-facing copy of the same history.
 
+## 1.28.0
+
+- The request section on the Workshops page (and any other page that uses it) now has a dropdown in its settings that lists the SureForms forms by name, plus "No form: show the button instead", so you no longer type a form ID. Pages that already have an ID typed in keep showing their form, and the dropdown lists that ID as "Form N (not in the list)" if it is not one of the site's forms. If SureForms is switched off, the settings show a short note instead of the dropdown, and the button is shown on the page.
+
 ## 1.27.0
 
 - New Courses page layout ("Courses page" in the WSO pages patterns, and "Create a page" on the Content screen): a Find Your Course hero, a sticky jump links bar (For Referees, For Players, For Fans), a course slider for referees and another for players, and a For Fans band with a coming-soon card. Each course card shows its level, an optional tag, title, summary, format, price and (for referee levels 1 to 4/5) benefits, with a View Course button. The sliders swipe on a phone and have previous and next arrows. WSO can change every word, the photo, and each card's tag, facts, link, and whether it shows, but not the layout. Three new sections (Jump links bar, Course slider and Spotlight) and a larger hero size make this up. Level 0 and the Tournament player certificate have no View Course link yet: WSO sets those. The newsletter band is left to the site's footer. The page is made from the layout as a draft.
