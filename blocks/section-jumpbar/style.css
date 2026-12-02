@@ -39,6 +39,11 @@
 	scrollbar-width: thin;
 }
 
+/* With every link left out, so is the bar. */
+.wso-jumpbar.wso-jumpbar[hidden] {
+	display: none;
+}
+
 /* A link whose section is not on this screen is left out. */
 .wso-section .wso-jumpbar__links li[hidden] {
 	display: none;

@@ -6,14 +6,23 @@
 ( function () {
 	'use strict';
 
-	// The id a link jumps to, or '' when it is not a link to a place on this page.
+	// The id a link jumps to, or '' when it is not a link to a place on this page. A link written with the
+	// page's own address in front of the # (such as /courses/#for-fans) counts as well as a bare #for-fans.
 	function targetId( link ) {
-		var hash = link.getAttribute( 'href' ) || '';
-		if ( hash.charAt( 0 ) !== '#' || hash.length < 2 ) {
+		var url;
+		try {
+			url = new URL( link.getAttribute( 'href' ) || '', window.location.href );
+		} catch ( e ) {
+			return '';
+		}
+		if ( url.origin !== window.location.origin || url.pathname !== window.location.pathname || url.search !== window.location.search ) {
+			return '';
+		}
+		if ( url.hash.length < 2 ) {
 			return '';
 		}
 		try {
-			return decodeURIComponent( hash.slice( 1 ) );
+			return decodeURIComponent( url.hash.slice( 1 ) );
 		} catch ( e ) {
 			return '';
 		}
@@ -28,7 +37,7 @@
 		var pairs = [].slice.call( bar.querySelectorAll( '.wso-jumpbar__links a' ) )
 			.map( function ( link ) {
 				var id = targetId( link );
-				return { link: link, item: link.parentNode, id: id, section: null, shown: true };
+				return { link: link, item: link.parentNode, id: id, section: null, shown: true, top: id.toLowerCase() === 'top' };
 			} )
 			.filter( function ( pair ) { return pair.id !== ''; } );
 		if ( ! pairs.length ) {
@@ -40,17 +49,22 @@
 		function update() {
 			waiting = false;
 
-			// Each link follows its section: gone from the bar when the section is not drawn.
+			// Each link follows its section: gone from the bar when the section is not drawn. A link to #top needs no
+			// section: browsers take it to the top of the page, so it stays, and is never the section being read.
 			pairs.forEach( function ( pair ) {
 				pair.section = document.getElementById( pair.id );
-				pair.shown = isShown( pair.section );
+				pair.shown = pair.top && ! pair.section ? true : isShown( pair.section );
 				pair.item.hidden = ! pair.shown;
 			} );
-			var shown = pairs.filter( function ( pair ) { return pair.shown; } );
+			var shown = pairs.filter( function ( pair ) { return pair.shown && pair.section; } );
+
+			// With no link left to offer, the empty bar goes too, rather than sticking to the top with nothing in it.
+			var anyLink = [].slice.call( bar.querySelectorAll( '.wso-jumpbar__links li' ) ).some( function ( item ) { return ! item.hidden; } );
+			bar.hidden = ! anyLink;
 
 			// The section being read is the last one down the page whose top has reached just under the bar,
 			// whatever order the links are in. Before the first one has, the first section down the page is.
-			var line = bar.getBoundingClientRect().bottom + 100;
+			var line = ( bar.hidden ? 0 : bar.getBoundingClientRect().bottom ) + 100;
 			var current = null;
 			var currentTop = -Infinity;
 			var first = null;

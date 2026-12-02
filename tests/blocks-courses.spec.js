@@ -4,6 +4,8 @@ const { createPageWithBlocks, blockMarkup, deletePageBySlug, openEditor } = requ
 // The sections made for the Courses page: the jump links bar, the course slider and the
 // spotlight card. Each is drawn on the server, so these tests read the page a visitor gets.
 
+const VERSION = require('../package.json').version;
+
 const EVIL = '<script>window.x=1</script>';
 
 const JUMPBAR = {
@@ -109,6 +111,24 @@ test.describe('Courses page sections', () => {
         blockMarkup('wso/section-spotlight', SPOTLIGHT),
       ].join('\n\n')
     );
+    // Links written with the page's own address in front of the #, a #top link, and a bar whose only link has no section.
+    deletePageBySlug('blocks-co-path');
+    createPageWithBlocks(
+      'blocks-co-path',
+      'CO path',
+      [
+        blockMarkup('wso/section-jumpbar', {
+          label: 'Jump to',
+          items: [
+            { label: 'For Referees', url: '/blocks-co-path/#for-referees' },
+            { label: 'For Fans', url: '/blocks-co-path/#for-fans' },
+            { label: 'Back to top', url: '#top' },
+          ],
+        }),
+        blockMarkup('wso/section-courses', COURSES),
+        blockMarkup('wso/section-spotlight', SPOTLIGHT),
+      ].join('\n\n')
+    );
     deletePageBySlug('blocks-co-many');
     createPageWithBlocks(
       'blocks-co-many',
@@ -140,7 +160,7 @@ test.describe('Courses page sections', () => {
     for (const key of Object.keys(SECTIONS)) {
       ['', 'blank', 'evil'].forEach((kind) => deletePageBySlug(slugOf(key, kind)));
     }
-    ['blocks-co-hidden', 'blocks-co-one', 'blocks-co-stick', 'blocks-co-order', 'blocks-co-many'].forEach(deletePageBySlug);
+    ['blocks-co-hidden', 'blocks-co-one', 'blocks-co-stick', 'blocks-co-order', 'blocks-co-many', 'blocks-co-path'].forEach(deletePageBySlug);
   });
 
   for (const key of Object.keys(SECTIONS)) {
@@ -228,6 +248,44 @@ test.describe('Courses page sections', () => {
     await page.evaluate(() => document.getElementById('for-fans').remove());
     await page.evaluate(() => window.dispatchEvent(new Event('resize')));
     await expect(page.locator('.wso-jumpbar__links a:visible')).toHaveText(['For Players', 'For Referees']);
+  });
+
+  test('jump bar: a link written with the page address is left out with its hidden section; #top stays', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/blocks-co-path/');
+    const shown = page.locator('.wso-jumpbar__links a:visible');
+    await expect(shown).toHaveText(['For Referees', 'For Fans', 'Back to top']);
+    await page.addStyleTag({ content: '@media (max-width: 782px) { #for-fans { display: none !important; } }' });
+    await page.setViewportSize({ width: 600, height: 900 });
+    // The #top link has no section on the page, and still works: it is never left out.
+    await expect(shown).toHaveText(['For Referees', 'Back to top']);
+    await page.evaluate(() => window.scrollTo(0, 800));
+    await shown.last().click();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  });
+
+  test('jump bar: with every link left out the empty bar is not shown', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    // This page holds only the bar, and its links go to sections that are not there.
+    await page.goto(`/${slugOf('jumpbar')}/`);
+    await expect(page.locator(sel('jumpbar'))).toBeHidden();
+    // With a section for a link to go to, the bar shows.
+    await page.goto('/blocks-co-order/');
+    await expect(page.locator(sel('jumpbar'))).toBeVisible();
+  });
+
+  test('the blocks scripts and styles carry the plugin version, so an update is fetched afresh', async ({ page }) => {
+    await page.goto('/blocks-co-stick/');
+    const urls = await page.evaluate(() =>
+      [...document.querySelectorAll('link[rel="stylesheet"][href], script[src]')]
+        .map((n) => n.getAttribute('href') || n.getAttribute('src'))
+        .filter((u) => /section-(courses|jumpbar|spotlight)\/(style\.css|view\.js)/.test(u))
+    );
+    // The two view scripts always load as files; WordPress puts small block stylesheets straight into the page, which cannot be stale.
+    expect(urls.length).toBeGreaterThanOrEqual(2);
+    for (const u of urls) {
+      expect(u).toContain(`ver=${VERSION}`);
+    }
   });
 
   test('jump bar: when the links do not fit, the bar scrolls so every link can be reached', async ({ page }) => {
