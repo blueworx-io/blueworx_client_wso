@@ -129,6 +129,22 @@ test.describe('Courses page sections', () => {
         blockMarkup('wso/section-spotlight', SPOTLIGHT),
       ].join('\n\n')
     );
+    // A link to an old-style named anchor beside one to a section.
+    deletePageBySlug('blocks-co-anchor');
+    createPageWithBlocks(
+      'blocks-co-anchor',
+      'CO anchor',
+      [
+        blockMarkup('wso/section-jumpbar', {
+          label: 'Jump to',
+          items: [
+            { label: 'For Fans', url: '/blocks-co-anchor/#for-fans' },
+            { label: 'FAQ', url: '/blocks-co-anchor/#faq' },
+          ],
+        }),
+        blockMarkup('wso/section-spotlight', SPOTLIGHT),
+      ].join('\n\n')
+    );
     deletePageBySlug('blocks-co-many');
     createPageWithBlocks(
       'blocks-co-many',
@@ -160,7 +176,7 @@ test.describe('Courses page sections', () => {
     for (const key of Object.keys(SECTIONS)) {
       ['', 'blank', 'evil'].forEach((kind) => deletePageBySlug(slugOf(key, kind)));
     }
-    ['blocks-co-hidden', 'blocks-co-one', 'blocks-co-stick', 'blocks-co-order', 'blocks-co-many', 'blocks-co-path'].forEach(deletePageBySlug);
+    ['blocks-co-hidden', 'blocks-co-one', 'blocks-co-stick', 'blocks-co-order', 'blocks-co-many', 'blocks-co-path', 'blocks-co-anchor'].forEach(deletePageBySlug);
   });
 
   for (const key of Object.keys(SECTIONS)) {
@@ -262,6 +278,34 @@ test.describe('Courses page sections', () => {
     await page.evaluate(() => window.scrollTo(0, 800));
     await shown.last().click();
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  });
+
+  test('jump bar: a visit that arrived with a campaign tag still leaves out the link to a hidden section', async ({ page }) => {
+    await page.setViewportSize({ width: 600, height: 900 });
+    await page.goto('/blocks-co-path/?utm_source=email');
+    await page.addStyleTag({ content: '@media (max-width: 782px) { #for-fans { display: none !important; } }' });
+    await page.evaluate(() => window.dispatchEvent(new Event('resize')));
+    await expect(page.locator('.wso-jumpbar__links a:visible')).toHaveText(['For Referees', 'Back to top']);
+  });
+
+  test('jump bar: a link to a named anchor stays while the anchor is on the page', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/blocks-co-anchor/');
+    const shown = page.locator('.wso-jumpbar__links a:visible');
+    // No such anchor yet: the link goes nowhere, so it is left out.
+    await expect(shown).toHaveText(['For Fans']);
+    await page.evaluate(() => {
+      const holder = document.querySelector('.wp-block-wso-section-spotlight');
+      const p = document.createElement('p');
+      p.innerHTML = '<a name="faq"></a>Questions';
+      holder.querySelector('.wso-spotlight__copy').appendChild(p);
+      window.dispatchEvent(new Event('resize'));
+    });
+    await expect(shown).toHaveText(['For Fans', 'FAQ']);
+    // The anchor is in a section that is then hidden: the link goes with it.
+    await page.addStyleTag({ content: '#for-fans { display: none !important; }' });
+    await page.evaluate(() => window.dispatchEvent(new Event('resize')));
+    await expect(page.locator('.wso-jumpbar')).toBeHidden();
   });
 
   test('jump bar: with every link left out the empty bar is not shown', async ({ page }) => {

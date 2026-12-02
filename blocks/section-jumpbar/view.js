@@ -15,7 +15,10 @@
 		} catch ( e ) {
 			return '';
 		}
-		if ( url.origin !== window.location.origin || url.pathname !== window.location.pathname || url.search !== window.location.search ) {
+		// The same page: the same address, and a link with no query of its own still means this page when the
+		// visit arrived with one (/courses/?utm_source=email).
+		var sameQuery = url.search === '' || url.search === window.location.search;
+		if ( url.origin !== window.location.origin || url.pathname !== window.location.pathname || ! sameQuery ) {
 			return '';
 		}
 		if ( url.hash.length < 2 ) {
@@ -31,6 +34,22 @@
 	// Whether the section is drawn: a section hidden with display:none has no boxes, and reports a top of zero.
 	function isShown( section ) {
 		return !! section && section.getClientRects().length > 0;
+	}
+
+	// An old-style named anchor (<a name="faq">), which browsers jump to as they do to an id.
+	function namedAnchor( name ) {
+		var found = document.getElementsByName( name );
+		for ( var i = 0; i < found.length; i++ ) {
+			if ( found[ i ].tagName === 'A' ) {
+				return found[ i ];
+			}
+		}
+		return null;
+	}
+
+	// An empty anchor has no box of its own, so it is drawn when the element holding it is.
+	function anchorShown( anchor ) {
+		return isShown( anchor ) || isShown( anchor.parentElement );
 	}
 
 	function start( bar ) {
@@ -50,10 +69,18 @@
 			waiting = false;
 
 			// Each link follows its section: gone from the bar when the section is not drawn. A link to #top needs no
-			// section: browsers take it to the top of the page, so it stays, and is never the section being read.
+			// section: browsers take it to the top of the page, so it stays. A named anchor works the same way as
+			// an id for a browser, so its link stays while the anchor is drawn. Neither is ever the section being read.
 			pairs.forEach( function ( pair ) {
 				pair.section = document.getElementById( pair.id );
-				pair.shown = pair.top && ! pair.section ? true : isShown( pair.section );
+				var anchor = pair.section ? null : namedAnchor( pair.id );
+				if ( pair.section ) {
+					pair.shown = isShown( pair.section );
+				} else if ( anchor ) {
+					pair.shown = anchorShown( anchor );
+				} else {
+					pair.shown = pair.top;
+				}
 				pair.item.hidden = ! pair.shown;
 			} );
 			var shown = pairs.filter( function ( pair ) { return pair.shown && pair.section; } );
