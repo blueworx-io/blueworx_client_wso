@@ -19,7 +19,8 @@
 		"buttonTwoUrl": { "type": "string", "default": "" },
 		"imageId": { "type": "number", "default": 0 },
 		"imageUrl": { "type": "string", "default": "" },
-		"imageAlt": { "type": "string", "default": "" }
+		"imageAlt": { "type": "string", "default": "" },
+		"size": { "type": "string", "default": "" }
 	},
 	"supports": {
 		"html": false,

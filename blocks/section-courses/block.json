@@ -1,0 +1,77 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "wso/section-courses",
+	"title": "Course slider section",
+	"category": "design",
+	"icon": "slides",
+	"description": "A heading with a row of course cards that slides sideways, with previous and next arrows. Each card has a level, a tag, a title, a summary, facts and a button.",
+	"keywords": [
+		"courses",
+		"cards",
+		"slider",
+		"carousel",
+		"section"
+	],
+	"textdomain": "blueworx-client-wso",
+	"attributes": {
+		"align": {
+			"type": "string",
+			"default": "full"
+		},
+		"anchor": {
+			"type": "string",
+			"default": ""
+		},
+		"background": {
+			"type": "string",
+			"default": ""
+		},
+		"eyebrow": {
+			"type": "string",
+			"default": ""
+		},
+		"heading": {
+			"type": "string",
+			"default": ""
+		},
+		"text": {
+			"type": "string",
+			"default": ""
+		},
+		"items": {
+			"type": "array",
+			"default": []
+		}
+	},
+	"supports": {
+		"html": false,
+		"align": [
+			"full"
+		],
+		"color": false,
+		"typography": false,
+		"spacing": false
+	},
+	"example": {
+		"attributes": {
+			"eyebrow": "Courses",
+			"heading": "FOR REFEREES",
+			"items": [
+				{
+					"level": "LEVEL 0",
+					"tag": "FREE",
+					"title": "WSO Level 0 – Rules",
+					"text": "A free, basic introduction to the rules of squash.",
+					"details": [ { "label": "Format", "value": "Online" }, { "label": "Price", "value": "Free" } ],
+					"buttonLabel": "VIEW COURSE",
+					"buttonUrl": "#"
+				}
+			]
+		}
+	},
+	"editorScript": "file:./edit.js",
+	"style": "file:./style.css",
+	"viewScript": "file:./view.js",
+	"render": "file:./render.php"
+}

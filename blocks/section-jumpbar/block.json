@@ -1,0 +1,53 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "wso/section-jumpbar",
+	"title": "Jump links bar",
+	"category": "design",
+	"icon": "editor-ul",
+	"description": "A bar of links that scroll to the sections further down the page. It sticks to the top of the screen as you scroll.",
+	"keywords": [
+		"jump",
+		"links",
+		"anchor",
+		"navigation",
+		"section"
+	],
+	"textdomain": "blueworx-client-wso",
+	"attributes": {
+		"align": {
+			"type": "string",
+			"default": "full"
+		},
+		"label": {
+			"type": "string",
+			"default": ""
+		},
+		"items": {
+			"type": "array",
+			"default": []
+		}
+	},
+	"supports": {
+		"html": false,
+		"align": [
+			"full"
+		],
+		"color": false,
+		"typography": false,
+		"spacing": false
+	},
+	"example": {
+		"attributes": {
+			"label": "Jump to",
+			"items": [
+				{ "label": "For Referees", "url": "#for-referees" },
+				{ "label": "For Players", "url": "#for-players" }
+			]
+		}
+	},
+	"editorScript": "file:./edit.js",
+	"style": "file:./style.css",
+	"viewScript": "file:./view.js",
+	"render": "file:./render.php"
+}

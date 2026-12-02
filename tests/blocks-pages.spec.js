@@ -62,6 +62,20 @@ const PAGES = [
       related: 'Official WSO appraisals, face to face or online',
     },
   },
+  {
+    slug: 'blocks-page-courses',
+    pattern: 'wso/page-courses',
+    search: 'Courses',
+    sections: ['hero', 'jumpbar', 'courses', 'courses', 'spotlight'],
+    // A VIEW COURSE button on every card whose address is known (five referee courses and one player course), and Register interest.
+    buttons: 7,
+    sentences: {
+      hero: 'Courses for referees, players and fans, all in one place. Pick the path that fits you and start learning online today.',
+      jumpbar: 'Jump to For Referees For Players For Fans',
+      courses: 'From your first look at the rules to refereeing on the world stage. Courses are listed in the order most referees take them.',
+      spotlight: 'A short guide to the rules, the calls and the language of the game, so every let, stroke and no let makes sense from the gallery or the couch.',
+    },
+  },
 ];
 
 for (const pg of PAGES) {
@@ -119,7 +133,8 @@ for (const pg of PAGES) {
       await page.goto(`/${pg.slug}/`);
       const overflowing = await page.evaluate(() =>
         [...document.querySelectorAll('[class*="wp-block-wso-section-"] :is(h1,h2,h3)')]
-          .filter((h) => h.scrollWidth > h.clientWidth + 1 || h.getBoundingClientRect().right > 376)
+          // A card in a swipe slider can sit past the screen edge, so it only has to fit its own card.
+          .filter((h) => h.scrollWidth > h.clientWidth + 1 || (!h.closest('.wso-courses__viewport') && h.getBoundingClientRect().right > 376))
           .map((h) => h.textContent.trim())
       );
       expect(overflowing).toEqual([]);
@@ -369,6 +384,7 @@ const SECTION_PAGES = [
   { slug: 'blocks-page-style-em', pattern: 'wso/page-event-management' },
   { slug: 'blocks-page-style-ap', pattern: 'wso/page-appraisals' },
   { slug: 'blocks-page-style-ws', pattern: 'wso/page-workshops' },
+  { slug: 'blocks-page-style-co', pattern: 'wso/page-courses' },
 ];
 
 test.describe('theme independence', () => {

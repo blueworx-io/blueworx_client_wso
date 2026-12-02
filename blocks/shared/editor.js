@@ -179,6 +179,16 @@
 							} )
 						);
 					}
+					// A switch, saved as '1' when on and '' when off, so it reads like every other text field.
+					if ( 'toggle' === f.type ) {
+						return el( c.ToggleControl, {
+							key: f.key,
+							__nextHasNoMarginBottom: true,
+							label: f.label,
+							checked: '1' === item[ f.key ],
+							onChange: function ( v ) { change( i, f.key, v ? '1' : '' ); },
+						} );
+					}
 					// An image field writes imageId, imageUrl and imageAlt on the item.
 					if ( 'image' === f.type ) {
 						return el(
@@ -366,7 +376,8 @@
 
 	// A section whose preview is drawn by its render.php, with every field in the sidebar.
 	// panels( attributes, setAttributes ) returns the sidebar panels.
-	function serverBlock( name, panels ) {
+	// options.httpMethod: 'POST' sends the attributes in the body, for a block whose settings can be too long for a web address.
+	function serverBlock( name, panels, options ) {
 		wp.blocks.registerBlockType( name, {
 			edit: function ( props ) {
 				var blockProps = be.useBlockProps();
@@ -374,7 +385,7 @@
 					wp.element.Fragment,
 					null,
 					el.apply( null, [ be.InspectorControls, null ].concat( panels( props.attributes, props.setAttributes ) ) ),
-					el( 'div', blockProps, el( wp.serverSideRender, { block: name, attributes: props.attributes } ) )
+					el( 'div', blockProps, el( wp.serverSideRender, { block: name, attributes: props.attributes, httpMethod: options && options.httpMethod ? options.httpMethod : undefined } ) )
 				);
 			},
 			// Nothing is saved but the attributes: render.php draws the section.

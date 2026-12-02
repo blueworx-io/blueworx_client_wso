@@ -33,6 +33,9 @@ class BlueWorx_Blocks {
 		'section-process',
 		'section-testimonials',
 		'section-request',
+		'section-jumpbar',
+		'section-courses',
+		'section-spotlight',
 		'support-chat',
 	);
 
@@ -86,6 +89,7 @@ class BlueWorx_Blocks {
 	public function __construct() {
 		add_action( 'init', array( $this, 'register' ) );
 		add_filter( 'register_block_type_args', array( $this, 'add_shared_styles' ), 10, 2 );
+		add_filter( 'block_type_metadata', array( $this, 'add_asset_version' ) );
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_page_design' ), 20 );
 		add_filter( 'render_block', array( $this, 'mark_event_page' ), 10, 2 );
 		add_filter( 'render_block_data', array( $this, 'update_event_intro' ), 10, 1 );
@@ -174,6 +178,11 @@ class BlueWorx_Blocks {
 				'label'       => __( 'Workshops page', 'blueworx-client-wso' ),
 				'title'       => __( 'Workshops', 'blueworx-client-wso' ),
 				'description' => __( 'A catalogue of WSO workshops, with add-ons, booking steps and a request form.', 'blueworx-client-wso' ),
+			),
+			'courses'          => array(
+				'label'       => __( 'Courses page', 'blueworx-client-wso' ),
+				'title'       => __( 'Courses', 'blueworx-client-wso' ),
+				'description' => __( 'Every WSO course for referees, players and fans, in sliders with jump links.', 'blueworx-client-wso' ),
 			),
 		);
 	}
@@ -503,6 +512,22 @@ class BlueWorx_Blocks {
 				),
 			)
 		);
+	}
+
+	/**
+	 * Gives each of this plugin's blocks the plugin's version as its own, so the script and stylesheet files
+	 * WordPress registers from block.json carry ?ver= and a browser fetches the new ones after an update
+	 * instead of keeping the copy it cached.
+	 *
+	 * @param mixed $metadata The block.json contents.
+	 * @return mixed
+	 */
+	public function add_asset_version( $metadata ) {
+		if ( is_array( $metadata ) && isset( $metadata['name'] ) && is_string( $metadata['name'] ) && 0 === strpos( $metadata['name'], 'wso/' ) && ! isset( $metadata['version'] ) ) {
+			$metadata['version'] = BLUEWORX_CLIENT_WSO_VERSION;
+		}
+
+		return $metadata;
 	}
 
 	/**

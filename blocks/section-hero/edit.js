@@ -16,7 +16,7 @@
 	function Edit( props ) {
 		var a = props.attributes;
 		var set = props.setAttributes;
-		var blockProps = be.useBlockProps( { className: 'wso-section wso-hero' } );
+		var blockProps = be.useBlockProps( { className: 'large' === a.size ? 'wso-section wso-hero wso-hero--large' : 'wso-section wso-hero' } );
 
 		return el(
 			wp.element.Fragment,

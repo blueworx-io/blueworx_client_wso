@@ -42,8 +42,9 @@ if ( is_page() ) {
 		'url'   => '',
 	);
 }
+$wso_hero_class = 'large' === BlueWorx_Blocks::text_value( $attributes['size'] ?? '' ) ? 'wso-section wso-hero wso-hero--large' : 'wso-section wso-hero';
 ?>
-<section <?php echo get_block_wrapper_attributes( array( 'class' => 'wso-section wso-hero' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by core. ?>>
+<section <?php echo get_block_wrapper_attributes( array( 'class' => $wso_hero_class ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by core. ?>>
 	<?php if ( '' !== $wso_image_url ) : ?>
 		<img class="wso-hero__image" src="<?php echo esc_url( $wso_image_url ); ?>" alt="<?php echo esc_attr( $wso_image_alt ); ?>" fetchpriority="high" decoding="async">
 	<?php endif; ?>
