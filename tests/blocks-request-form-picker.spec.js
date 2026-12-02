@@ -61,6 +61,7 @@ test.describe('Request section form dropdown, SureForms on', () => {
   let otherId = 0;
   let dupeId = 0;
   let privateId = 0;
+  let markupId = 0;
 
   test.beforeAll(() => {
     test.setTimeout(300000);
@@ -81,13 +82,14 @@ test.describe('Request section form dropdown, SureForms on', () => {
     otherId = make('Picker A & B');
     dupeId = make('Picker A & B');
     privateId = make('Picker private form', 'private');
+    markupId = make('Picker &lt;b&gt;bold&lt;/b&gt; form');
     // A page that still holds an ID someone typed, which is not a form on this site.
     createPageWithBlocks(slug, 'Request picker on', blockMarkup('wso/section-request', { ...REQUEST, formId: 987654 }));
   });
 
   test.afterAll(() => {
     deletePageBySlug(slug);
-    wpEval(`wp_delete_post( ${formId}, true ); wp_delete_post( ${otherId}, true ); wp_delete_post( ${dupeId}, true ); wp_delete_post( ${privateId}, true );`);
+    wpEval(`wp_delete_post( ${formId}, true ); wp_delete_post( ${otherId}, true ); wp_delete_post( ${dupeId}, true ); wp_delete_post( ${privateId}, true ); wp_delete_post( ${markupId}, true );`);
     deactivateWpOrgPlugin('sureforms/sureforms.php');
   });
 
@@ -98,13 +100,18 @@ test.describe('Request section form dropdown, SureForms on', () => {
 
     const select = page.getByLabel('SureForms form');
     await expect(select).toBeVisible();
-    await expect(select.locator('option')).toContainText([
-      'No form: show the button instead',
-      `Picker A & B (form ${otherId})`,
-      `Picker A & B (form ${dupeId})`,
-      'Picker workshop request',
-      'Form 987654 (not in the list)',
-    ]);
+    // The two same-named forms may come in either order.
+    const labels = (await select.locator('option').allTextContents()).map((t) => t.trim());
+    expect(labels).toEqual(
+      expect.arrayContaining([
+        'No form: show the button instead',
+        `Picker A & B (form ${otherId})`,
+        `Picker A & B (form ${dupeId})`,
+        'Picker workshop request',
+        'Form 987654 (not in the list)',
+      ])
+    );
+    expect(labels).toContain('Picker <b>bold</b> form');
     await expect(select.locator('option', { hasText: 'Picker private form' })).toHaveCount(0);
     // Still on the typed ID until someone chooses.
     expect(await requestFormId(page)).toBe(987654);

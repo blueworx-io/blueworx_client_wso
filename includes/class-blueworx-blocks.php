@@ -163,7 +163,7 @@ class BlueWorx_Blocks {
 		}
 		wp_add_inline_script(
 			'wso-blocks-editor',
-			'window.wsoFormChoices = ' . wp_json_encode( self::form_choices() ) . ';',
+			'window.wsoFormChoices = ' . wp_json_encode( self::form_choices(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ) . ';',
 			'before'
 		);
 	}
