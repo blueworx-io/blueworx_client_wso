@@ -120,20 +120,27 @@ class BlueWorx_Blocks {
 		$posts = get_posts(
 			array(
 				'post_type'      => 'sureforms_form',
-				'post_status'    => array( 'publish', 'private' ),
-				'posts_per_page' => 200,
+				'post_status'    => 'publish',
+				'posts_per_page' => -1,
 				'orderby'        => 'title',
 				'order'          => 'ASC',
 				'no_found_rows'  => true,
 			)
 		);
 
+		$name = static fn( $form ): string => trim( wp_specialchars_decode( wp_strip_all_tags( $form->post_title ), ENT_QUOTES ) );
+		$seen = array_count_values( array_map( $name, $posts ) );
+
 		$forms = array();
 		foreach ( $posts as $form ) {
-			$title = trim( wp_strip_all_tags( get_the_title( $form ) ) );
+			$title = $name( $form );
 			if ( '' === $title ) {
 				/* translators: %d: a form's ID, shown when the form has no title. */
 				$title = sprintf( __( 'Form %d (no title)', 'blueworx-client-wso' ), $form->ID );
+			}
+			if ( '' !== $name( $form ) && ( $seen[ $name( $form ) ] ?? 0 ) > 1 ) {
+				/* translators: 1: a form's name, 2: its ID, shown when two forms share a name. */
+				$title = sprintf( __( '%1$s (form %2$d)', 'blueworx-client-wso' ), $title, $form->ID );
 			}
 			$forms[] = array(
 				'id'    => (int) $form->ID,
@@ -151,7 +158,7 @@ class BlueWorx_Blocks {
 	 * Hands the form list to the editor, ahead of the shared editor script.
 	 */
 	public function print_form_choices(): void {
-		if ( ! current_user_can( 'edit_posts' ) ) {
+		if ( ! current_user_can( 'edit_posts' ) && ! current_user_can( 'edit_pages' ) ) {
 			return;
 		}
 		wp_add_inline_script(

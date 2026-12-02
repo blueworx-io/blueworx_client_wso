@@ -59,16 +59,18 @@ test.describe('Request section form dropdown, SureForms on', () => {
   const slug = 'blocks-request-picker-on';
   let formId = 0;
   let otherId = 0;
+  let dupeId = 0;
+  let privateId = 0;
 
   test.beforeAll(() => {
     test.setTimeout(300000);
-    activateWpOrgPlugin('sureforms', 'sureforms/sureforms.php');
-    const make = (title) =>
+    activateWpOrgPlugin('sureforms', 'sureforms/sureforms.php', `update_option( '__srfm_do_redirect', false );`);
+    const make = (title, status = 'publish') =>
       parseInt(
         wpEval(
           `echo (int) wp_insert_post( array(
             'post_type'    => 'sureforms_form',
-            'post_status'  => 'publish',
+            'post_status'  => ${JSON.stringify(status)},
             'post_title'   => ${JSON.stringify(title)},
             'post_content' => '<!-- wp:srfm/input {"block_id":"pk${title.length}a","label":"Organisation"} /-->',
           ) );`
@@ -76,14 +78,16 @@ test.describe('Request section form dropdown, SureForms on', () => {
         10
       );
     formId = make('Picker workshop request');
-    otherId = make('Picker another form');
+    otherId = make('Picker A & B');
+    dupeId = make('Picker A & B');
+    privateId = make('Picker private form', 'private');
     // A page that still holds an ID someone typed, which is not a form on this site.
     createPageWithBlocks(slug, 'Request picker on', blockMarkup('wso/section-request', { ...REQUEST, formId: 987654 }));
   });
 
   test.afterAll(() => {
     deletePageBySlug(slug);
-    wpEval(`wp_delete_post( ${formId}, true ); wp_delete_post( ${otherId}, true );`);
+    wpEval(`wp_delete_post( ${formId}, true ); wp_delete_post( ${otherId}, true ); wp_delete_post( ${dupeId}, true ); wp_delete_post( ${privateId}, true );`);
     deactivateWpOrgPlugin('sureforms/sureforms.php');
   });
 
@@ -96,10 +100,12 @@ test.describe('Request section form dropdown, SureForms on', () => {
     await expect(select).toBeVisible();
     await expect(select.locator('option')).toContainText([
       'No form: show the button instead',
-      'Picker another form',
+      `Picker A & B (form ${otherId})`,
+      `Picker A & B (form ${dupeId})`,
       'Picker workshop request',
       'Form 987654 (not in the list)',
     ]);
+    await expect(select.locator('option', { hasText: 'Picker private form' })).toHaveCount(0);
     // Still on the typed ID until someone chooses.
     expect(await requestFormId(page)).toBe(987654);
 
@@ -110,13 +116,18 @@ test.describe('Request section form dropdown, SureForms on', () => {
     expect(await requestFormId(page)).toBe(0);
   });
 
-  test('the page shows the picked form on the front', async ({ page }) => {
-    wpEval(
-      `$p = get_page_by_path( ${JSON.stringify(slug)} );
-      wp_update_post( array( 'ID' => $p->ID, 'post_content' => wp_slash( ${JSON.stringify(
-        blockMarkup('wso/section-request', { ...REQUEST, formId })
-      )} ) ) );`
+  test('a picked form is saved with the page and shown on the front', async ({ page }) => {
+    await openEditor(page, slug);
+    await selectRequestBlock(page);
+    await page.getByLabel('SureForms form').selectOption({ label: 'Picker workshop request' });
+    await page.evaluate(() => wp.data.dispatch('core/editor').savePost());
+    await page.waitForFunction(() => !wp.data.select('core/editor').isSavingPost() && !wp.data.select('core/editor').isEditedPostDirty());
+
+    const saved = wpEval(
+      `$p = get_page_by_path( ${JSON.stringify(slug)} ); echo $p->post_content;`
     );
+    expect(saved).toContain(`"formId":${formId}`);
+
     await page.goto(`/${slug}/`);
     const s = page.locator('.wso-request');
     await expect(s.locator('.wso-request__form form')).toHaveCount(1);
