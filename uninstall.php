@@ -18,6 +18,7 @@ $blueworx_options = array(
 	'blueworx_wso_customer_role_backfilled',
 	'blueworx_user_database_rewrite_version',
 	'blueworx_labs_features',        // Phase 0.5: per-snippet feature toggles.
+	'blueworx_support_chat_audience',   // Support chat: who sees the chat button.
 	'blueworx_federation_course_auth', // Federation API credentials (optional).
 	'blueworx_content_pages',          // Content screen: per-page switch and address.
 	'blueworx_content_routes_state',   // Fingerprint of the routes last flushed.

@@ -4,7 +4,7 @@ Tags: blueworx, users, api
 Requires at least: 6.3
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.25.0
+Stable tag: 1.26.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -25,8 +25,11 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 
 == Changelog ==
 
-= 1.25.0 =
+= 1.26.0 =
 Pages built from the WSO page sections (Appraisals, Event Management, Workshops) now say "WSO page" in the Source column of the Pages list. As with the other plugins' pages, they can no longer be binned or deleted.
+
+= 1.25.0 =
+The support chat now shows to admins only by default. A new setting on the BlueWorx Labs screen, "Who sees the support chat" (beside the Support chat switch), lets you choose Admins only (signed-in users who can manage the site) or Everyone. Sites updating from 1.24.x start on Admins only, so visitors stop seeing the chat straight away; choose Everyone to show it to all again. The Support chat switch still hides the chat from everyone when it is off. If a caching plugin stores whole pages, clear the cache after changing this.
 
 = 1.24.5 =
 The Event Management page saved by the first layout (1.19.1) now draws as the design has it, with WSO's words unchanged: the intro's blue highlight is the closing line, "— to make the process as seamless as possible.", on a new line. The saved page is not rewritten, and an intro WSO has reworded is left as written. The steps and proof photographs load at once instead of staying blank until scrolled to.
