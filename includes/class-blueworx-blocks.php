@@ -33,6 +33,9 @@ class BlueWorx_Blocks {
 		'section-process',
 		'section-testimonials',
 		'section-request',
+		'section-jumpbar',
+		'section-courses',
+		'section-spotlight',
 		'support-chat',
 	);
 
@@ -174,6 +177,11 @@ class BlueWorx_Blocks {
 				'label'       => __( 'Workshops page', 'blueworx-client-wso' ),
 				'title'       => __( 'Workshops', 'blueworx-client-wso' ),
 				'description' => __( 'A catalogue of WSO workshops, with add-ons, booking steps and a request form.', 'blueworx-client-wso' ),
+			),
+			'courses'          => array(
+				'label'       => __( 'Courses page', 'blueworx-client-wso' ),
+				'title'       => __( 'Courses', 'blueworx-client-wso' ),
+				'description' => __( 'Every WSO course for referees, players and fans, in sliders with jump links.', 'blueworx-client-wso' ),
 			),
 		);
 	}

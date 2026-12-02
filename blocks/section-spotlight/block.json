@@ -1,0 +1,88 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "wso/section-spotlight",
+	"title": "Spotlight section",
+	"category": "design",
+	"icon": "megaphone",
+	"description": "A dark band with a heading and a line of text on the left, and one course card on the right, such as a course that is coming soon.",
+	"keywords": [
+		"spotlight",
+		"coming soon",
+		"fans",
+		"card",
+		"section"
+	],
+	"textdomain": "blueworx-client-wso",
+	"attributes": {
+		"align": {
+			"type": "string",
+			"default": "full"
+		},
+		"anchor": {
+			"type": "string",
+			"default": ""
+		},
+		"eyebrow": {
+			"type": "string",
+			"default": ""
+		},
+		"heading": {
+			"type": "string",
+			"default": ""
+		},
+		"text": {
+			"type": "string",
+			"default": ""
+		},
+		"cardTag": {
+			"type": "string",
+			"default": ""
+		},
+		"cardTitle": {
+			"type": "string",
+			"default": ""
+		},
+		"cardText": {
+			"type": "string",
+			"default": ""
+		},
+		"details": {
+			"type": "array",
+			"default": []
+		},
+		"buttonLabel": {
+			"type": "string",
+			"default": ""
+		},
+		"buttonUrl": {
+			"type": "string",
+			"default": ""
+		}
+	},
+	"supports": {
+		"html": false,
+		"align": [
+			"full"
+		],
+		"color": false,
+		"typography": false,
+		"spacing": false
+	},
+	"example": {
+		"attributes": {
+			"eyebrow": "Courses",
+			"heading": "FOR FANS",
+			"text": "Watch squash with a referee's eye.",
+			"cardTag": "COMING SOON",
+			"cardTitle": "Fan course title",
+			"cardText": "A short guide to the rules and the calls.",
+			"details": [ { "label": "Format", "value": "Online" } ],
+			"buttonLabel": "REGISTER INTEREST",
+			"buttonUrl": "#"
+		}
+	},
+	"editorScript": "file:./edit.js",
+	"style": "file:./style.css",
+	"render": "file:./render.php"
+}

@@ -173,3 +173,29 @@
 	flex-wrap: wrap;
 	gap: var(--space-4);
 }
+
+/* The large hero (the Courses page): a 64px headline, a smaller yellow label and a 600px intro in the softer light grey. */
+.wso-section.wso-hero--large .wso-hero__heading {
+	font-size: var(--text-hero-lg);
+}
+
+/* Its words line up with the jump bar and the sections below: the same 120px in from the edge on a 1440px screen. */
+.wso-section.wso-hero--large .wso-hero__inner {
+	max-width: var(--shell);
+}
+
+.wso-hero.wso-hero--large .wso-hero__eyebrow {
+	font-size: var(--text-sm);
+	font-weight: 600;
+}
+
+.wso-section.wso-hero--large .wso-hero__text {
+	max-width: var(--course-hero-text-width);
+	color: var(--color-on-dark-soft);
+}
+
+@media (max-width: 782px) {
+	.wso-section.wso-hero--large .wso-hero__heading {
+		font-size: var(--text-hero-mobile);
+	}
+}

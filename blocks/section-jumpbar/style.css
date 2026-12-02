@@ -1,0 +1,92 @@
+/* The jump links bar: a white strip that sticks to the top of the screen, with a blue line under the link being read. */
+
+.wso-jumpbar.wso-jumpbar {
+	position: sticky;
+	top: var(--wp-admin--admin-bar--height, 0);
+	z-index: 20;
+	height: var(--jumpbar-height);
+	padding-block: 0;
+	border-bottom: var(--hairline) solid var(--color-hairline);
+	background: var(--color-background);
+}
+
+.wso-jumpbar.wso-jumpbar .wso-jumpbar__inner {
+	display: flex;
+	align-items: center;
+	gap: var(--jump-gap);
+	height: 100%;
+}
+
+.wso-section .wso-jumpbar__label {
+	flex: none;
+	color: var(--color-muted);
+	font-size: var(--text-sm);
+	line-height: 1.4;
+}
+
+.wso-section .wso-jumpbar__links {
+	display: flex;
+	align-items: stretch;
+	gap: var(--jump-gap);
+	height: 100%;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.wso-section .wso-jumpbar__links li {
+	display: flex;
+	margin: 0;
+}
+
+.wso-section .wso-jumpbar__links a,
+.wso-section .wso-jumpbar__links a:is(:link, :visited, :hover, :focus, :active) {
+	display: flex;
+	align-items: center;
+	box-sizing: border-box;
+	border-bottom: 3px solid transparent;
+	color: var(--color-text);
+	font-size: var(--text-md);
+	font-weight: 700;
+	line-height: 1.4;
+	text-decoration: none;
+	white-space: nowrap;
+}
+
+.wso-section .wso-jumpbar__links a:is(:hover, :focus) {
+	border-bottom-color: var(--color-hairline);
+}
+
+.wso-section .wso-jumpbar__links a[aria-current="true"] {
+	border-bottom-color: var(--color-primary);
+}
+
+.wso-section .wso-jumpbar__links a:focus-visible {
+	outline: 2px solid var(--color-text);
+	outline-offset: -4px;
+}
+
+/* Jumping to a section leaves it clear of the bar. The page glides there unless the reader has asked for less movement. */
+.wso-section.wso-section[id] {
+	scroll-margin-top: var(--jumpbar-height);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	html:has(.wso-jumpbar) {
+		scroll-behavior: smooth;
+	}
+}
+
+/* A phone has no room for 40px gaps: the links sit closer, and slide sideways inside the bar if they still do not fit. */
+@media (max-width: 782px) {
+	.wso-jumpbar.wso-jumpbar .wso-jumpbar__inner {
+		gap: var(--space-3);
+	}
+
+	.wso-section .wso-jumpbar__links {
+		gap: var(--space-4);
+		min-width: 0;
+		overflow-x: auto;
+		scrollbar-width: none;
+	}
+}
