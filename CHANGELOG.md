@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Entries up to 1.10.2 were carried over from `readme.txt`, which stays as the
 WordPress-facing copy of the same history.
 
+## 1.25.0
+
+- Pages built from the WSO page sections (Appraisals, Event Management, Workshops) now say "WSO page" in the Source column of the Pages list. As with the other plugins' pages, they can no longer be binned or deleted.
+
 ## 1.24.5
 
 - Event Management page saved by the first layout (1.19.1, 13 Nov) now draws the way the design has it, with WSO's words unchanged and nothing re-entered. The intro's blue highlight moves from "single-fee, turnkey solution" to the closing line, "— to make the process as seamless as possible.", on a new line. This happens when the page is drawn: the saved page is not rewritten, and an intro WSO has reworded in any way is left exactly as they wrote it. The ticked items saved as one list per step already read correctly.

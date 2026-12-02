@@ -4,7 +4,7 @@ Tags: blueworx, users, api
 Requires at least: 6.3
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.24.5
+Stable tag: 1.25.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,6 +24,9 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 4. Open **BlueWorx Labs** in the main admin menu to view WSO role protections and toggle features.
 
 == Changelog ==
+
+= 1.25.0 =
+Pages built from the WSO page sections (Appraisals, Event Management, Workshops) now say "WSO page" in the Source column of the Pages list. As with the other plugins' pages, they can no longer be binned or deleted.
 
 = 1.24.5 =
 The Event Management page saved by the first layout (1.19.1) now draws as the design has it, with WSO's words unchanged: the intro's blue highlight is the closing line, "— to make the process as seamless as possible.", on a new line. The saved page is not rewritten, and an intro WSO has reworded is left as written. The steps and proof photographs load at once instead of staying blank until scrolled to.
