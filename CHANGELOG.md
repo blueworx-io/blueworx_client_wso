@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Entries up to 1.10.2 were carried over from `readme.txt`, which stays as the
 WordPress-facing copy of the same history.
 
+## 1.25.0
+
+- The support chat now shows to admins only by default. A new setting on the BlueWorx Labs screen, "Who sees the support chat" (beside the Support chat switch), lets you choose Admins only (signed-in users who can manage the site) or Everyone. Sites updating from 1.24.x start on Admins only, so visitors stop seeing the chat straight away; choose Everyone to show it to all again. The Support chat switch still hides the chat from everyone when it is off. If a caching plugin stores whole pages, clear the cache after changing this.
+
 ## 1.24.5
 
 - Event Management page saved by the first layout (1.19.1, 13 Nov) now draws the way the design has it, with WSO's words unchanged and nothing re-entered. The intro's blue highlight moves from "single-fee, turnkey solution" to the closing line, "— to make the process as seamless as possible.", on a new line. This happens when the page is drawn: the saved page is not rewritten, and an intro WSO has reworded in any way is left exactly as they wrote it. The ticked items saved as one list per step already read correctly.
