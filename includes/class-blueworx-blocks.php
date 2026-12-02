@@ -95,6 +95,24 @@ class BlueWorx_Blocks {
 		add_filter( 'default_content', array( $this, 'fill_new_page' ), 10, 2 );
 		add_filter( 'default_title', array( $this, 'title_new_page' ), 10, 2 );
 		add_filter( 'surerank_post_analyzer_content', array( $this, 'analyser_content' ), 10, 2 );
+		add_filter( 'blueworx_page_source', array( $this, 'page_source' ), 10, 2 );
+	}
+
+	/**
+	 * Labels pages built from the WSO page sections in the Pages list's Source column (added by the Labs plugin).
+	 * Labs also stops a labelled page being binned or deleted.
+	 *
+	 * @param mixed $label   What another plugin already called the page.
+	 * @param mixed $post_id The page.
+	 * @return mixed
+	 */
+	public function page_source( $label, $post_id ) {
+		$post = get_post( (int) $post_id );
+		if ( ! $post || 'page' !== $post->post_type || false === strpos( $post->post_content, '<!-- wp:wso/section-' ) ) {
+			return $label;
+		}
+
+		return __( 'WSO page', 'blueworx-client-wso' );
 	}
 
 	/**
