@@ -325,8 +325,13 @@ test.describe('page specifics', () => {
       );
       expect(imgs.length).toBeGreaterThan(1);
       for (const img of imgs) {
-        expect(img.decoding, img.section).toBe('async');
-        if (img.section === 'wp-block-wso-section-hero') {
+        // The steps and proof photographs load at once and decode when asked to: left lazy, or to WordPress's
+        // background decoding, they stayed blank until scrolled to, so a page check saw an empty half.
+        const paintsAtOnce = ['wp-block-wso-section-steps', 'wp-block-wso-section-proof'].includes(img.section);
+        expect(img.decoding, img.section).toBe(paintsAtOnce ? 'auto' : 'async');
+        if (paintsAtOnce) {
+          expect(img.loading, img.section).toBe('eager');
+        } else if (img.section === 'wp-block-wso-section-hero') {
           expect(img.loading, img.section).toBeNull();
           expect(img.priority, img.section).toBe('high');
         } else {

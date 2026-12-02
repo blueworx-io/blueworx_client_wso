@@ -139,7 +139,7 @@ test.describe('Event Management page matches its Figma design', () => {
 
   test('a page saved by the previous layout (its own intro wording, no styling setting) gets the design too', async ({ page }) => {
     const slug = 'blocks-em-figma-old';
-    // The layout before this one saved the intro with the blue on the middle words, and nothing about text size.
+    // The layout before this one saved the intro with the blue on the middle words, and nothing about text size (its heading is read in the design's way).
     const previous = patternContent('wso/page-event-management').replace(
       /<!-- wp:wso\/section-statement [\s\S]*? \/-->/,
       blockMarkup('wso/section-statement', {
@@ -157,8 +157,8 @@ test.describe('Event Management page matches its Figma design', () => {
       await page.goto('/' + slug + '/');
       expect(await px(page, '.wso-hero__heading', 'fontSize')).toBe('44.8px');
       expect(await page.locator('[data-wso-small-text]').count()).toBe(6);
-      // Its own wording is kept, and still draws in the new sizes.
-      await expect(page.locator('.wso-statement__heading strong')).toHaveText('single-fee, turnkey solution');
+      // Its words are the same; the design's blue now sits on the closing line (read when the page is drawn, not re-saved).
+      await expect(page.locator('.wso-statement__heading strong')).toHaveText('— to make the process as seamless as possible.');
       expect(await px(page, '.wso-statement__heading', 'fontSize')).toBe('35.2px');
     } finally {
       deletePageBySlug(slug);
