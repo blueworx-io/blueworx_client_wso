@@ -374,6 +374,45 @@
 		);
 	}
 
+	// The SureForms form dropdown for a block's settings. The saved value stays the form's ID (a number),
+	// so a page that typed an ID on an earlier version keeps working. window.wsoFormChoices comes from PHP.
+	// o: { attributes, set, key, label }
+	function formPicker( o ) {
+		var choices = window.wsoFormChoices || { available: false, forms: [] };
+		var current = parseInt( o.attributes[ o.key ], 10 ) || 0;
+
+		if ( ! choices.available ) {
+			return el(
+				c.Notice,
+				{ status: 'warning', isDismissible: false, className: 'wso-form-picker-note' },
+				__( 'SureForms is switched off, so forms cannot be listed here. The button is shown instead.', D )
+			);
+		}
+
+		var options = [ { label: __( 'No form: show the button instead', D ), value: '0' } ];
+		var known = false;
+		choices.forms.forEach( function ( f ) {
+			if ( f.id === current ) { known = true; }
+			options.push( { label: f.title, value: String( f.id ) } );
+		} );
+		if ( current > 0 && ! known ) {
+			/* translators: %d: a form ID typed on an earlier version of the page. */
+			options.push( { label: wp.i18n.sprintf( __( 'Form %d (not in the list)', D ), current ), value: String( current ) } );
+		}
+
+		return el( c.SelectControl, {
+			__nextHasNoMarginBottom: true,
+			label: o.label,
+			value: String( current ),
+			options: options,
+			onChange: function ( v ) {
+				var next = {};
+				next[ o.key ] = parseInt( v, 10 ) || 0;
+				o.set( next );
+			},
+		} );
+	}
+
 	// A section whose preview is drawn by its render.php, with every field in the sidebar.
 	// panels( attributes, setAttributes ) returns the sidebar panels.
 	// options.httpMethod: 'POST' sends the attributes in the body, for a block whose settings can be too long for a web address.
@@ -405,6 +444,7 @@
 		imageControl: imageControl,
 		linkControl: linkControl,
 		fieldsPanel: fieldsPanel,
+		formPicker: formPicker,
 		serverBlock: serverBlock,
 	};
 }() );

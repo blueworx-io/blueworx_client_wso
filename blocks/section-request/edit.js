@@ -23,21 +23,11 @@
 					{ key: 'anchor', label: __( 'Link name', D ), help: __( 'Lets a button elsewhere jump here: link to #name.', D ) },
 				],
 			} ),
-			wsoBlocks.fieldsPanel( {
-				key: 'form',
-				label: __( 'Form', D ),
-				open: true,
-				attributes: a,
-				set: set,
-				fields: [
-					{
-						key: 'formId',
-						label: __( 'SureForms form ID', D ),
-						number: true,
-						help: __( 'The number in the form\'s shortcode, e.g. [sureforms id="123"]. Leave at 0 to show the button below instead.', D ),
-					},
-				],
-			} ),
+			wp.element.createElement(
+				wp.components.PanelBody,
+				{ title: __( 'Form', D ), initialOpen: true, key: 'form' },
+				wsoBlocks.formPicker( { attributes: a, set: set, key: 'formId', label: __( 'SureForms form', D ) } )
+			),
 			wsoBlocks.linkControl( {
 				label: __( 'Button when there is no form', D ),
 				text: a.buttonLabel,

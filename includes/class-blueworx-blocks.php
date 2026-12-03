@@ -90,6 +90,7 @@ class BlueWorx_Blocks {
 		add_action( 'init', array( $this, 'register' ) );
 		add_filter( 'register_block_type_args', array( $this, 'add_shared_styles' ), 10, 2 );
 		add_filter( 'block_type_metadata', array( $this, 'add_asset_version' ) );
+		add_action( 'enqueue_block_editor_assets', array( $this, 'print_form_choices' ) );
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_page_design' ), 20 );
 		add_filter( 'render_block', array( $this, 'mark_event_page' ), 10, 2 );
 		add_filter( 'render_block_data', array( $this, 'update_event_intro' ), 10, 1 );
@@ -100,6 +101,71 @@ class BlueWorx_Blocks {
 		add_filter( 'default_title', array( $this, 'title_new_page' ), 10, 2 );
 		add_filter( 'surerank_post_analyzer_content', array( $this, 'analyser_content' ), 10, 2 );
 		add_filter( 'blueworx_page_source', array( $this, 'page_source' ), 10, 2 );
+	}
+
+	/**
+	 * The SureForms forms the request section can offer, by name, for its settings dropdown.
+	 * SureForms off (no form post type) gives an empty list and false, so the editor shows a note.
+	 *
+	 * @return array{available: bool, forms: array<int, array{id: int, title: string}>}
+	 */
+	public static function form_choices(): array {
+		if ( ! post_type_exists( 'sureforms_form' ) ) {
+			return array(
+				'available' => false,
+				'forms'     => array(),
+			);
+		}
+
+		$posts = get_posts(
+			array(
+				'post_type'      => 'sureforms_form',
+				'post_status'    => 'publish',
+				'posts_per_page' => -1,
+				'orderby'        => 'title',
+				'order'          => 'ASC',
+				'no_found_rows'  => true,
+			)
+		);
+
+		$name = static fn( $form ): string => trim( wp_specialchars_decode( wp_strip_all_tags( $form->post_title ), ENT_QUOTES ) );
+		$seen = array_count_values( array_map( $name, $posts ) );
+
+		$forms = array();
+		foreach ( $posts as $form ) {
+			$title = $name( $form );
+			if ( '' === $title ) {
+				/* translators: %d: a form's ID, shown when the form has no title. */
+				$title = sprintf( __( 'Form %d (no title)', 'blueworx-client-wso' ), $form->ID );
+			}
+			if ( '' !== $name( $form ) && ( $seen[ $name( $form ) ] ?? 0 ) > 1 ) {
+				/* translators: 1: a form's name, 2: its ID, shown when two forms share a name. */
+				$title = sprintf( __( '%1$s (form %2$d)', 'blueworx-client-wso' ), $title, $form->ID );
+			}
+			$forms[] = array(
+				'id'    => (int) $form->ID,
+				'title' => $title,
+			);
+		}
+
+		return array(
+			'available' => true,
+			'forms'     => $forms,
+		);
+	}
+
+	/**
+	 * Hands the form list to the editor, ahead of the shared editor script.
+	 */
+	public function print_form_choices(): void {
+		if ( ! current_user_can( 'edit_posts' ) && ! current_user_can( 'edit_pages' ) ) {
+			return;
+		}
+		wp_add_inline_script(
+			'wso-blocks-editor',
+			'window.wsoFormChoices = ' . wp_json_encode( self::form_choices(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ) . ';',
+			'before'
+		);
 	}
 
 	/**
