@@ -157,4 +157,17 @@ test.describe('Course access after a purchase', () => {
       $out['has'] = $has();
     `)).toEqual({ has: true });
   });
+
+  test('one purchase never gives the course to a second account', () => {
+    expect(run(`
+      do_action( 'surecart/purchase_created', wso_purchase() );
+      wp_update_user( array( 'ID' => $buyer, 'user_email' => 'moved@example.test' ) );
+      $second = wp_insert_user( array( 'user_login' => 'wsosecond', 'user_pass' => wp_generate_password(), 'user_email' => 'buyer@example.test' ) );
+      do_action( 'surecart/purchase_created', wso_purchase() );
+      $out['first'] = $has();
+      $out['second'] = sfwd_lms_has_access( ${COURSE}, $second );
+      wp_delete_user( $second );
+      wp_delete_user( $buyer );
+    `)).toEqual({ first: true, second: false });
+  });
 });

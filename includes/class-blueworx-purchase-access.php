@@ -40,6 +40,12 @@ final class BlueWorx_Purchase_Access {
 			return;
 		}
 
+		// SureCart can report the same purchase again, after the account has changed its email.
+		$holders = $this->get_holders( $purchase );
+		if ( $holders && ! in_array( $user->ID, $holders, true ) ) {
+			return;
+		}
+
 		$ours  = $this->get_given_courses( $user->ID );
 		$given = array();
 
@@ -67,15 +73,8 @@ final class BlueWorx_Purchase_Access {
 		}
 
 		$meta_key = self::META_PREFIX . sanitize_key( $purchase->id );
-		$user_ids = get_users(
-			array(
-				'meta_key' => $meta_key, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Runs only when a purchase is refunded or cancelled.
-				'fields'   => 'ID',
-			)
-		);
 
-		foreach ( $user_ids as $user_id ) {
-			$user_id    = (int) $user_id;
+		foreach ( $this->get_holders( $purchase ) as $user_id ) {
 			$course_ids = (array) get_user_meta( $user_id, $meta_key, true );
 			delete_user_meta( $user_id, $meta_key );
 
@@ -155,6 +154,24 @@ final class BlueWorx_Purchase_Access {
 		$user = get_user_by( 'email', $customer->email );
 
 		return $user ? $user : null;
+	}
+
+	/**
+	 * The accounts this class has given the purchase's courses to.
+	 *
+	 * @param object $purchase The SureCart purchase.
+	 * @return int[]
+	 */
+	private function get_holders( object $purchase ): array {
+		return array_map(
+			'intval',
+			get_users(
+				array(
+					'meta_key' => self::META_PREFIX . sanitize_key( $purchase->id ), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Runs only for a purchase SureCart did not link, and for a refund.
+					'fields'   => 'ID',
+				)
+			)
+		);
 	}
 
 	/**
