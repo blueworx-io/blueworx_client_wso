@@ -4,7 +4,7 @@ Tags: blueworx, users, api
 Requires at least: 6.3
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.28.0
+Stable tag: 1.28.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,6 +24,9 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 4. Open **BlueWorx Labs** in the main admin menu to view WSO role protections and toggle features.
 
 == Changelog ==
+
+= 1.28.1 =
+People who buy a course or certificate while signed out, using the email of an account they already have, now get their course. SureCart 4.14.0 (26 November) stopped connecting those purchases to the account, so buyers paid and the course never appeared. The plugin now adds the course they paid for to the account with their email. It does not connect the account to the shop's customer record, so nobody can see another person's orders or cards. If the purchase is refunded or cancelled, the course is taken back. Purchases made before this update are not changed.
 
 = 1.28.0 =
 The request section on the Workshops page (and any other page that uses it) now has a dropdown in its settings that lists the SureForms forms by name, plus "No form: show the button instead", so you no longer type a form ID. Pages that already have an ID typed in keep showing their form, and the dropdown lists that ID as "Form N (not in the list)" if it is not one of the site's forms. If SureForms is switched off, the settings show a short note instead of the dropdown, and the button is shown on the page.
