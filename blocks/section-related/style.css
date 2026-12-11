@@ -90,3 +90,79 @@
 		gap: var(--space-5);
 	}
 }
+
+/*
+ * On the Workshops and Appraisals pages the design draws the links smaller: 18px titles, 14px words, a
+ * shorter band. There they come straight after the request form, or after the call to action on a page
+ * with the large hero. Other pages keep the sizes above.
+ */
+:is(.wso-request, .wso-hero--large ~ .wso-cta) + .wso-related.wso-related {
+	padding-block: var(--space-8);
+	border-bottom-width: var(--band-rule);
+}
+
+:is(.wso-request, .wso-hero--large ~ .wso-cta) + .wso-related .wso-related__inner {
+	grid-template-columns: var(--related-label-width) minmax(0, 1fr);
+	gap: var(--related-gap);
+	align-items: start;
+}
+
+:is(.wso-request, .wso-hero--large ~ .wso-cta) + .wso-related .wso-related__label {
+	font-weight: 600;
+	line-height: 1.3;
+}
+
+:is(.wso-request, .wso-hero--large ~ .wso-cta) + .wso-related .wso-related__list {
+	gap: var(--related-gap);
+}
+
+:is(.wso-request, .wso-hero--large ~ .wso-cta) + .wso-related .wso-related__item {
+	padding-top: var(--space-4);
+}
+
+/* The web font has no arrow of its own, so the design's heavier arrow is drawn as a shape. */
+:is(.wso-request, .wso-hero--large ~ .wso-cta) + .wso-related .wso-related__item--link::after {
+	content: "";
+	top: calc(50% + var(--space-2));
+	width: var(--stack-gap);
+	height: var(--stack-gap);
+	background: var(--color-primary);
+	-webkit-mask: var(--arrow-shape) center / contain no-repeat;
+	mask: var(--arrow-shape) center / contain no-repeat;
+}
+
+:is(.wso-request, .wso-hero--large ~ .wso-cta) + .wso-related .wso-related__title {
+	font-size: var(--text-intro);
+}
+
+:is(.wso-request, .wso-hero--large ~ .wso-cta) + .wso-related .wso-related__text {
+	font-size: var(--text-sm);
+	line-height: 1.5;
+}
+
+@media (max-width: 782px) {
+	:is(.wso-request, .wso-hero--large ~ .wso-cta) + .wso-related .wso-related__inner {
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-7);
+	}
+
+	:is(.wso-request, .wso-hero--large ~ .wso-cta) + .wso-related .wso-related__list {
+		grid-template-columns: minmax(0, var(--related-card-width));
+		gap: var(--space-6);
+	}
+}
+
+@media (max-width: 599px) {
+	:is(.wso-request, .wso-hero--large ~ .wso-cta) + .wso-related .wso-related__inner {
+		gap: var(--space-6);
+	}
+
+	:is(.wso-request, .wso-hero--large ~ .wso-cta) + .wso-related .wso-related__list {
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-5);
+	}
+
+	:is(.wso-request, .wso-hero--large ~ .wso-cta) + .wso-related .wso-related__title {
+		font-size: var(--text-lg);
+	}
+}

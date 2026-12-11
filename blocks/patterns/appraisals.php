@@ -24,7 +24,7 @@ return BlueWorx_Blocks::block_markup(
 	'wso/section-statement',
 	array(
 		'eyebrow' => 'What is a WSO appraisal?',
-		'heading' => 'Our appraisals are the officially recognised standard in officiating and are <strong>required to confirm your refereeing levels from L2+</strong>.',
+		'heading' => 'Our appraisals are the officially recognised standard in officiating and are <strong>required to confirm your refereeing levels from L2+.</strong>',
 		'textOne' => 'WSO appraisals are the ideal solution to meet your appraising needs. Appraisals are specific to developing individual referees because they offer accurate and detailed feedback to understand the current level of performance in the appraised matches.',
 		'textTwo' => 'They are an excellent tool for gaining insight into areas of strength and areas which require extra attention.',
 		'cards'   => array(
@@ -85,7 +85,7 @@ return BlueWorx_Blocks::block_markup(
 			),
 			'costText'     => 'Plus reimbursement of all out-of-pocket costs incurred by the WSO, including flights, accommodation, per diems, local transport, and other incidentals.',
 			'asideHeading' => 'When should we book an appraiser?',
-			'asideText'    => 'A WSO appraiser is best utilised for events that have multiple matches in a day or over several days. Appraisals work well when carried out at the conclusion of a face-to-face WSO training course — see <a href="/products/workshops/">Workshops</a>.',
+			'asideText'    => 'A WSO appraiser is best utilised for events that have multiple matches in a day or over several days. Appraisals work well when carried out at the conclusion of a face-to-face WSO training course — see <a href="/workshops/">Workshops</a>.',
 		),
 		'optionTwo' => array(
 			'title'        => 'Online Appraisals',
@@ -136,12 +136,12 @@ return BlueWorx_Blocks::block_markup(
 			array(
 				'title' => 'Event Management',
 				'text'  => 'Turnkey referee appointments for your event',
-				'url'   => '/products/event-management/',
+				'url'   => '/event-management/',
 			),
 			array(
 				'title' => 'Workshops',
 				'text'  => 'A catalogue of defined WSO workshops',
-				'url'   => '/products/workshops/',
+				'url'   => '/workshops/',
 			),
 		),
 	)

@@ -42,7 +42,8 @@ if ( is_page() ) {
 		'url'   => '',
 	);
 }
-$wso_hero_class = 'large' === BlueWorx_Blocks::text_value( $attributes['size'] ?? '' ) ? 'wso-section wso-hero wso-hero--large' : 'wso-section wso-hero';
+// The Appraisals page always has the large hero: it was saved before the size could be chosen.
+$wso_hero_class = 'large' === BlueWorx_Blocks::text_value( $attributes['size'] ?? '' ) || BlueWorx_Blocks::is_design_page() ? 'wso-section wso-hero wso-hero--large' : 'wso-section wso-hero';
 ?>
 <section <?php echo get_block_wrapper_attributes( array( 'class' => $wso_hero_class ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by core. ?>>
 	<?php if ( '' !== $wso_image_url ) : ?>
