@@ -174,14 +174,14 @@
 	gap: var(--space-4);
 }
 
-/* The large hero (the Courses page): a 64px headline, a smaller yellow label and a 600px intro in the softer light grey. */
+/* The large hero (the Courses and Workshops pages): a 64px headline, a smaller yellow label and a 600px intro in the softer light grey. */
 .wso-section.wso-hero--large .wso-hero__heading {
 	margin-bottom: var(--space-4);
 	font-size: var(--text-hero-lg);
 	line-height: 1.05;
 }
 
-/* As in the design (Figma "5.4 · Courses"): 565px tall with a 5px rule, and the breadcrumb and words together at the bottom. */
+/* As in the design (Figma "5.4 · Courses" and "Workshops"): 565px tall with a 5px rule, and the breadcrumb and words together at the bottom. */
 .wso-hero.wso-hero--large {
 	align-items: flex-end;
 	min-height: var(--hero-height-large);
@@ -217,6 +217,22 @@
 .wso-section.wso-hero--large .wso-hero__text {
 	max-width: var(--course-hero-text-width);
 	color: var(--color-on-dark-soft);
+}
+
+/* With buttons: they follow the words closely, and both are 53px tall. */
+.wso-section.wso-hero--large .wso-hero__text {
+	margin-bottom: var(--space-4);
+}
+
+.wso-section.wso-hero--large .wso-button {
+	padding: var(--space-4) var(--space-6);
+	font-size: var(--text-sm);
+	font-weight: var(--weight-normal);
+	line-height: 1.5;
+}
+
+.wso-section.wso-hero--large .wso-button.wso-button--outline {
+	padding: calc(var(--space-4) - var(--rule)) calc(var(--space-6) - var(--rule));
 }
 
 /* Nothing follows the intro unless there is a button. */
