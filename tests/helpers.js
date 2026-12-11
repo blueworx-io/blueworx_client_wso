@@ -306,7 +306,12 @@ function createElementorPage(slug, title, widgetType, settings) {
   return Number(id);
 }
 
+// What a rich-text field may show after a typed <script> tag is taken out. WordPress 7.2 removes the words
+// inside the tag as well; older versions leave them as harmless text. The "+" and "and" are drawn by the framework heading.
+const STRIPPED = /^(\s|window\.x=1|\+|and)*$/;
+
 module.exports = {
+  STRIPPED,
   loginAsAdmin,
   useAdminSession,
   ADMIN_USER,
