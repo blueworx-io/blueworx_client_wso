@@ -63,10 +63,10 @@ $wso_class = $wso_white ? 'wso-section wso-courses wso-courses--white' : 'wso-se
 					</p>
 					<div class="wso-courses__arrows">
 						<button type="button" class="wso-courses__arrow wso-courses__arrow--prev" aria-label="<?php esc_attr_e( 'Previous courses', 'blueworx-client-wso' ); ?>">
-							<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 18l-6-6 6-6"/></svg>
+							<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 18l-6-6 6-6"/></svg>
 						</button>
 						<button type="button" class="wso-courses__arrow wso-courses__arrow--next" aria-label="<?php esc_attr_e( 'Next courses', 'blueworx-client-wso' ); ?>">
-							<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 18l6-6-6-6"/></svg>
+							<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
 						</button>
 					</div>
 				</div>
@@ -94,7 +94,19 @@ $wso_class = $wso_white ? 'wso-section wso-courses wso-courses--white' : 'wso-se
 									<?php foreach ( $wso_card['details'] as $wso_fact ) : ?>
 										<div class="wso-courses__fact">
 											<dt><?php echo esc_html( $wso_fact['label'] ); ?></dt>
-											<dd><?php echo esc_html( $wso_fact['value'] ); ?></dd>
+											<?php
+											// "10% off SquashTV / 50% off SquashPlayer": each part goes on its own line.
+											$wso_lines = array_values( array_filter( array_map( 'trim', explode( ' / ', $wso_fact['value'] ) ), 'strlen' ) );
+											?>
+											<?php if ( count( $wso_lines ) > 1 ) : ?>
+												<dd>
+													<?php foreach ( $wso_lines as $wso_line ) : ?>
+														<span class="wso-courses__line"><?php echo esc_html( $wso_line ); ?></span>
+													<?php endforeach; ?>
+												</dd>
+											<?php else : ?>
+												<dd><?php echo esc_html( $wso_fact['value'] ); ?></dd>
+											<?php endif; ?>
 										</div>
 									<?php endforeach; ?>
 								</dl>

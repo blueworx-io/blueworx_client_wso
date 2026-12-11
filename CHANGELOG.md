@@ -8,6 +8,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Entries up to 1.10.2 were carried over from `readme.txt`, which stays as the
 WordPress-facing copy of the same history.
 
+## 1.28.4
+
+- The Workshops page now matches the design on desktop, tablet and phone: the hero words sit at the bottom with both buttons the designed size, the workshop cards, add-ons, booking steps and testimonials use the designed widths, spacing and text sizes, and the custom programme photo is square-cut. A page already made from the layout keeps its old hero.
+
+## 1.28.3
+
+- The Courses page now matches the approved design on desktop, tablet and phone: the hero words sit at the bottom and line up with the logo, each card's facts follow its summary, each benefit is on its own line (type " / " between them), the buttons are the designed size, and the arrows only show when there are more cards than fit. The small blue labels and the Register Interest button stay a darker blue than the design, so they are readable.
+
+## 1.28.2
+
+- The Courses page layout: every VIEW COURSE button now goes to its course. Level 1 went to a page that does not exist, and Level 0 and the Tournament certificate had no button.
+- The Event Management, Appraisals and Workshops layouts now link to each other at the addresses the pages really have. Pages already made from a layout keep the links saved in them.
+- The "Ready to referee at national level?" banner, when the plugin creates it, now sends people to the Level 1 course. A banner already on the site keeps its saved link.
+
+## 1.28.1
+
+- People who buy a course or certificate while signed out, using the email of an account they already have, now get their course. SureCart 4.14.0 (26 November) stopped connecting those purchases to the account, so buyers paid and the course never appeared. The plugin now adds the course they paid for to the account with their email. It does not connect the account to the shop's customer record, so nobody can see another person's orders or cards. If the purchase is refunded or cancelled, the course is taken back. Purchases made before this update are not changed.
+
 ## 1.28.0
 
 - The request section on the Workshops page (and any other page that uses it) now has a dropdown in its settings that lists the SureForms forms by name, plus "No form: show the button instead", so you no longer type a form ID. Pages that already have an ID typed in keep showing their form, and the dropdown lists that ID as "Form N (not in the list)" if it is not one of the site's forms. If SureForms is switched off, the settings show a short note instead of the dropdown, and the button is shown on the page.
