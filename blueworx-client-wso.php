@@ -2,7 +2,7 @@
 /**
  * Plugin Name: BlueWorx Labs | World Squash Officiating
  * Description: Custom BlueWorx WordPress functions, including DataTalks user registration sync.
- * Version: 1.28.0
+ * Version: 1.28.2
  * Author: BlueWorx
  * License: GPLv2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -13,7 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'BLUEWORX_CLIENT_WSO_VERSION', '1.28.0' );
+define( 'BLUEWORX_CLIENT_WSO_VERSION', '1.28.2' );
 define( 'BLUEWORX_CLIENT_WSO_FILE', __FILE__ );
 define( 'BLUEWORX_CLIENT_WSO_DIR', plugin_dir_path( __FILE__ ) );
 define( 'BLUEWORX_CLIENT_WSO_URL', plugin_dir_url( __FILE__ ) );
@@ -122,6 +122,7 @@ require_once __DIR__ . '/includes/class-blueworx-banner-visibility.php';
 require_once __DIR__ . '/includes/class-blueworx-banner-renderer.php';
 require_once __DIR__ . '/includes/class-blueworx-datatalks-sync.php';
 require_once __DIR__ . '/includes/class-blueworx-wso-enhancements.php';
+require_once __DIR__ . '/includes/class-blueworx-purchase-access.php';
 require_once __DIR__ . '/includes/trait-blueworx-acf-reader.php';
 require_once __DIR__ . '/includes/trait-blueworx-csv-export.php';
 require_once __DIR__ . '/includes/trait-blueworx-user-counts.php';
@@ -144,6 +145,7 @@ require_once __DIR__ . '/blueworx-page-lock/blueworx-page-lock.php';
 
 new BlueWorx_DataTalks_Sync();
 new BlueWorx_WSO_Enhancements();
+new BlueWorx_Purchase_Access();
 new BlueWorx_User_Database();
 new BlueWorx_LearnDash();
 new BlueWorx_Federation_API();

@@ -85,7 +85,7 @@ return BlueWorx_Blocks::block_markup(
 			),
 			'costText'     => 'Plus reimbursement of all out-of-pocket costs incurred by the WSO, including flights, accommodation, per diems, local transport, and other incidentals.',
 			'asideHeading' => 'When should we book an appraiser?',
-			'asideText'    => 'A WSO appraiser is best utilised for events that have multiple matches in a day or over several days. Appraisals work well when carried out at the conclusion of a face-to-face WSO training course — see <a href="/products/workshops/">Workshops</a>.',
+			'asideText'    => 'A WSO appraiser is best utilised for events that have multiple matches in a day or over several days. Appraisals work well when carried out at the conclusion of a face-to-face WSO training course — see <a href="/workshops/">Workshops</a>.',
 		),
 		'optionTwo' => array(
 			'title'        => 'Online Appraisals',
@@ -136,12 +136,12 @@ return BlueWorx_Blocks::block_markup(
 			array(
 				'title' => 'Event Management',
 				'text'  => 'Turnkey referee appointments for your event',
-				'url'   => '/products/event-management/',
+				'url'   => '/event-management/',
 			),
 			array(
 				'title' => 'Workshops',
 				'text'  => 'A catalogue of defined WSO workshops',
-				'url'   => '/products/workshops/',
+				'url'   => '/workshops/',
 			),
 		),
 	)
