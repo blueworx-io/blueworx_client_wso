@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { createPageWithBlocks, blockMarkup, deletePageBySlug, openEditor } = require('./helpers');
+const { createPageWithBlocks, blockMarkup, deletePageBySlug, openEditor, STRIPPED } = require('./helpers');
 
 const PROOF = 'blocks-proof-test';
 const PROOF_BLANK = 'blocks-proof-blank';
@@ -120,7 +120,7 @@ test.describe('Event Management section blocks', () => {
       await expect(block.locator('script')).toHaveCount(0);
       await expect(block.locator('.wso-eyebrow')).toContainText('<script>window.x=1</script>');
       await expect(block.locator('.wso-proof__stat-value')).toContainText('<script>window.x=1</script>');
-      await expect(block.locator('h2')).toContainText('window.x=1');
+      await expect(block.locator('h2')).toHaveText(STRIPPED);
     });
 
     test('draws nothing when every field is empty', async ({ page }) => {
@@ -257,7 +257,7 @@ test.describe('Event Management section blocks', () => {
       await expect(block.locator('.wso-eyebrow')).toContainText('<script>window.x=1</script>');
       await expect(block.locator('h3')).toContainText('<script>window.x=1</script>');
       await expect(block.locator('ul li').first()).toContainText('<script>window.x=1</script>');
-      await expect(block.locator('h2')).toContainText('window.x=1');
+      await expect(block.locator('h2')).toHaveText(STRIPPED);
     });
 
     test('draws nothing when every field is empty', async ({ page }) => {
