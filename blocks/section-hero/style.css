@@ -174,7 +174,7 @@
 	gap: var(--space-4);
 }
 
-/* The large hero (the Courses and Workshops pages): a 64px headline, a smaller yellow label and a 600px intro in the softer light grey. */
+/* The large hero (the Courses, Workshops and Appraisals pages): a 64px headline, a smaller yellow label and a 600px intro in the softer light grey. */
 .wso-section.wso-hero--large .wso-hero__heading {
 	margin-bottom: var(--space-4);
 	font-size: var(--text-hero-lg);

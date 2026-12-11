@@ -70,4 +70,9 @@
 	--spotlight-text-width: 480px;
 	--jump-gap: 40px;
 	--band-rule: 5px;
+	--statement-gap: 84px;
+	--options-photo-height-tablet: 380px;
+	--options-photo-height-phone: 220px;
+	--cta-panel-height: 155px;
+	--cta-panel-height-tablet: 195px;
 }

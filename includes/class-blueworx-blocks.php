@@ -616,14 +616,11 @@ class BlueWorx_Blocks {
 	 * Loads a page's own design stylesheet, when the page being viewed has one and holds sections.
 	 */
 	public function enqueue_page_design(): void {
-		if ( ! is_page() || ! self::page_has_sections() ) {
+		if ( ! self::is_design_page() || ! self::page_has_sections() ) {
 			return;
 		}
 
 		$post = get_queried_object();
-		if ( ! ( $post instanceof WP_Post ) || ! in_array( $post->post_name, self::DESIGN_PAGES, true ) ) {
-			return;
-		}
 
 		wp_enqueue_style(
 			'wso-design-' . $post->post_name,
@@ -631,6 +628,16 @@ class BlueWorx_Blocks {
 			array( 'wso-block-section' ),
 			BLUEWORX_CLIENT_WSO_VERSION
 		);
+	}
+
+	/**
+	 * Whether the page being shown is one with a design of its own (DESIGN_PAGES), known by its address.
+	 *
+	 * @return bool
+	 */
+	public static function is_design_page(): bool {
+		$post = is_page() ? get_queried_object() : null;
+		return $post instanceof WP_Post && in_array( $post->post_name, self::DESIGN_PAGES, true );
 	}
 
 	/**
