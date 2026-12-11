@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { createPageWithBlocks, blockMarkup, deletePageBySlug, wpEval, pageIdBySlug, openEditor } = require('./helpers');
+const { createPageWithBlocks, blockMarkup, deletePageBySlug, wpEval, pageIdBySlug, openEditor, STRIPPED } = require('./helpers');
 
 const SLUG = 'blocks-hero-test';
 const BLANK_SLUG = 'blocks-hero-blank';
@@ -143,7 +143,7 @@ test.describe('Hero section block', () => {
     expect(await page.evaluate(() => window.x)).toBeUndefined();
     const hero = page.locator('.wp-block-wso-section-hero');
     await expect(hero.locator('script')).toHaveCount(0);
-    await expect(hero.locator('h1')).toContainText('window.x=1');
+    await expect(hero.locator('h1')).toHaveText(STRIPPED);
     await expect(hero.locator('.wso-eyebrow')).toContainText('<script>window.x=1</script>');
     await expect(hero.locator('img.wso-hero__image')).toHaveAttribute('alt', '"><script>window.x=1</script>');
   });
