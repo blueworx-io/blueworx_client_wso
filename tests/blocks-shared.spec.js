@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { createPageWithBlocks, blockMarkup, deletePageBySlug, openEditor } = require('./helpers');
+const { createPageWithBlocks, blockMarkup, deletePageBySlug, openEditor, STRIPPED } = require('./helpers');
 
 const EVIL = '<script>window.x=1</script>';
 
@@ -81,9 +81,9 @@ test.describe('Shared section blocks', () => {
       await noScriptRan(page);
       const s = page.locator(root);
       await expect(s.locator('script')).toHaveCount(0);
-      await expect(s.locator('h2')).toContainText('window.x=1');
+      await expect(s.locator('h2')).toHaveText(STRIPPED);
       await expect(s.locator('.wso-eyebrow')).toContainText(EVIL);
-      await expect(s.locator('.wso-statement__text').first()).toContainText('window.x=1');
+      await expect(s.locator('.wso-statement__text').first()).toHaveText(STRIPPED);
     });
 
     test('shows typed markup in the cards as text', async ({ page }) => {
@@ -188,9 +188,9 @@ test.describe('Shared section blocks', () => {
       await noScriptRan(page);
       const s = page.locator(root);
       await expect(s.locator('script')).toHaveCount(0);
-      await expect(s.locator('h2')).toContainText('window.x=1');
-      await expect(s.locator('.wso-cta__text')).toContainText('window.x=1');
-      await expect(s.locator('.wso-cta__side-text')).toContainText('window.x=1');
+      await expect(s.locator('h2')).toHaveText(STRIPPED);
+      await expect(s.locator('.wso-cta__text')).toHaveText(STRIPPED);
+      await expect(s.locator('.wso-cta__side-text')).toHaveText(STRIPPED);
     });
 
     test('shows typed markup in the factors as text', async ({ page }) => {

@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { createPageWithBlocks, blockMarkup, deletePageBySlug, openEditor } = require('./helpers');
+const { createPageWithBlocks, blockMarkup, deletePageBySlug, openEditor, STRIPPED } = require('./helpers');
 
 const FW = 'blocks-framework-test';
 const FW_BLANK = 'blocks-framework-blank';
@@ -189,7 +189,7 @@ test.describe('Appraisals section blocks', () => {
       await expect(block.locator('.wso-eyebrow')).toContainText('<script>window.x=1</script>');
       await expect(block.locator('.wso-framework__stat-value')).toContainText('<script>window.x=1</script>');
       await expect(block.locator('h3')).toContainText('<script>window.x=1</script>');
-      await expect(block.locator('h2')).toContainText('window.x=1');
+      await expect(block.locator('h2')).toHaveText(STRIPPED);
     });
 
     test('draws nothing when every field is empty', async ({ page }) => {
@@ -361,7 +361,7 @@ test.describe('Appraisals section blocks', () => {
       await expect(block.locator('.wso-options__steps li').first()).toContainText('<script>window.x=1</script>');
       await expect(block.locator('.wso-options__price-amount')).toContainText('<script>window.x=1</script>');
       await expect(block.locator('.wso-options__aside-text em')).toHaveText('kept');
-      await expect(block.locator('h2')).toContainText('window.x=1');
+      await expect(block.locator('h2')).toHaveText(STRIPPED);
     });
 
     test('draws nothing when every field is empty', async ({ page }) => {

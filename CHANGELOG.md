@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Entries up to 1.10.2 were carried over from `readme.txt`, which stays as the
 WordPress-facing copy of the same history.
 
+## 1.28.1
+
+- People who buy a course or certificate while signed out, using the email of an account they already have, now get their course. SureCart 4.14.0 (26 November) stopped connecting those purchases to the account, so buyers paid and the course never appeared. The plugin now adds the course they paid for to the account with their email. It does not connect the account to the shop's customer record, so nobody can see another person's orders or cards. If the purchase is refunded or cancelled, the course is taken back. Purchases made before this update are not changed.
+
 ## 1.28.0
 
 - The request section on the Workshops page (and any other page that uses it) now has a dropdown in its settings that lists the SureForms forms by name, plus "No form: show the button instead", so you no longer type a form ID. Pages that already have an ID typed in keep showing their form, and the dropdown lists that ID as "Form N (not in the list)" if it is not one of the site's forms. If SureForms is switched off, the settings show a short note instead of the dropdown, and the button is shown on the page.
