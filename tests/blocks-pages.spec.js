@@ -67,8 +67,8 @@ const PAGES = [
     pattern: 'wso/page-courses',
     search: 'Courses',
     sections: ['hero', 'jumpbar', 'courses', 'courses', 'spotlight'],
-    // A VIEW COURSE button on every card whose address is known (five referee courses and one player course), and Register interest.
-    buttons: 7,
+    // A VIEW COURSE button on every card whose address is known (every one of them), and Register interest.
+    buttons: 10,
     sentences: {
       hero: 'Courses for referees, players and fans, all in one place. Pick the path that fits you and start learning online today.',
       jumpbar: 'Jump to For Referees For Players For Fans',
@@ -230,7 +230,7 @@ test.describe('page specifics', () => {
     await page.goto(`/${AP}/`);
     const link = page.locator('.wso-options__aside-text a');
     await expect(link).toHaveText('Workshops');
-    await expect(link).toHaveAttribute('href', '/products/workshops/');
+    await expect(link).toHaveAttribute('href', '/workshops/');
   });
 
   test('the two options stack on a phone', async ({ page }) => {
@@ -636,5 +636,41 @@ test.describe('the sections on a live site', () => {
       ).trim();
     expect(title(WITH)).toBe('false');
     expect(title(PLAIN)).toBe('true');
+  });
+});
+
+// The addresses the live site answers on. A layout is copied into a page as it is, so a wrong one here is a dead link on the site.
+test.describe('links in the page layouts', () => {
+  const links = (name) => [...patternContent(name).matchAll(/"(?:buttonUrl|url)":"([^"#]+)"/g)].map((m) => m[1]);
+
+  test('every VIEW COURSE button goes to its own course', () => {
+    const course = (slug) => `https://worldsquashofficiating.com/courses/${slug}/`;
+    expect(links('wso/page-courses')).toEqual([
+      course('wso-level-0-rules'),
+      course('wso-level-1-club'),
+      course('wso-level-2-tournament'),
+      course('wso-level-3-national'),
+      course('wso-level-4-continental'),
+      course('squash57-fast-track-course'),
+      course('wso-level-0-rules'),
+      course('player-certificate-introductory-level'),
+      course('player-certificate-tournament-level'),
+      '/contact/',
+    ]);
+  });
+
+  test('the product pages link to each other where they really are', () => {
+    expect(links('wso/page-event-management')).toEqual(expect.arrayContaining(['/workshops/', '/appraisals/']));
+    expect(links('wso/page-appraisals')).toEqual(expect.arrayContaining(['/workshops/', '/event-management/']));
+    expect(links('wso/page-workshops')).toEqual(expect.arrayContaining(['/event-management/', '/appraisals/']));
+    for (const name of ['wso/page-event-management', 'wso/page-appraisals', 'wso/page-workshops']) {
+      expect(patternContent(name), name).not.toContain('/products/event-management');
+      expect(patternContent(name), name).not.toContain('/products/appraisals');
+      expect(patternContent(name), name).not.toContain('/products/workshops/');
+    }
+  });
+
+  test('the Level 0 banner sends people to the Level 1 course', () => {
+    expect(wpEval('echo BlueWorx_Config::LEVEL_1_COURSE_URL;').trim()).toBe('https://worldsquashofficiating.com/courses/wso-level-1-club/');
   });
 });

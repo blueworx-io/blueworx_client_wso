@@ -92,12 +92,12 @@ return BlueWorx_Blocks::block_markup(
 			array(
 				'title' => 'Workshops',
 				'text'  => 'A catalogue of defined WSO workshops',
-				'url'   => '/products/workshops/',
+				'url'   => '/workshops/',
 			),
 			array(
 				'title' => 'Appraisals',
 				'text'  => 'Official WSO appraisals, face to face or online',
-				'url'   => '/products/appraisals/',
+				'url'   => '/appraisals/',
 			),
 		),
 	)

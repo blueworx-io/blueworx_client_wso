@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Entries up to 1.10.2 were carried over from `readme.txt`, which stays as the
 WordPress-facing copy of the same history.
 
+## 1.28.2
+
+- The Courses page layout: every VIEW COURSE button now goes to its course. Level 1 went to a page that does not exist, and Level 0 and the Tournament certificate had no button.
+- The Event Management, Appraisals and Workshops layouts now link to each other at the addresses the pages really have. Pages already made from a layout keep the links saved in them.
+- The "Ready to referee at national level?" banner, when the plugin creates it, now sends people to the Level 1 course. A banner already on the site keeps its saved link.
+
 ## 1.28.1
 
 - People who buy a course or certificate while signed out, using the email of an account they already have, now get their course. SureCart 4.14.0 (26 November) stopped connecting those purchases to the account, so buyers paid and the course never appeared. The plugin now adds the course they paid for to the account with their email. It does not connect the account to the shop's customer record, so nobody can see another person's orders or cards. If the purchase is refunded or cancelled, the course is taken back. Purchases made before this update are not changed.

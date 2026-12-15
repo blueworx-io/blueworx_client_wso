@@ -4,8 +4,7 @@
  * (Figma file 2T8kLnGHB3NBbhyngS0YPJ, page "5.4 · Courses", node 351:1300), including the changes
  * made on 30 Nov: Level 0 leads the Players row, and the referee cards Level 1 to 4/5 have a Benefits row.
  *
- * Each VIEW COURSE button goes to that course's page on the WSO site. Where this layout does not yet know the
- * address (Level 0 and the Tournament player certificate), the button is left out until WSO sets the link.
+ * Each VIEW COURSE button goes to that course's page on the WSO site.
  * The Fans course has no real title yet: "Fan course title" is a placeholder for WSO to replace.
  *
  * The newsletter band in the design is not part of this layout: the site's footer already carries it.
@@ -68,7 +67,7 @@ $wso_level_zero = $wso_course(
 	'Online',
 	'Free',
 	'',
-	''
+	$wso_site . 'wso-level-0-rules/'
 );
 
 return BlueWorx_Blocks::block_markup(
@@ -117,7 +116,7 @@ return BlueWorx_Blocks::block_markup(
 				'Online · 2 modules',
 				'See pricing',
 				'10% off SquashTV / 50% off SquashPlayer',
-				$wso_site . 'wso-level-1-national/'
+				$wso_site . 'wso-level-1-club/'
 			),
 			$wso_course(
 				'LEVEL 2',
@@ -189,7 +188,7 @@ return BlueWorx_Blocks::block_markup(
 				'Online · 5 modules',
 				'See pricing',
 				'',
-				''
+				$wso_site . 'player-certificate-tournament-level/'
 			),
 		),
 	)

@@ -190,12 +190,12 @@ return BlueWorx_Blocks::block_markup(
 			array(
 				'title' => 'Event Management',
 				'text'  => 'Turnkey referee appointments for your event',
-				'url'   => '/products/event-management/',
+				'url'   => '/event-management/',
 			),
 			array(
 				'title' => 'Appraisals',
 				'text'  => 'Official WSO appraisals, face to face or online',
-				'url'   => '/products/appraisals/',
+				'url'   => '/appraisals/',
 			),
 		),
 	)
