@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Entries up to 1.10.2 were carried over from `readme.txt`, which stays as the
 WordPress-facing copy of the same history.
 
+## 1.29.0
+
+- New and switched off: members who finish a referee level can move to the next one in one step. Referee Pricing shows their own levels and prices, the Subscriptions screen shows an upgrade banner, and a review screen explains the swap before they pay. Switch on "Level upgrades" in BlueWorx Labs, after a test payment.
+
 ## 1.28.5
 
 - The Appraisals page now matches the design's spacing, columns and shapes on desktop, tablet and phone. The breadcrumb sits with the hero words, and the face to face photo is plain.

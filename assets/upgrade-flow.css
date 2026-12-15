@@ -1,0 +1,530 @@
+/*
+ * The upgrade flow: the Choose your level page, and the banner, review and Done panels on the member's
+ * Subscription screen. Colours, text sizes and spacing use the names in theme-names.css and tokens.css.
+ * Rules are two classes strong, like the section blocks', so the theme and the portal cannot outweigh them.
+ */
+
+/* The design has no page banner above the levels. */
+.wso-upgrade-page .uicore-page-title {
+	display: none;
+}
+
+.wso-upgrade.wso-upgrade {
+	--tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 6.5l3 3 6-7'/%3E%3C/svg%3E");
+	--line: #d9dfea;
+	box-sizing: border-box;
+	color: var(--color-text);
+	font-family: var(--font-body);
+	font-size: var(--text-sm);
+	line-height: 1.5;
+}
+
+.wso-upgrade *,
+.wso-upgrade *::before {
+	box-sizing: border-box;
+}
+
+.wso-upgrade.wso-upgrade :where(h1, h2, h3, p, ol, ul, li, dl, dt, dd) {
+	margin: 0;
+	padding: 0;
+	color: inherit;
+	font-family: inherit;
+	font-size: inherit;
+	font-weight: inherit;
+	line-height: inherit;
+	list-style: none;
+}
+
+.wso-upgrade--choose.wso-upgrade--choose {
+	padding-block: var(--space-8) var(--space-10);
+	background: var(--color-surface);
+}
+
+/* Where the member is: choose, review, done. */
+.wso-upgrade .wso-upgrade__steps {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-3) 0;
+	margin-bottom: var(--space-6);
+	color: var(--color-muted);
+}
+
+.wso-upgrade .wso-upgrade__step {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+}
+
+.wso-upgrade .wso-upgrade__step:not(:last-child)::after {
+	content: "";
+	width: 40px;
+	height: var(--rule);
+	margin: 0 var(--space-4) 0 var(--space-2);
+	background: var(--line);
+}
+
+.wso-upgrade .wso-upgrade__step--finished:not(:last-child)::after {
+	background: var(--color-primary);
+}
+
+.wso-upgrade .wso-upgrade__step-number {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 28px;
+	height: 28px;
+	border: var(--rule) solid var(--line);
+	border-radius: 50%;
+	background: var(--color-background);
+	font-size: var(--text-2xs);
+	font-weight: var(--weight-bold);
+}
+
+.wso-upgrade .wso-upgrade__step--current {
+	color: var(--color-text);
+	font-size: var(--text-md);
+	font-weight: var(--weight-bold);
+}
+
+.wso-upgrade .wso-upgrade__step--current .wso-upgrade__step-number {
+	border-color: var(--color-dark);
+	background: var(--color-dark);
+	color: var(--color-on-primary);
+}
+
+.wso-upgrade .wso-upgrade__step--finished .wso-upgrade__step-number {
+	border-color: var(--color-primary);
+	background: var(--color-primary);
+}
+
+.wso-upgrade .wso-upgrade__step--finished .wso-upgrade__step-number::before,
+.wso-upgrade .wso-upgrade__done-mark::before {
+	content: "";
+	width: 12px;
+	height: 12px;
+	background: var(--color-on-primary);
+	mask: var(--tick) center / contain no-repeat;
+}
+
+.wso-upgrade .wso-section__inner .wso-eyebrow {
+	margin-bottom: var(--space-2);
+	color: var(--color-primary);
+	font-weight: 600;
+}
+
+.wso-upgrade .wso-upgrade__title {
+	font-size: var(--text-heading-lg);
+	font-weight: var(--weight-bold);
+	line-height: 1.2;
+	text-transform: uppercase;
+}
+
+.wso-upgrade .wso-upgrade__lead {
+	max-width: 720px;
+	margin-top: var(--space-3);
+	color: var(--color-muted);
+	font-size: var(--text-md);
+	line-height: 1.6;
+}
+
+/* The member's plan today. */
+.wso-upgrade .wso-upgrade__plan {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-2) var(--space-5);
+	margin-top: var(--space-6);
+	padding: var(--space-4) var(--space-5);
+	border-left: 4px solid var(--color-primary);
+	background: var(--color-background);
+}
+
+.wso-upgrade .wso-upgrade__plan p {
+	font-size: var(--text-md);
+	font-weight: var(--weight-bold);
+}
+
+.wso-upgrade .wso-upgrade__plan a:is(:link, :visited) {
+	color: var(--color-primary);
+	text-decoration: none;
+}
+
+.wso-upgrade .wso-upgrade__plan a:is(:hover, :focus):is(:link, :visited),
+.wso-upgrade .wso-upgrade__compare:is(:hover, :focus) {
+	text-decoration: underline;
+}
+
+/* The levels. */
+.wso-upgrade .wso-upgrade__cards {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	align-items: start;
+	gap: var(--space-5);
+	margin-top: var(--space-6);
+}
+
+.wso-upgrade .wso-upgrade__card {
+	padding: var(--space-5);
+	border: var(--hairline) solid var(--line);
+}
+
+.wso-upgrade .wso-upgrade__card--current {
+	border: var(--rule) solid var(--color-primary);
+	background: var(--color-background);
+}
+
+.wso-upgrade .wso-upgrade__card--unlocked {
+	border: 0;
+	border-top: 6px solid var(--color-accent);
+	background: var(--color-background);
+}
+
+.wso-upgrade .wso-upgrade__card-top {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-2);
+	min-height: 26px;
+}
+
+.wso-upgrade .wso-upgrade__level,
+.wso-upgrade .wso-upgrade__badge,
+.wso-upgrade .wso-upgrade__benefits-title,
+.wso-upgrade .wso-upgrade__swap-label {
+	color: var(--color-muted);
+	font-weight: 600;
+	text-transform: uppercase;
+}
+
+.wso-upgrade .wso-upgrade__badge {
+	padding: 2px 10px;
+	border-radius: var(--radius-pill);
+	background: var(--line);
+	color: var(--color-text);
+	white-space: nowrap;
+}
+
+.wso-upgrade :is(.wso-upgrade__card--current, .wso-upgrade__card--unlocked) :is(.wso-upgrade__level, .wso-upgrade__benefits-title),
+.wso-upgrade .wso-upgrade__to .wso-upgrade__swap-label {
+	color: var(--color-primary);
+}
+
+.wso-upgrade .wso-upgrade__card--current .wso-upgrade__badge {
+	background: var(--color-primary);
+	color: var(--color-on-primary);
+}
+
+.wso-upgrade .wso-upgrade__card--unlocked .wso-upgrade__badge {
+	background: var(--color-accent);
+}
+
+.wso-upgrade .wso-upgrade__name {
+	margin-top: var(--space-3);
+	font-size: var(--text-step-title);
+	font-weight: var(--weight-bold);
+}
+
+.wso-upgrade .wso-upgrade__price {
+	margin-top: var(--space-3);
+	color: var(--color-muted);
+}
+
+.wso-upgrade .wso-upgrade__price strong {
+	margin-right: var(--space-1);
+	color: var(--color-text);
+	font-size: var(--text-price);
+	font-weight: var(--weight-bold);
+	line-height: 1.2;
+}
+
+.wso-upgrade .wso-upgrade__card--locked :is(.wso-upgrade__name, .wso-upgrade__price strong) {
+	color: var(--color-muted);
+}
+
+.wso-upgrade .wso-upgrade__ticks {
+	display: grid;
+	gap: var(--space-2);
+	margin-top: var(--space-3);
+}
+
+.wso-upgrade .wso-upgrade__ticks li {
+	position: relative;
+	padding-left: 21px;
+}
+
+.wso-upgrade .wso-upgrade__ticks li::before {
+	content: "";
+	position: absolute;
+	top: 5px;
+	left: 0;
+	width: 12px;
+	height: 12px;
+	background: var(--color-primary);
+	mask: var(--tick) center / contain no-repeat;
+}
+
+.wso-upgrade .wso-upgrade__benefits-title {
+	margin-top: var(--space-3);
+}
+
+.wso-upgrade .wso-upgrade__benefits,
+.wso-upgrade .wso-upgrade__card-note,
+.wso-upgrade .wso-upgrade__note {
+	font-size: var(--text-2xs);
+	line-height: 17px;
+}
+
+.wso-upgrade .wso-upgrade__benefits,
+.wso-upgrade .wso-upgrade__note,
+.wso-upgrade .wso-upgrade__card:not(.wso-upgrade__card--unlocked) .wso-upgrade__card-note {
+	color: var(--color-muted);
+}
+
+.wso-upgrade .wso-upgrade__card-note {
+	margin-top: var(--space-4);
+}
+
+.wso-upgrade .wso-upgrade__note {
+	margin-top: var(--space-6);
+}
+
+.wso-upgrade .wso-upgrade__button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 53px;
+	padding: var(--space-3) var(--space-6);
+	border-radius: var(--radius-pill);
+	background: var(--color-primary);
+	font-size: var(--text-sm);
+	line-height: 1.4;
+	text-align: center;
+	text-transform: uppercase;
+}
+
+.wso-upgrade .wso-upgrade__button,
+.wso-upgrade .wso-upgrade__button:is(:link, :visited, :active) {
+	color: var(--color-on-primary);
+	text-decoration: none;
+}
+
+.wso-upgrade .wso-upgrade__button:is(:hover, :focus) {
+	color: var(--color-on-primary);
+	text-decoration: underline;
+}
+
+.wso-upgrade .wso-upgrade__button--dark {
+	background: var(--color-dark);
+}
+
+.wso-upgrade .wso-upgrade__card .wso-upgrade__button {
+	width: 100%;
+	margin-top: var(--space-4);
+	padding-inline: var(--space-3);
+}
+
+/* The banner above the member's subscriptions. */
+.wso-upgrade--banner.wso-upgrade--banner {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-5);
+	padding: var(--space-6);
+	border-left: 4px solid var(--color-accent);
+	background: var(--color-dark);
+	color: var(--color-on-dark-soft);
+}
+
+.wso-upgrade .wso-upgrade__banner-text {
+	flex: 1 1 260px;
+	min-width: 0;
+}
+
+.wso-upgrade .wso-upgrade__banner-label {
+	color: var(--color-accent);
+	font-weight: 600;
+}
+
+.wso-upgrade .wso-upgrade__banner-title {
+	margin-block: var(--space-1) var(--space-2);
+	color: var(--color-on-primary);
+	font-size: var(--text-step-title);
+	font-weight: var(--weight-bold);
+	line-height: 1.4;
+}
+
+.wso-upgrade .wso-upgrade__banner-links {
+	display: grid;
+	justify-items: center;
+	gap: var(--space-3);
+}
+
+.wso-upgrade .wso-upgrade__compare,
+.wso-upgrade .wso-upgrade__compare:is(:link, :visited) {
+	color: var(--color-on-dark-soft);
+	text-decoration: none;
+}
+
+/* Review: the swap on the left, SureCart's own summary and pay button on the right. */
+.wso-upgrade--review.wso-upgrade--review {
+	padding: var(--space-6);
+	background: var(--color-surface);
+	container-type: inline-size;
+}
+
+.wso-upgrade .wso-upgrade__columns {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--space-7) var(--space-8);
+}
+
+.wso-upgrade .wso-upgrade__swap {
+	display: grid;
+	align-items: center;
+	gap: var(--space-4);
+	margin-top: var(--space-6);
+	color: var(--color-muted);
+}
+
+.wso-upgrade :is(.wso-upgrade__from, .wso-upgrade__to) {
+	height: 100%;
+	padding: var(--space-5);
+	border: var(--hairline) solid var(--line);
+	background: var(--color-background);
+}
+
+.wso-upgrade .wso-upgrade__to {
+	border: var(--rule) solid var(--color-primary);
+}
+
+.wso-upgrade .wso-upgrade__swap-name {
+	margin-block: var(--space-1);
+	color: var(--color-text);
+	font-size: var(--text-step-title);
+	font-weight: var(--weight-bold);
+	line-height: 1.4;
+}
+
+.wso-upgrade .wso-upgrade__arrow {
+	color: var(--color-primary);
+	font-size: var(--text-2xl);
+	line-height: 1;
+	text-align: center;
+	transform: rotate(90deg);
+}
+
+.wso-upgrade .wso-upgrade__subtitle {
+	margin-top: var(--space-6);
+	font-size: var(--text-intro);
+	font-weight: var(--weight-bold);
+}
+
+.wso-upgrade--review .wso-upgrade__ticks {
+	gap: var(--space-3);
+	margin-top: var(--space-4);
+}
+
+@container (min-width: 520px) {
+	.wso-upgrade .wso-upgrade__swap {
+		grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+	}
+
+	.wso-upgrade .wso-upgrade__arrow {
+		transform: none;
+	}
+}
+
+@container (min-width: 1000px) {
+	.wso-upgrade .wso-upgrade__columns {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 440px);
+	}
+}
+
+/* Done. */
+.wso-upgrade--done.wso-upgrade--done {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	justify-items: center;
+	padding: var(--space-8) var(--space-5);
+	background: var(--color-background);
+	text-align: center;
+}
+
+.wso-upgrade .wso-upgrade__done-mark {
+	display: grid;
+	place-items: center;
+	width: 80px;
+	height: 80px;
+	margin-top: var(--space-6);
+	border-radius: 50%;
+	background: var(--color-primary);
+}
+
+.wso-upgrade .wso-upgrade__done-mark::before {
+	width: 28px;
+	height: 28px;
+}
+
+.wso-upgrade .wso-upgrade__done-label {
+	margin-block: var(--space-5) var(--space-3);
+	color: var(--color-primary);
+	font-weight: 600;
+}
+
+.wso-upgrade .wso-upgrade__rows {
+	width: 100%;
+	max-width: 520px;
+	margin-top: var(--space-5);
+	padding: var(--space-2) var(--space-5);
+	background: var(--color-surface);
+}
+
+.wso-upgrade .wso-upgrade__rows div {
+	display: flex;
+	justify-content: space-between;
+	gap: var(--space-4);
+	padding-block: var(--space-3);
+}
+
+.wso-upgrade .wso-upgrade__rows div + div {
+	border-top: var(--hairline) solid var(--line);
+}
+
+.wso-upgrade .wso-upgrade__rows dd {
+	text-align: right;
+}
+
+.wso-upgrade .wso-upgrade__done-links {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: var(--space-4);
+	margin-top: var(--space-5);
+}
+
+@media (max-width: 1100px) {
+	.wso-upgrade .wso-upgrade__cards {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+@media (max-width: 599px) {
+	.wso-upgrade .wso-upgrade__title {
+		font-size: var(--text-heading-lg-mobile);
+	}
+
+	.wso-upgrade .wso-upgrade__cards {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.wso-upgrade .wso-upgrade__step:not(:last-child)::after {
+		width: var(--space-4);
+		margin-right: var(--space-2);
+	}
+
+	.wso-upgrade .wso-upgrade__banner-links,
+	.wso-upgrade--banner .wso-upgrade__button {
+		width: 100%;
+	}
+}
