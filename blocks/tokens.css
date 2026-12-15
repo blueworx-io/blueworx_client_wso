@@ -37,6 +37,12 @@
 	--space-10: 128px;
 	--jumpbar-height: 70px;
 	--course-card-width: 373px;
+	--course-card-width-tablet: 320px;
+	--course-card-width-phone: 280px;
+	--course-head-gap: 40px;
+	--fact-pad: 10px;
+	--hero-height-large: 565px;
+	--hero-height-large-phone: 620px;
 	--course-intro-width: 620px;
 	--course-hero-text-width: 600px;
 	--arrow-size: 48px;

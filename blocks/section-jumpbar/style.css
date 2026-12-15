@@ -95,10 +95,17 @@
 /* A phone has no room for 40px gaps: the links sit closer, and, as at every width, slide sideways inside the bar if they still do not fit. */
 @media (max-width: 782px) {
 	.wso-jumpbar.wso-jumpbar .wso-jumpbar__inner {
-		gap: var(--space-3);
+		gap: var(--space-5);
 	}
 
 	.wso-section .wso-jumpbar__links {
-		gap: var(--space-4);
+		gap: calc(var(--jump-gap) / 2);
+	}
+}
+
+/* On a phone the design leaves the label out, so the links have the whole width. The list still carries it for screen readers. */
+@media (max-width: 599px) {
+	.wso-section .wso-jumpbar__label {
+		display: none;
 	}
 }

@@ -176,17 +176,42 @@
 
 /* The large hero (the Courses page): a 64px headline, a smaller yellow label and a 600px intro in the softer light grey. */
 .wso-section.wso-hero--large .wso-hero__heading {
+	margin-bottom: var(--space-4);
 	font-size: var(--text-hero-lg);
+	line-height: 1.05;
 }
 
-/* Its words line up with the jump bar and the sections below: the same 120px in from the edge on a 1440px screen. */
-.wso-section.wso-hero--large .wso-hero__inner {
-	max-width: var(--shell);
+/* As in the design (Figma "5.4 · Courses"): 565px tall with a 5px rule, and the breadcrumb and words together at the bottom. */
+.wso-hero.wso-hero--large {
+	align-items: flex-end;
+	min-height: var(--hero-height-large);
+	border-bottom-width: var(--band-rule);
+}
+
+.wso-section.wso-hero--large .wso-hero__breadcrumb {
+	font-size: var(--text-2xs);
+}
+
+.wso-section.wso-hero--large .wso-hero__breadcrumb a,
+.wso-section.wso-hero--large .wso-hero__breadcrumb a:is(:link, :visited, :active) {
+	color: var(--color-on-primary);
+}
+
+/* The slanted edge leans further than on the other pages, and the blue panel meets the yellow stripe. */
+.wso-section.wso-hero--large .wso-hero__edge::before {
+	clip-path: polygon(90% 0, 91.1% 0, 75.15% 100%, 74.05% 100%);
+}
+
+.wso-section.wso-hero--large .wso-hero__edge::after {
+	opacity: 1;
+	clip-path: polygon(91% 0, 100% 0, 100% 100%, 75.05% 100%);
 }
 
 .wso-hero.wso-hero--large .wso-hero__eyebrow {
+	margin-bottom: var(--space-4);
 	font-size: var(--text-sm);
 	font-weight: 600;
+	line-height: 1.3;
 }
 
 .wso-section.wso-hero--large .wso-hero__text {
@@ -194,8 +219,37 @@
 	color: var(--color-on-dark-soft);
 }
 
+/* Nothing follows the intro unless there is a button. */
+.wso-section.wso-hero--large .wso-hero__text:last-child {
+	margin-bottom: 0;
+}
+
 @media (max-width: 782px) {
 	.wso-section.wso-hero--large .wso-hero__heading {
-		font-size: var(--text-hero-mobile);
+		font-size: var(--text-hero);
+	}
+
+	.wso-section.wso-hero--large .wso-hero__image {
+		object-position: center;
+	}
+
+	/* The words are at the bottom, so the wash is heavy there and thins towards the top, where the photo shows. */
+	.wso-section.wso-hero--large.wso-hero::before {
+		background: linear-gradient(
+			to top,
+			color-mix(in srgb, var(--color-ink) 94%, transparent),
+			color-mix(in srgb, var(--color-ink) 78%, transparent) 60%,
+			color-mix(in srgb, var(--color-ink) 30%, transparent)
+		);
+	}
+}
+
+@media (max-width: 599px) {
+	.wso-hero.wso-hero--large {
+		min-height: var(--hero-height-large-phone);
+	}
+
+	.wso-section.wso-hero--large .wso-hero__heading {
+		font-size: var(--text-intro-heading);
 	}
 }

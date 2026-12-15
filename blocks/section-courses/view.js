@@ -9,8 +9,9 @@
 		var track = section.querySelector( '.wso-courses__viewport' );
 		var prev = section.querySelector( '.wso-courses__arrow--prev' );
 		var next = section.querySelector( '.wso-courses__arrow--next' );
+		var arrows = section.querySelector( '.wso-courses__arrows' );
 		var list = section.querySelector( '.wso-courses__cards' );
-		if ( ! track || ! prev || ! next || ! list ) {
+		if ( ! track || ! prev || ! next || ! arrows || ! list ) {
 			return;
 		}
 
@@ -28,6 +29,8 @@
 		function showState() {
 			waiting = false;
 			var max = track.scrollWidth - track.clientWidth;
+			// Nothing to scroll to, so no arrows.
+			arrows.hidden = max <= 1;
 			prev.disabled = track.scrollLeft <= 1;
 			next.disabled = max <= 1 || track.scrollLeft >= max - 1;
 		}

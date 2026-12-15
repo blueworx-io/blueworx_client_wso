@@ -578,7 +578,7 @@ test.describe('Courses page sections', () => {
     expect(r.page).toBeLessThanOrEqual(375);
   });
 
-  test('hero: the large size is 64px with the intro 600px wide and the words 120px in', async ({ page }) => {
+  test('hero: the large size is 64px with the intro 600px wide and the words 60px in', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/blocks-co-stick/');
     const r = await page.evaluate(() => {
@@ -586,9 +586,9 @@ test.describe('Courses page sections', () => {
       return { size: h.fontSize, weight: h.fontWeight };
     });
     expect(r).toEqual({ size: '64px', weight: '700' });
-    // Content sits 120px in from the edge, in line with the jump bar and the sections below.
+    // As in the design, the hero words line up with the site's logo, 60px in, not with the sections below.
     const inset = await page.evaluate(() => Math.round(document.querySelector('.wso-hero__inner').getBoundingClientRect().left));
-    expect(inset).toBe(120);
+    expect(inset).toBe(60);
     const text = await page.evaluate(() => Math.round(document.querySelector('.wso-hero__text').getBoundingClientRect().width));
     expect(text).toBe(600);
   });
@@ -609,5 +609,95 @@ test.describe('Courses page sections', () => {
     expect(r).toEqual({ page: 768, swipes: true, cardUnderHeading: true });
     await page.locator('#for-referees').getByRole('button', { name: 'Next courses' }).click();
     await expect.poll(() => page.locator('#for-referees .wso-courses__viewport').evaluate((t) => t.scrollLeft)).toBeGreaterThan(100);
+  });
+
+  // The measures below are read from Figma (file 2T8kLnGHB3NBbhyngS0YPJ, page "5.4 · Courses").
+  test('design: the hero is 565px tall with its words at the bottom, 620px on a phone', async ({ page }) => {
+    const read = () =>
+      page.evaluate(() => {
+        const hero = document.querySelector('.wso-hero');
+        const box = hero.getBoundingClientRect();
+        const text = document.querySelector('.wso-hero__text').getBoundingClientRect();
+        return { height: Math.round(box.height), border: getComputedStyle(hero).borderBottomWidth, below: Math.round(box.bottom - text.bottom), heading: getComputedStyle(document.querySelector('.wso-hero__heading')).fontSize };
+      });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/blocks-co-stick/');
+    expect(await read()).toEqual({ height: 565, border: '5px', below: 69, heading: '64px' });
+    await page.setViewportSize({ width: 375, height: 800 });
+    expect(await read()).toEqual({ height: 620, border: '5px', below: 69, heading: '40px' });
+  });
+
+  test('design: in a course card the facts follow the summary and the button is 53px tall', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/blocks-co-stick/');
+    const cards = await page.evaluate(() =>
+      [...document.querySelectorAll('#for-referees .wso-courses__card')].map((c) => {
+        const box = (sel) => c.querySelector(sel)?.getBoundingClientRect();
+        const button = c.querySelector('a.wso-button');
+        return {
+          gap: Math.round(box('.wso-courses__facts').top - box('.wso-courses__summary').bottom),
+          button: button ? Math.round(button.getBoundingClientRect().height) + ' ' + getComputedStyle(button).fontWeight : '',
+          title: Math.round(box('.wso-courses__title').top - c.getBoundingClientRect().top),
+        };
+      })
+    );
+    expect(new Set(cards.map((c) => c.gap))).toEqual(new Set([16]));
+    expect(new Set(cards.map((c) => c.button).filter(Boolean))).toEqual(new Set(['53 400']));
+    // Cards with and without a tag still line their titles up.
+    expect(new Set(cards.map((c) => c.title)).size).toBe(1);
+  });
+
+  test('design: each benefit is on its own line', async ({ page }) => {
+    await page.goto(`/${slugOf('courses')}/`);
+    const benefits = page.locator('.wso-courses__card').nth(1).locator('.wso-courses__facts dd').nth(2);
+    await expect(benefits.locator('.wso-courses__line')).toHaveText(['10% off SquashTV', '50% off SquashPlayer']);
+    const tops = await benefits.locator('.wso-courses__line').evaluateAll((lines) => lines.map((l) => Math.round(l.getBoundingClientRect().top)));
+    expect(tops[1]).toBeGreaterThan(tops[0]);
+    // A fact with no slash, or a slash with no spaces round it, stays on one line.
+    await expect(page.locator('.wso-courses__card').first().locator('.wso-courses__line')).toHaveCount(0);
+  });
+
+  test('design: the arrows only show when there are more cards than fit', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/blocks-co-one/');
+    await expect(page.locator('.wso-courses')).toHaveClass(/is-ready/);
+    await expect(page.locator('.wso-courses__arrows')).toBeHidden();
+    await page.goto('/blocks-co-hidden/');
+    await expect(page.locator('.wso-courses__arrows')).toBeHidden();
+    // Two cards do not fit a phone, so the arrows come back.
+    await page.setViewportSize({ width: 375, height: 800 });
+    await expect(page.locator('.wso-courses__arrows')).toBeVisible();
+  });
+
+  test('design: on a phone the cards are 280px, the arrows follow the count, and the bar drops its label', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto('/blocks-co-stick/');
+    const r = await page.evaluate(() => {
+      const box = (sel) => document.querySelector(sel).getBoundingClientRect();
+      const size = (sel) => getComputedStyle(document.querySelector(sel)).fontSize;
+      return {
+        card: Math.round(box('#for-referees .wso-courses__card').width),
+        arrows: Math.round(box('#for-referees .wso-courses__arrows').left - box('#for-referees .wso-courses__count').right),
+        heading: size('#for-referees .wso-courses__heading'),
+        cardTitle: size('#for-referees .wso-courses__title'),
+        fansTitle: size('.wso-spotlight__title'),
+        everyLinkFits: (() => { const ul = document.querySelector('.wso-jumpbar__links'); return ul.scrollWidth <= ul.clientWidth; })(),
+      };
+    });
+    expect(r).toEqual({ card: 280, arrows: 12, heading: '32px', cardTitle: '20px', fansTitle: '22px', everyLinkFits: true });
+    await expect(page.locator('.wso-jumpbar__label')).toBeHidden();
+  });
+
+  test('design: on a tablet the cards are 320px and the bands have 96px padding', async ({ page }) => {
+    await page.setViewportSize({ width: 768, height: 1000 });
+    await page.goto('/blocks-co-stick/');
+    const r = await page.evaluate(() => ({
+      card: Math.round(document.querySelector('#for-referees .wso-courses__card').getBoundingClientRect().width),
+      pad: getComputedStyle(document.querySelector('#for-referees')).paddingTop,
+      fans: getComputedStyle(document.querySelector('#for-fans')).paddingTop,
+      hero: Math.round(document.querySelector('.wso-hero').getBoundingClientRect().height),
+      title: getComputedStyle(document.querySelector('#for-referees .wso-courses__title')).fontSize,
+    }));
+    expect(r).toEqual({ card: 320, pad: '96px', fans: '96px', hero: 565, title: '20px' });
   });
 });
