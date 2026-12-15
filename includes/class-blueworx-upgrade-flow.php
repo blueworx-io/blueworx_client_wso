@@ -251,7 +251,7 @@ final class BlueWorx_Upgrade_Flow {
 			// SureCart words an unpaid amount as "$0", so the figure itself decides.
 			$checkout = $subscription->current_period->checkout ?? null;
 			$paid     = (int) ( $checkout->paid_amount ?? 0 ) > 0 ? ( $checkout->paid_display_amount ?? '' ) : '';
-			$plan = array(
+			$plan     = array(
 				'id'         => (string) $subscription->id,
 				'level'      => $level,
 				'tier'       => (int) array_search( $product_id, self::get_products( $level ), true ),
