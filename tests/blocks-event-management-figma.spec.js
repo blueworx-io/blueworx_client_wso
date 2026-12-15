@@ -67,7 +67,7 @@ test.describe('Event Management page matches its Figma design', () => {
 
     test('a page not marked for it keeps the normal sizes', async ({ page }) => {
       const slug = 'blocks-em-figma-other';
-      createPageWithBlocks(slug, 'Other', patternContent('wso/page-workshops'));
+      createPageWithBlocks(slug, 'Other', patternContent('wso/page-appraisals'));
       try {
         await page.setViewportSize(DESKTOP);
         await page.goto(`/${slug}/`);

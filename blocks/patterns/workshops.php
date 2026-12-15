@@ -52,6 +52,7 @@ return BlueWorx_Blocks::block_markup(
 		'buttonTwoUrl'   => '#custom-programme',
 		'imageUrl'       => $wso_images . 'workshops-hero.jpg',
 		'imageAlt'       => 'Two players mid-rally on a glass court',
+		'size'           => 'large',
 	)
 ) . "\n\n" . BlueWorx_Blocks::block_markup(
 	'wso/section-intro',
@@ -102,7 +103,7 @@ return BlueWorx_Blocks::block_markup(
 	'wso/section-programme',
 	array(
 		'anchor'      => 'custom-programme',
-		'eyebrow'     => 'Custom programme',
+		'eyebrow'     => 'Custom programmes',
 		'heading'     => 'NEED A PROGRAMME BUILT AROUND YOU?',
 		'text'        => 'WSO training activities are developed for the referee, the player, and the coach. They are developed specifically to suit your individual needs to help prepare your personnel to achieve their best performance possible.',
 		'ticks'       => array( 'Player-focused group coaching workshops', 'Coach information programme', 'Referee workshops' ),
