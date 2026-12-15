@@ -4,7 +4,7 @@ Tags: blueworx, users, api
 Requires at least: 6.3
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.29.0
+Stable tag: 1.30.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,6 +24,9 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 4. Open **BlueWorx Labs** in the main admin menu to view WSO role protections and toggle features.
 
 == Changelog ==
+
+= 1.30.0 =
+New and switched off: DataTalks can be told when someone buys Level 1 or above, or a player certificate: their name, email, what they bought and when. Nothing is said about marketing consent. Switch on "Send course purchases to DataTalks" on the DataTalks Sync screen once DataTalks has confirmed the field names.
 
 = 1.29.0 =
 New and switched off: members who finish a referee level can move to the next one in one step. Referee Pricing shows their own levels and prices, the Subscriptions screen shows an upgrade banner, and a review screen explains the swap before they pay. Switch on "Level upgrades" in BlueWorx Labs, after a test payment.

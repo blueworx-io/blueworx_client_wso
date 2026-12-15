@@ -16,6 +16,9 @@ final class BlueWorx_DataTalks_Sync {
 	private const FORM_SYNC_ACTION = 'blueworx_datatalks_process_form_sync';
 	private const FORM_POST_TYPE   = 'sureforms_form';
 
+	private const PURCHASE_SYNC_ACTION = 'blueworx_datatalks_process_purchase_sync';
+	private const PURCHASE_SENT_PREFIX = 'blueworx_datatalks_purchase_';
+
 	/**
 	 * Form + email pairs already queued during this request.
 	 *
@@ -41,6 +44,9 @@ final class BlueWorx_DataTalks_Sync {
 		// the submission request. Newer versions fire both; the same person is only queued once.
 		add_action( 'srfm_form_submit', array( $this, 'sync_form_response' ), 20, 1 );
 		add_action( self::FORM_SYNC_ACTION, array( $this, 'process_queued_form_sync' ), 10, 4 );
+		add_action( 'surecart/purchase_created', array( $this, 'sync_purchase' ), 20 );
+		add_action( 'surecart/purchase_updated', array( $this, 'sync_upgraded_purchase' ), 20, 2 );
+		add_action( self::PURCHASE_SYNC_ACTION, array( $this, 'process_queued_purchase_sync' ), 10, 4 );
 	}
 
 	public function add_settings_page(): void {
@@ -87,6 +93,7 @@ final class BlueWorx_DataTalks_Sync {
 		return array(
 			'enabled'           => ! empty( $settings['enabled'] ) ? '1' : '0',
 			'learndash_enabled' => ! empty( $settings['learndash_enabled'] ) ? '1' : '0',
+			'purchases_enabled' => ! empty( $settings['purchases_enabled'] ) ? '1' : '0',
 			'sureforms_forms'   => $forms,
 			'access_key'        => sanitize_text_field( $settings['access_key'] ?? '' ),
 			'secret_key'        => $secret_key,
@@ -192,6 +199,19 @@ final class BlueWorx_DataTalks_Sync {
 									<span class="blueworx-toggle-message" aria-live="polite"></span>
 								</div>
 							</div>
+							<div class="blueworx-toggle-row">
+								<div>
+									<strong>Send course purchases to DataTalks</strong>
+									<span>When enabled, anyone who buys Level 1 or above, or a player certificate, is sent with their name, email, what they bought and when. Keep this off until DataTalks has confirmed the field names latest_purchase and purchase_date.</span>
+								</div>
+								<div class="blueworx-toggle-control">
+									<label class="blueworx-switch" aria-label="Send course purchases to DataTalks">
+										<input type="checkbox" name="<?php echo esc_attr( self::OPTION_NAME ); ?>[purchases_enabled]" value="1" <?php checked( $settings['purchases_enabled'], '1' ); ?>>
+										<span class="blueworx-switch-slider"></span>
+									</label>
+									<span class="blueworx-toggle-message" aria-live="polite"></span>
+								</div>
+							</div>
 						</div>
 					</div>
 
@@ -260,7 +280,7 @@ final class BlueWorx_DataTalks_Sync {
 			</div>
 			<script>
 				(function () {
-					const toggles = document.querySelectorAll('input[name="<?php echo esc_js( self::OPTION_NAME ); ?>[enabled]"], input[name="<?php echo esc_js( self::OPTION_NAME ); ?>[learndash_enabled]"]');
+					const toggles = document.querySelectorAll('input[name="<?php echo esc_js( self::OPTION_NAME ); ?>[enabled]"], input[name="<?php echo esc_js( self::OPTION_NAME ); ?>[learndash_enabled]"], input[name="<?php echo esc_js( self::OPTION_NAME ); ?>[purchases_enabled]"]');
 
 					if (!toggles.length) {
 						return;
@@ -272,7 +292,7 @@ final class BlueWorx_DataTalks_Sync {
 							const formData = new FormData();
 							formData.append('action', 'blueworx_datatalks_toggle');
 							formData.append('nonce', '<?php echo esc_js( wp_create_nonce( 'blueworx_datatalks_toggle' ) ); ?>');
-							formData.append('setting', toggle.name.indexOf('[learndash_enabled]') !== -1 ? 'learndash_enabled' : 'enabled');
+							formData.append('setting', toggle.name.slice(toggle.name.indexOf('[') + 1, -1));
 							formData.append('enabled', toggle.checked ? '1' : '0');
 
 							toggle.disabled = true;
@@ -328,7 +348,7 @@ final class BlueWorx_DataTalks_Sync {
 		$settings = $this->get_settings();
 		$setting  = sanitize_key( $_POST['setting'] ?? 'enabled' );
 
-		if ( ! in_array( $setting, array( 'enabled', 'learndash_enabled' ), true ) ) {
+		if ( ! in_array( $setting, array( 'enabled', 'learndash_enabled', 'purchases_enabled' ), true ) ) {
 			wp_send_json_error();
 		}
 
@@ -467,8 +487,10 @@ final class BlueWorx_DataTalks_Sync {
 
 	/**
 	 * Sends one signed payload to DataTalks and records the outcome in the API history.
+	 *
+	 * @return bool Whether DataTalks accepted it.
 	 */
-	private function deliver( array $settings, array $payload, string $trigger, int $user_id, string $email ): void {
+	private function deliver( array $settings, array $payload, string $trigger, int $user_id, string $email ): bool {
 		$response = $this->send_signed_request( $settings, $payload );
 
 		if ( is_wp_error( $response ) ) {
@@ -482,7 +504,7 @@ final class BlueWorx_DataTalks_Sync {
 					'message'       => $response->get_error_message(),
 				)
 			);
-			return;
+			return false;
 		}
 
 		$code   = wp_remote_retrieve_response_code( $response );
@@ -499,6 +521,120 @@ final class BlueWorx_DataTalks_Sync {
 				'message'       => $this->shorten_message( $body ),
 			)
 		);
+
+		return 'Success' === $status;
+	}
+
+	/**
+	 * Someone bought something in the shop.
+	 *
+	 * @param mixed $purchase The SureCart purchase.
+	 */
+	public function sync_purchase( $purchase ): void {
+		if ( ! is_object( $purchase ) ) {
+			return;
+		}
+
+		$bought_at = $purchase->created_at ?? 0;
+		$bought_at = is_numeric( $bought_at ) ? (int) $bought_at : (int) strtotime( (string) $bought_at );
+
+		// SureCart can report an old order again, long after it was sent or from before this was switched on.
+		if ( $bought_at < time() - WEEK_IN_SECONDS ) {
+			return;
+		}
+
+		$this->queue_purchase( $purchase, (string) ( $purchase->product_id ?? '' ), $bought_at );
+	}
+
+	/**
+	 * A purchase changed. Only a move up to a higher level counts as buying something new.
+	 *
+	 * @param mixed $purchase The SureCart purchase.
+	 * @param mixed $request  What changed, as SureCart was told it.
+	 */
+	public function sync_upgraded_purchase( $purchase, $request = null ): void {
+		$to       = $request->data->object->product ?? '';
+		$from     = $request->data->previous_attributes->product ?? '';
+		$to       = is_object( $to ) ? (string) ( $to->id ?? '' ) : (string) $to;
+		$from     = is_object( $from ) ? (string) ( $from->id ?? '' ) : (string) $from;
+		$products = BlueWorx_Course_Catalog::PRODUCTS;
+		$levels   = array_keys( BlueWorx_Course_Catalog::COURSES );
+
+		// Courses are listed lowest level first.
+		if ( ! is_object( $purchase ) || '' === $from || ! isset( $products[ $to ] )
+			|| array_search( $products[ $to ], $levels, true ) <= (int) array_search( $products[ $from ] ?? 0, $levels, true ) ) {
+			return;
+		}
+
+		$this->queue_purchase( $purchase, $to, time() );
+	}
+
+	private function queue_purchase( object $purchase, string $product_id, int $bought_at ): void {
+		$settings = $this->get_settings();
+
+		if ( '1' !== $settings['purchases_enabled'] || ! $this->has_required_settings( $settings )
+			|| ! isset( BlueWorx_Course_Catalog::PRODUCTS[ $product_id ] )
+			|| empty( $purchase->id ) || empty( $purchase->customer_id ) || empty( $purchase->live_mode ) || ! empty( $purchase->revoked ) ) {
+			return;
+		}
+
+		$args = array( (string) $purchase->id, $product_id, (string) $purchase->customer_id, $bought_at );
+
+		if ( ! $this->queue_job( self::PURCHASE_SYNC_ACTION, $args ) ) {
+			$this->process_queued_purchase_sync( ...$args );
+		}
+	}
+
+	public function process_queued_purchase_sync( string $purchase_id, string $product_id, string $customer_id, int $bought_at ): void {
+		$settings = $this->get_settings();
+		$course   = BlueWorx_Course_Catalog::full_label( BlueWorx_Course_Catalog::PRODUCTS[ $product_id ] ?? 0 );
+		// SureCart reports a purchase at checkout and again by webhook: each course in it is sent once.
+		$sent_key = self::PURCHASE_SENT_PREFIX . md5( $purchase_id . '|' . $course );
+
+		// The switch is checked again here: it may have been turned off while the job waited.
+		if ( '1' !== $settings['purchases_enabled'] || ! $this->has_required_settings( $settings ) || '' === $course || get_transient( $sent_key ) ) {
+			return;
+		}
+
+		$trigger  = 'Purchase: ' . $course;
+		$customer = class_exists( '\SureCart\Models\Customer' ) ? \SureCart\Models\Customer::find( $customer_id ) : null;
+		$email    = is_object( $customer ) && ! is_wp_error( $customer ) ? sanitize_email( (string) ( $customer->email ?? '' ) ) : '';
+
+		if ( ! is_email( $email ) ) {
+			$this->add_history_record(
+				array(
+					'trigger' => $trigger,
+					'status'  => 'Failed',
+					'message' => 'The shop did not give an email address for this buyer, so nothing was sent.',
+				)
+			);
+			return;
+		}
+
+		$first_name = sanitize_text_field( (string) ( $customer->first_name ?? '' ) );
+		$last_name  = sanitize_text_field( (string) ( $customer->last_name ?? '' ) );
+		$full_name  = trim( $first_name . ' ' . $last_name );
+		$full_name  = '' !== $full_name ? $full_name : sanitize_text_field( (string) ( $customer->name ?? '' ) );
+
+		// Nothing is said about marketing consent: buying a course is not agreeing to marketing.
+		$payload = array(
+			'type' => 'wso_profile',
+			'data' => array(
+				'name'            => $full_name !== '' ? $full_name : $email,
+				'first_name'      => $first_name,
+				'last_name'       => $last_name,
+				'email'           => $email,
+				'latest_purchase' => $course,
+				'purchase_date'   => gmdate( 'Y-m-d H:i:s', $bought_at ),
+				'profile_updated' => gmdate( 'Y-m-d H:i:s' ),
+			),
+		);
+
+		// Marked before sending, so a second report that arrives meanwhile is not sent too.
+		set_transient( $sent_key, 1, MONTH_IN_SECONDS );
+		if ( ! $this->deliver( $settings, $payload, $trigger, 0, $email ) ) {
+			delete_transient( $sent_key );
+		}
 	}
 
 	/**
@@ -1137,6 +1273,7 @@ final class BlueWorx_DataTalks_Sync {
 			array(
 				'enabled'           => '0',
 				'learndash_enabled' => '0',
+				'purchases_enabled' => '0',
 				'sureforms_forms'   => array(),
 				'access_key'        => '',
 				'secret_key'        => '',
