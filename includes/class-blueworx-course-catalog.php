@@ -60,6 +60,28 @@ final class BlueWorx_Course_Catalog {
 		),
 	);
 
+	/**
+	 * The SureCart products that sell a course: product ID => course ID. Each
+	 * level has one product per country price tier, in tier order 1, 2, 3.
+	 * Level 0 is free, so it is not here.
+	 */
+	public const PRODUCTS = array(
+		'b9cc3deb-b32f-46f8-b896-fc19a9acbc3b' => 1802,
+		'f91439df-659f-4f04-a4fc-13d1a4416d9e' => 1802,
+		'8c23ac08-fdf7-4dbc-9ed0-4ee54a9f75c0' => 1802,
+		'eed26a2c-4a9b-4432-a5dd-30fdd5061aa9' => 2039,
+		'fb7747a0-3ae0-4b4a-8af3-737e249078a1' => 2039,
+		'3aca5896-40e3-4afe-91ac-4f5381fb2d9f' => 2039,
+		'98820574-5148-4a5a-a85c-24d3a4bfcb55' => 3282,
+		'a01e734e-a9e2-413c-a6b3-50ba8969f36a' => 3282,
+		'f8c34472-91cf-4286-af4f-a64337016d6b' => 3282,
+		'56757070-bfa9-43dc-9583-fb97fe6f584a' => 3468,
+		'425bbceb-aa96-4db5-b726-cd0fdda70f68' => 3468,
+		'1c405879-302f-4bf6-9119-28d923ce5e39' => 3468,
+		'5591f146-bad0-4b4d-b281-a0a3d61671fc' => 2271,
+		'b050c47d-9577-4a46-b4c8-37c2dc2122cc' => 4886,
+	);
+
 	public static function report_label( int $id ): string {
 		return (string) ( self::COURSES[ $id ]['report_label'] ?? '' );
 	}

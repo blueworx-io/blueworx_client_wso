@@ -16,6 +16,8 @@ const { ADMIN_USER, ADMIN_PASS, ADMIN_STATE } = require('./helpers');
 
 const WP_CONTENT = path.join(__dirname, '..', '.wp-test', 'wp', 'wp-content');
 
+const SURECART_STUB = path.join(__dirname, 'fixtures', 'surecart-stub.php');
+
 const MU_PLUGIN = `<?php
 /**
  * Plugin Name: WSO test harness helpers
@@ -31,6 +33,11 @@ add_filter( 'should_load_remote_block_patterns', '__return_false' );
 if ( get_option( 'wso_test_load_all_block_assets' ) ) {
 	add_filter( 'should_load_separate_core_block_assets', '__return_false', 99 );
 	add_filter( 'should_load_block_assets_on_demand', '__return_false', 99 );
+}
+
+// The upgrade flow's specs stand in for SureCart and LearnDash while this option is set.
+if ( get_option( 'wso_test_surecart' ) ) {
+	require_once ${JSON.stringify(SURECART_STUB)};
 }
 `;
 

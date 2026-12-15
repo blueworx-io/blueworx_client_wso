@@ -563,8 +563,13 @@ final class BlueWorx_WSO_Enhancements {
 	}
 
 	private function resolve_level_4_access(): bool {
-		$user_id = get_current_user_id();
+		return self::is_level_4_approved( get_current_user_id() );
+	}
 
+	/**
+	 * Whether WSO has approved this user for Level 4/5.
+	 */
+	public static function is_level_4_approved( int $user_id ): bool {
 		if ( ! $user_id ) {
 			return false;
 		}
@@ -573,14 +578,14 @@ final class BlueWorx_WSO_Enhancements {
 			$acf_value = get_field( self::LEVEL_4_APPROVED_FIELD, 'user_' . $user_id );
 
 			if ( $acf_value !== null ) {
-				return $this->is_truthy_value( $acf_value );
+				return self::is_truthy_value( $acf_value );
 			}
 		}
 
-		return $this->is_truthy_value( get_user_meta( $user_id, self::LEVEL_4_APPROVED_FIELD, true ) );
+		return self::is_truthy_value( get_user_meta( $user_id, self::LEVEL_4_APPROVED_FIELD, true ) );
 	}
 
-	private function is_truthy_value( $value ): bool {
+	private static function is_truthy_value( $value ): bool {
 		return in_array( $value, array( true, 1, '1', 'true', 'yes', 'on' ), true );
 	}
 

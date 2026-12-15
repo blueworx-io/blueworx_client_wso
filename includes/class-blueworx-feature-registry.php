@@ -182,6 +182,13 @@ final class BlueWorx_Feature_Registry {
 						'lock'        => false,
 					),
 					array(
+						'slug'        => 'upgrade_flow',
+						'name'        => 'Level upgrades',
+						'description' => 'Members who finish a referee level can move to the next one from the Referee Pricing page and their Subscription screen.',
+						'default'     => '0',
+						'lock'        => false,
+					),
+					array(
 						'slug'        => 'support_chat',
 						'name'        => 'Support chat',
 						'description' => 'The Handover chat button on every page of the site. Switch off to hide it everywhere; choose below who sees it.',

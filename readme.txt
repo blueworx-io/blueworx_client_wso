@@ -4,7 +4,7 @@ Tags: blueworx, users, api
 Requires at least: 6.3
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.28.5
+Stable tag: 1.29.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,6 +24,9 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 4. Open **BlueWorx Labs** in the main admin menu to view WSO role protections and toggle features.
 
 == Changelog ==
+
+= 1.29.0 =
+New and switched off: members who finish a referee level can move to the next one in one step. Referee Pricing shows their own levels and prices, the Subscriptions screen shows an upgrade banner, and a review screen explains the swap before they pay. Switch on "Level upgrades" in BlueWorx Labs, after a test payment.
 
 = 1.28.5 =
 The Appraisals page now matches the design's spacing, columns and shapes on desktop, tablet and phone. The breadcrumb sits with the hero words, and the face to face photo is plain.
