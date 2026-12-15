@@ -24,7 +24,7 @@ return BlueWorx_Blocks::block_markup(
 	'wso/section-statement',
 	array(
 		'eyebrow' => 'What is a WSO appraisal?',
-		'heading' => 'Our appraisals are the officially recognised standard in officiating and are <strong>required to confirm your refereeing levels from L2+</strong>.',
+		'heading' => 'Our appraisals are the officially recognised standard in officiating and are <strong>required to confirm your refereeing levels from L2+.</strong>',
 		'textOne' => 'WSO appraisals are the ideal solution to meet your appraising needs. Appraisals are specific to developing individual referees because they offer accurate and detailed feedback to understand the current level of performance in the appraised matches.',
 		'textTwo' => 'They are an excellent tool for gaining insight into areas of strength and areas which require extra attention.',
 		'cards'   => array(

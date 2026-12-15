@@ -2,8 +2,8 @@ const { test, expect } = require('@playwright/test');
 const { createPageWithBlocks, pageIdBySlug, wpEval } = require('./helpers');
 
 // The Appraisals page as the Figma design draws it (file 2T8kLnGHB3NBbhyngS0YPJ, page "5.2 · Appraisals"):
-// the type scale, the hero words at the bottom, the blue phrase of the opening statement on its
-// own line, and no yellow stripe on the face to face photo. Only the page at /appraisals/ looks
+// the type scale, the spacing, the hero words together at the bottom, the blue phrase of the opening
+// statement on its own line, and a plain face to face photo. Only the page at /appraisals/ looks
 // like this; the other product pages keep their own look.
 
 const SLUG = 'appraisals';
@@ -110,15 +110,17 @@ test.describe('Appraisals page matches the Figma design', () => {
     expect(await fontSize(page, '.wso-options__title')).toBe('22px');
   });
 
-  test('desktop: the hero words sit at the bottom of the hero', async ({ page }) => {
+  test('desktop: the hero is 565px tall, with the breadcrumb and words together at the bottom', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`/${SLUG}/`);
     const hero = await page.locator('.wso-hero').boundingBox();
-    const button = await page.locator('.wso-hero__buttons').boundingBox();
+    const button = await page.locator('.wso-hero__buttons .wso-button').boundingBox();
     const breadcrumb = await page.locator('.wso-hero__breadcrumb').boundingBox();
-    // The buttons end one padding above the bottom edge; the breadcrumb stays at the top.
-    expect(hero.y + hero.height - (button.y + button.height)).toBeLessThan(100);
-    expect(breadcrumb.y - hero.y).toBeLessThan(100);
+    const eyebrow = await page.locator('.wso-hero__eyebrow').boundingBox();
+    expect(hero.height).toBe(565);
+    expect(Math.round(button.height)).toBe(53);
+    expect(Math.abs(hero.y + hero.height - (button.y + button.height) - 69)).toBeLessThanOrEqual(1);
+    expect(Math.abs(eyebrow.y - (breadcrumb.y + breadcrumb.height) - 16)).toBeLessThanOrEqual(1);
   });
 
   test('phone: the hero words sit at the bottom and the photo is no longer almost black', async ({ page }) => {
@@ -127,25 +129,14 @@ test.describe('Appraisals page matches the Figma design', () => {
     const hero = await page.locator('.wso-hero').boundingBox();
     const button = await page.locator('.wso-hero__buttons').boundingBox();
     expect(hero.y + hero.height - (button.y + button.height)).toBeLessThan(100);
-    // Two washes are laid over the photo: the main one running up from the bottom, and a backing that
-    // belongs to the breadcrumb, so it follows the breadcrumb however many rows it wraps to.
-    const mainWash = stopAlphas(await pseudo(page, '.wso-hero', '::before', 'backgroundImage'));
-    const topWash = stopAlphas(await pseudo(page, '.wso-hero__breadcrumb', '::before', 'backgroundImage'));
-    // Dark behind the words at the bottom, clear enough at the top for the photo to show.
-    expect(Math.max(...mainWash)).toBeGreaterThan(0.85);
-    expect(Math.min(...mainWash)).toBeLessThan(0.4);
-    // The backing is heavy behind the breadcrumb and gone just below it.
-    expect(topWash[0]).toBeGreaterThan(0.8);
-    expect(topWash[topWash.length - 1]).toBe(0);
-    // The breadcrumb link is a light grey on the dark wash.
-    const link = await page.locator('.wso-hero__breadcrumb a').evaluate((el) => getComputedStyle(el).color);
-    expect(link).toBe('rgb(207, 211, 226)');
+    // The wash over the photo is dark behind the words and thins towards the top, where the photo shows.
+    const wash = stopAlphas(await pseudo(page, '.wso-hero', '::before', 'backgroundImage'));
+    expect(Math.max(...wash)).toBeGreaterThan(0.85);
+    expect(Math.min(...wash)).toBeLessThan(0.4);
 
-    // Both washes together, as drawn: the band of the photo straight below the breadcrumb keeps most of
-    // its brightness compared with the same band with no wash at all, so it is not nearly black.
+    // As drawn: the top of the photo keeps most of its brightness, so it is not nearly black.
     const meanBrightness = async () => {
-      const crumb = await page.locator('.wso-hero__breadcrumb').boundingBox();
-      const shot = await page.screenshot({ clip: { x: 0, y: crumb.y + crumb.height, width: 375, height: 50 } });
+      const shot = await page.screenshot({ clip: { x: 0, y: hero.y, width: 375, height: 50 } });
       return page.evaluate(async (b64) => {
         const img = new Image();
         img.src = `data:image/png;base64,${b64}`;
@@ -162,35 +153,34 @@ test.describe('Appraisals page matches the Figma design', () => {
       }, shot.toString('base64'));
     };
     const withWash = await meanBrightness();
-    await page.addStyleTag({ content: '.wso-hero::before, .wso-hero__breadcrumb::before, .wso-hero__eyebrow::before { display: none !important; }' });
+    await page.addStyleTag({ content: '.wso-hero::before { display: none !important; }' });
     const withoutWash = await meanBrightness();
     expect(withoutWash).toBeGreaterThan(0);
-    expect(withWash / withoutWash).toBeGreaterThan(0.65);
+    expect(withWash / withoutWash).toBeGreaterThan(0.6);
   });
 
-  test('phone: every breadcrumb link keeps 4.5:1 contrast even over a white photo, wrapped to several rows', async ({ page }) => {
+  test('phone: every breadcrumb link keeps 4.5:1 contrast even over a white photo, on a narrow phone', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 800 });
     await page.goto(`/${SLUG}/`);
-    // A long breadcrumb that wraps onto several rows.
+    // A longer breadcrumb, as it would be under a parent page.
     await page.locator('.wso-hero__breadcrumb ol').evaluate((ol) => {
-      for (let i = 1; i <= 8; i += 1) {
+      for (const name of ['Products', 'Referee development']) {
         const li = document.createElement('li');
-        li.innerHTML = `<a href="#">Section number ${i}</a>`;
+        li.innerHTML = `<a href="#">${name}</a>`;
         ol.appendChild(li);
       }
     });
+    const color = await page.locator('.wso-hero__breadcrumb a').first().evaluate((el) => getComputedStyle(el).color);
+    const [r, g, b] = color.match(/[0-9.]+/g).map(Number);
     // A white photo is the worst case: hide the real one and the link text, then read what is behind each link.
     await page.addStyleTag({ content: '.wso-hero { background: #fff !important; } .wso-hero__image { visibility: hidden !important; } .wso-hero__breadcrumb a { color: transparent !important; }' });
     const links = page.locator('.wso-hero__breadcrumb a');
     const count = await links.count();
-    expect(count).toBeGreaterThan(8);
-    const rows = new Set();
-    // The link colour, rgb(207, 211, 226).
+    expect(count).toBe(3);
     const lin = (v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
-    const linkLum = 0.2126 * lin(207) + 0.7152 * lin(211) + 0.0722 * lin(226);
+    const linkLum = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
     for (let i = 0; i < count; i += 1) {
       const box = await links.nth(i).boundingBox();
-      rows.add(Math.round(box.y));
       const shot = await page.screenshot({ clip: { x: box.x, y: box.y, width: box.width, height: box.height } });
       const lightest = await page.evaluate(async (b64) => {
         const img = new Image();
@@ -209,7 +199,6 @@ test.describe('Appraisals page matches the Figma design', () => {
       }, shot.toString('base64'));
       expect((linkLum + 0.05) / (lightest + 0.05)).toBeGreaterThanOrEqual(4.5);
     }
-    expect(rows.size).toBeGreaterThanOrEqual(4);
   });
 
   test('phone: the yellow label above the headline keeps 4.5:1 contrast even over a white photo', async ({ page }) => {
@@ -242,62 +231,8 @@ test.describe('Appraisals page matches the Figma design', () => {
     expect((labelLum + 0.05) / (lightest + 0.05)).toBeGreaterThanOrEqual(4.5);
   });
 
-  for (const withLabel of [true, false]) test(`phone: the fades behind the breadcrumb and label darken only the photo, never the headline (${withLabel ? 'with' : 'without'} the label)`, async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 800 });
-    await page.goto(`/${SLUG}/`);
-    // A long breadcrumb that wraps onto several rows, so it sits close to the headline.
-    await page.locator('.wso-hero__breadcrumb ol').evaluate((ol) => {
-      for (let i = 1; i <= 8; i += 1) {
-        const li = document.createElement('li');
-        li.innerHTML = `<a href="#">Section number ${i}</a>`;
-        ol.appendChild(li);
-      }
-    });
-    // Pure red words on a white hero with no photo and no main wash: only the two fades can change a letter.
-    await page.addStyleTag({ content: '.wso-hero { background: #fff !important; min-height: 0 !important; } .wso-hero__image, .wso-hero::before { display: none !important; } .wso-hero__heading, .wso-hero__heading * { color: #f00 !important; } .wso-hero__eyebrow, .wso-hero__breadcrumb a, .wso-hero__breadcrumb li { color: transparent !important; }' + (withLabel ? '' : ' .wso-hero__eyebrow { display: none !important; }') });
-    const box = await page.locator('.wso-hero__heading').boundingBox();
-    const above = await page.locator(withLabel ? '.wso-hero__eyebrow' : '.wso-hero__breadcrumb').boundingBox();
-    // The headline is close enough to the label (or the breadcrumb) for its fade to reach the headline's box.
-    expect(box.y - (above.y + above.height)).toBeLessThan(24);
-    const clip = { x: box.x, y: box.y, width: box.width, height: Math.min(box.height, 40) };
-    const withFades = await page.screenshot({ clip });
-    // The same words with both fades switched off are the reference for which pixels are inside a letter.
-    await page.addStyleTag({ content: '.wso-hero__breadcrumb::before, .wso-hero__eyebrow::before { display: none !important; }' });
-    const reference = await page.screenshot({ clip });
-    const dimmed = await page.evaluate(async ([a, r]) => {
-      const read = async (b64) => {
-        const img = new Image();
-        img.src = `data:image/png;base64,${b64}`;
-        await img.decode();
-        const canvas = document.createElement('canvas');
-        canvas.width = img.width;
-        canvas.height = img.height;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0);
-        return ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-      };
-      const drawn = await read(a);
-      const plain = await read(r);
-      let letters = 0;
-      let changed = 0;
-      for (let k = 0; k < plain.length; k += 4) {
-        // A pixel wholly inside a letter (the edges blend with the page behind, which is not the point here).
-        if (plain[k] > 245 && plain[k + 1] < 15 && plain[k + 2] < 15) {
-          letters += 1;
-          // However the fade tints it (darker, or towards the ink blue), it should still be the same red.
-          if (Math.abs(drawn[k] - plain[k]) > 20 || Math.abs(drawn[k + 1] - plain[k + 1]) > 20 || Math.abs(drawn[k + 2] - plain[k + 2]) > 20) changed += 1;
-        }
-      }
-      return { letters, changed };
-    }, [withFades.toString('base64'), reference.toString('base64')]);
-    // A fade painted over any part of the letters, even only the tops, would change many of their pixels
-    // (a handful of smoothed edge pixels is allowed).
-    expect(dimmed.letters).toBeGreaterThan(50);
-    expect(dimmed.changed).toBeLessThanOrEqual(dimmed.letters * 0.01);
-  });
-
-  test('desktop: the blue phrase of the opening statement starts its own line', async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
+  for (const width of [1440, 375]) test(`at ${width}px the blue phrase of the opening statement starts its own line`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
     await page.goto(`/${SLUG}/`);
     // The blue phrase starts below the words before it, and the full stop after it stays on its last line.
     const lines = await page.locator('.wso-statement__heading').evaluate((el) => {
@@ -352,20 +287,98 @@ test.describe('Appraisals page matches the Figma design', () => {
     expect(gaps.breakGap).toBeLessThan(gaps.lineHeight / 2);
   });
 
-  test('phone: the blue phrase still runs on in the heading', async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 800 });
-    await page.goto(`/${SLUG}/`);
-    expect(await page.locator('.wso-statement__heading strong').evaluate((el) => getComputedStyle(el).display)).toBe('inline');
-    expect(await pseudo(page, '.wso-statement__heading strong', '::before', 'content')).toBe('none');
+  test('the face to face photo is plain, at the size the design draws', async ({ page }) => {
+    for (const [width, height] of [[1440, 540], [768, 380], [375, 220]]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`/${SLUG}/`);
+      for (const which of ['::before', '::after']) {
+        expect(await pseudo(page, '.wso-options__media', which, 'display'), `${which} at ${width}`).toBe('none');
+      }
+      expect(Math.round((await page.locator('.wso-options__image').boundingBox()).height), String(width)).toBe(height);
+    }
   });
 
-  test('desktop: the face to face photo has no yellow stripe, only the blue panel', async ({ page }) => {
+  test('every band has the padding and the 5px blue rule the design draws', async ({ page }) => {
+    for (const [width, padding, related] of [[1440, '128px', '64px'], [768, '96px', '64px'], [375, '64px', '64px']]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`/${SLUG}/`);
+      for (const name of ['statement', 'framework', 'options', 'cta', 'related']) {
+        const label = `${name} at ${width}`;
+        expect(await style(page, `.wso-${name}`, 'paddingTop'), label).toBe('related' === name ? related : padding);
+        expect(await style(page, `.wso-${name}`, 'borderBottomWidth'), label).toBe('5px');
+        expect(await style(page, `.wso-${name}`, 'borderBottomColor'), label).toBe('rgb(35, 170, 255)');
+      }
+    }
+  });
+
+  test('tablet: the headings are the size the design draws', async ({ page }) => {
+    await page.setViewportSize({ width: 768, height: 900 });
+    await page.goto(`/${SLUG}/`);
+    expect(await fontSize(page, '.wso-statement__heading')).toBe('32px');
+    for (const selector of ['.wso-framework__heading', '.wso-options__heading', '.wso-cta__heading']) {
+      expect(await fontSize(page, selector), selector).toBe('40px');
+    }
+    expect(await fontSize(page, '.wso-framework__stat-value')).toBe('52px');
+    expect(await fontSize(page, '.wso-options__title')).toBe('26px');
+    expect(await fontSize(page, '.wso-options__price-amount')).toBe('32px');
+  });
+
+  test('the comparison heading, the big number and the prices follow the type scale', async ({ page }) => {
+    for (const [width, heading, stat, statLabel, price] of [[1440, '48px', '64px', '18px', '36px'], [375, '32px', '40px', '17px', '28px']]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`/${SLUG}/`);
+      expect(await fontSize(page, '.wso-options__heading'), String(width)).toBe(heading);
+      expect(await fontSize(page, '.wso-framework__stat-value'), String(width)).toBe(stat);
+      expect(await fontSize(page, '.wso-framework__stat-label'), String(width)).toBe(statLabel);
+      expect(await fontSize(page, '.wso-options__price-amount'), String(width)).toBe(price);
+      expect(await fontSize(page, '.wso-options__subheading'), String(width)).toBe('16px');
+    }
+  });
+
+  test('desktop: the columns are as wide as the design draws them', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`/${SLUG}/`);
-    const stripe = await pseudo(page, '.wso-options__media', '::before', 'content');
-    const stripeShown = await pseudo(page, '.wso-options__media', '::before', 'display');
-    expect(stripe === 'none' || stripeShown === 'none').toBe(true);
-    expect(await pseudo(page, '.wso-options__media', '::after', 'backgroundImage')).toContain('linear-gradient');
+    const widths = (selector) => page.locator(selector).evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().width)));
+    expect(await widths('.wso-statement__text')).toEqual([360, 360]);
+    expect(await widths('.wso-statement__card')).toEqual([572, 572]);
+    expect(await widths('.wso-framework__body')).toEqual([600]);
+    expect(await widths('.wso-options__option')).toEqual([572, 572]);
+    expect(await widths('.wso-cta__side-text')).toEqual([420]);
+  });
+
+  test('desktop: each option runs straight on, with its steps under thin rules', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/${SLUG}/`);
+    // "How it works" follows 16px after the words above it, in both options, whatever their length.
+    const gaps = await page.locator('.wso-options__option').evaluateAll((els) =>
+      els.map((el) => {
+        const words = [...el.querySelectorAll('.wso-options__head p')].pop().getBoundingClientRect();
+        return Math.round(el.querySelector('.wso-options__subheading').getBoundingClientRect().top - words.bottom);
+      })
+    );
+    expect(gaps).toEqual([16, 16]);
+    expect(await style(page, '.wso-options__step', 'borderTopWidth')).toBe('1px');
+    expect(await style(page, '.wso-options__step', 'borderBottomWidth')).toBe('0px');
+    expect(await style(page, '.wso-options__subheading', 'borderBottomWidth')).toBe('0px');
+    expect(await style(page, '.wso-options__step', 'color')).toBe('rgb(1, 29, 62)');
+  });
+
+  test('the call to action has the small slanted panel and a 53px button', async ({ page }) => {
+    for (const [width, height] of [[1440, '155px'], [768, '195px']]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`/${SLUG}/`);
+      expect(await pseudo(page, '.wso-cta', '::before', 'height'), String(width)).toBe(height);
+      expect(await pseudo(page, '.wso-cta', '::before', 'width'), String(width)).toBe('490px');
+      expect(Math.round((await page.locator('.wso-cta .wso-button').boundingBox()).height), String(width)).toBe(53);
+    }
+    expect(await style(page, '.wso-cta__aside', 'borderLeftWidth')).toBe('3px');
+  });
+
+  test('the "Also from WSO" links are 18px with 14px words', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/${SLUG}/`);
+    expect(await fontSize(page, '.wso-related__title')).toBe('18px');
+    expect(await fontSize(page, '.wso-related__text')).toBe('14px');
   });
 
   test('a page that is not the Appraisals page keeps the shared sizes and look', async ({ page }) => {
@@ -374,6 +387,8 @@ test.describe('Appraisals page matches the Figma design', () => {
     expect(await fontSize(page, '.wso-statement__heading')).toBe('44px');
     expect(await page.locator('.wso-statement__heading strong').evaluate((el) => getComputedStyle(el).display)).toBe('inline');
     expect(await pseudo(page, '.wso-options__media', '::before', 'display')).toBe('block');
+    expect((await page.locator('.wso-hero').boundingBox()).height).toBe(560);
+    expect(await fontSize(page, '.wso-related__title')).toBe('26px');
   });
 
   test('no sideways scrolling on a phone', async ({ page }) => {

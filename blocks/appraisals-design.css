@@ -4,17 +4,20 @@
  * keep their own look. Each rule starts "html body" so it outranks the blocks' own rules whichever
  * stylesheet is printed last. Colours, fonts and spacing stay the shared names; only what the design
  * draws differently is here.
+ *
+ * The hero and the "Also from WSO" links are not here: the page uses the large hero (section-hero),
+ * and the links that follow it are drawn smaller by section-related.
+ *
+ * Sizes step down twice, as in the design: desktop, tablet (782px and under), phone (599px and under).
  */
 
-/*
- * Text sizes, read from the Figma type scale (file 2T8kLnGHB3NBbhyngS0YPJ, page "5.2 · Appraisals").
- * Desktop: Display 64, H1 48, H2 36, H3 28, Body 16 on a line of 1.6, Small 14 on a line of 1.5,
- * Eyebrow 14 semibold. Phone: Display 40, H1 32, H2 28, H3 22; Body, Small and Eyebrow stay the same.
- * Each size names one from assets/theme-names.css rather than typing it. Anything not listed here
- * keeps the shared size.
- */
+/* Every band: the same space above and below, and a 5px blue rule under it. */
+html body .wso-section:is(.wso-statement, .wso-framework, .wso-options, .wso-cta) {
+	padding-block: var(--space-10);
+	border-bottom: var(--band-rule) solid var(--color-primary);
+}
 
-/* Body text: 16px on a line of 1.6, on desktop and phone. */
+/* Body text: 16px on a line of 1.6. */
 html body .wso-section :is(.wso-framework__text, .wso-options__intro, .wso-cta__side-text) {
 	font-size: var(--text-md);
 	line-height: 1.6;
@@ -35,156 +38,333 @@ html body .wso-section :is(
 	line-height: 1.5;
 }
 
-/* The "Also from WSO" links are not in the list of sizes to change, so they keep the size they had. */
-html body .wso-section .wso-related__text {
-	font-size: var(--text-xs);
-}
-
 /* Eyebrow labels, and the small headings over the notes: 14px semibold. */
-html body .wso-section :is(.wso-eyebrow, .wso-statement__card-label, .wso-framework__note-label) {
+html body .wso-section :is(.wso-eyebrow, .wso-statement__card-label, .wso-framework__note-label, .wso-options__cost-label) {
 	font-size: var(--text-sm);
 	font-weight: 600;
+	line-height: 1.3;
 }
 
-/* Headings, on desktop. */
-@media (min-width: 783px) {
-	html body .wso-section .wso-hero__heading {
-		font-size: var(--text-hero-lg);
-	}
-
-	/* The intro heading (H2) is at most 1000px wide, so it wraps as the design does. */
-	html body .wso-section .wso-statement__heading {
-		max-width: 1000px;
-		font-size: var(--text-h2);
-		line-height: 1.15;
-	}
-
-	html body .wso-section :is(.wso-framework__heading, .wso-cta__heading) {
-		font-size: var(--text-heading-lg);
-	}
-
-	html body .wso-section .wso-options__title {
-		font-size: var(--text-2xl);
-	}
+/* Section headings. */
+html body .wso-section :is(.wso-framework__heading, .wso-options__heading, .wso-cta__heading) {
+	font-size: var(--text-heading-lg);
+	line-height: 1.1;
 }
 
-/* Headings, on a phone. The intro heading keeps the shared 28px, which is the design's H2. */
+/* The opening statement. Its heading is at most 1000px wide, so it wraps as the design does. */
+html body .wso-section .wso-statement__eyebrow {
+	margin-bottom: 0;
+}
+
+html body .wso-section .wso-statement__heading {
+	max-width: 1000px;
+	margin-bottom: var(--related-gap);
+	font-size: var(--text-h2);
+	line-height: 1.15;
+}
+
+/*
+ * The blue phrase starts its own line. An empty block before the phrase breaks the line there and takes
+ * no height of its own, so a heading that starts with the phrase, or already breaks before it, gets no
+ * blank line. Nothing is forced after the phrase, so a full stop following it stays on its last line.
+ */
+html body .wso-section .wso-statement__heading :is(strong, b)::before {
+	content: "";
+	display: block;
+}
+
+html body .wso-section .wso-statement__columns {
+	gap: var(--statement-gap);
+	padding-top: var(--space-6);
+}
+
+html body .wso-section .wso-statement__cards {
+	gap: var(--related-gap);
+	margin-top: var(--related-gap);
+}
+
+html body .wso-section :is(.wso-statement__card, .wso-framework__note) {
+	padding-top: var(--space-3);
+}
+
+html body .wso-section :is(.wso-statement__card-label, .wso-framework__note-label) {
+	margin-bottom: var(--space-3);
+}
+
+/* The yellow band: two equal halves, the words on the left kept clear of the right. */
+html body .wso-section .wso-framework__inner {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+html body .wso-section .wso-framework__lead {
+	padding-right: var(--column-gap);
+}
+
+html body .wso-section .wso-framework__heading {
+	margin-bottom: var(--space-4);
+}
+
+html body .wso-section :is(.wso-framework__plus, .wso-framework__note-text) {
+	color: var(--color-text);
+}
+
+html body .wso-section .wso-framework__stat-value {
+	font-size: var(--text-stat);
+	line-height: 1.05;
+}
+
+html body .wso-section .wso-framework__stat-label {
+	padding-bottom: 0;
+	font-size: var(--text-intro);
+	line-height: 1.3;
+}
+
+html body .wso-section .wso-framework__note {
+	margin-top: var(--space-6);
+}
+
+/* The two ways to be appraised: the heading, a plain photo, then each option running straight on. */
+html body .wso-section :is(.wso-options__eyebrow, .wso-options__heading, .wso-options__media) {
+	margin-bottom: var(--space-5);
+}
+
+html body .wso-section .wso-options__media::before,
+html body .wso-section .wso-options__media::after {
+	display: none;
+}
+
+html body .wso-section .wso-options__columns.wso-options__columns {
+	grid-template-rows: none;
+	column-gap: var(--related-gap);
+}
+
+html body .wso-section .wso-options__columns.wso-options__columns .wso-options__option {
+	display: block;
+	grid-row: auto;
+}
+
+html body .wso-section .wso-options__title {
+	font-size: var(--text-2xl);
+}
+
+html body .wso-section .wso-options__title::before {
+	margin-bottom: var(--space-4);
+	font-weight: var(--weight-normal);
+	line-height: 1.5;
+}
+
+html body .wso-section .wso-options__how {
+	margin-top: 0;
+}
+
+html body .wso-section :is(.wso-options__subheading, .wso-options__aside-heading) {
+	margin-bottom: var(--space-4);
+	padding-bottom: 0;
+	border-bottom: 0;
+	font-size: var(--text-md);
+	line-height: 1.6;
+}
+
+html body .wso-section .wso-options__step {
+	grid-template-columns: var(--course-head-gap) minmax(0, 1fr);
+	padding-block: var(--space-3);
+	border-top: var(--hairline) solid var(--color-hairline);
+	border-bottom: 0;
+	color: var(--color-text);
+}
+
+html body .wso-section .wso-options__step::before {
+	font-size: var(--text-sm);
+	font-weight: var(--weight-normal);
+}
+
+html body .wso-section .wso-options__cost {
+	column-gap: var(--space-2);
+	margin-top: var(--related-gap);
+}
+
+html body .wso-section .wso-options__price-amount {
+	font-size: var(--text-price);
+	line-height: 1.15;
+}
+
+html body .wso-section .wso-options__cost-note {
+	font-size: var(--text-md);
+	line-height: 1.6;
+}
+
+html body .wso-section .wso-options__cost-text {
+	margin-top: var(--space-2);
+}
+
+/* The three tiers: their note beside the label, the prices further apart. */
+html body .wso-section .wso-options__cost--tiers .wso-options__cost-label {
+	margin-bottom: var(--space-3);
+}
+
+html body .wso-section .wso-options__cost--tiers .wso-options__cost-note {
+	margin-bottom: var(--space-3);
+	font-size: var(--text-sm);
+	line-height: 1.5;
+}
+
+html body .wso-section .wso-options__cost--tiers .wso-options__prices {
+	column-gap: var(--space-8);
+}
+
+html body .wso-section .wso-options__cost--tiers .wso-options__cost-text {
+	margin-top: var(--space-3);
+}
+
+html body .wso-section .wso-options__price-label {
+	margin-bottom: var(--space-1);
+	color: var(--color-text);
+	line-height: 1.5;
+}
+
+html body .wso-section .wso-options__aside {
+	margin-top: var(--space-4);
+	padding-top: 0;
+	border-top: 0;
+}
+
+/* The call to action: a small slanted panel in the top right corner, fading out downwards. */
+html body .wso-section.wso-cta::before {
+	inset: 0 0 auto auto;
+	width: var(--request-panel-width);
+	height: var(--cta-panel-height);
+	background: linear-gradient(to bottom, var(--color-primary), transparent);
+	opacity: 0.55;
+	clip-path: polygon(55% 0, 100% 0, 100% 100%, 0 100%);
+}
+
+html body .wso-section .wso-cta__inner {
+	grid-template-columns: minmax(0, 1fr) minmax(0, var(--request-form-width));
+	column-gap: var(--space-7);
+}
+
+html body .wso-section .wso-cta__eyebrow {
+	margin-bottom: var(--stack-gap);
+}
+
+html body .wso-section .wso-cta__heading:last-child {
+	margin-bottom: 0;
+}
+
+html body .wso-section .wso-cta__aside {
+	padding-left: var(--space-4);
+	border-left-width: var(--request-rule);
+}
+
+html body .wso-section .wso-cta__side-text {
+	max-width: none;
+	color: var(--color-on-dark-soft);
+}
+
+html body .wso-section.wso-cta .wso-button {
+	padding: var(--space-4) var(--space-6);
+	font-size: var(--text-sm);
+	line-height: 1.5;
+}
+
+/* Tablet. */
 @media (max-width: 782px) {
-	html body .wso-section .wso-hero__heading {
+	html body .wso-section:is(.wso-statement, .wso-framework, .wso-options, .wso-cta) {
+		padding-block: var(--space-9);
+	}
+
+	html body .wso-section :is(.wso-framework__heading, .wso-options__heading, .wso-cta__heading) {
 		font-size: var(--text-intro-heading);
 	}
 
-	html body .wso-section :is(.wso-framework__heading, .wso-cta__heading) {
+	html body .wso-section .wso-statement__heading {
 		font-size: var(--text-title);
+	}
+
+	html body .wso-section .wso-statement__columns {
+		gap: var(--space-5);
+	}
+
+	html body .wso-section .wso-statement__cards {
+		gap: var(--space-6);
+	}
+
+	html body .wso-section .wso-framework__inner {
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-7);
+	}
+
+	html body .wso-section .wso-framework__lead {
+		padding-right: 0;
+	}
+
+	html body .wso-section .wso-framework__stat-value {
+		font-size: var(--text-stat-tablet);
+	}
+
+	html body .wso-section .wso-options__image {
+		height: var(--options-photo-height-tablet);
+		aspect-ratio: auto;
+	}
+
+	html body .wso-section .wso-options__columns.wso-options__columns {
+		row-gap: var(--space-5);
+	}
+
+	html body .wso-section .wso-options__title {
+		font-size: var(--text-xl);
+	}
+
+	html body .wso-section .wso-options__price-amount {
+		font-size: var(--text-title);
+	}
+
+	html body .wso-section.wso-cta::before {
+		display: block;
+		height: var(--cta-panel-height-tablet);
+	}
+
+	html body .wso-section .wso-cta__inner {
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-7);
+	}
+}
+
+/* Phone. */
+@media (max-width: 599px) {
+	html body .wso-section:is(.wso-statement, .wso-framework, .wso-options, .wso-cta) {
+		padding-block: var(--space-8);
+	}
+
+	html body .wso-section :is(.wso-framework__heading, .wso-options__heading, .wso-cta__heading) {
+		font-size: var(--text-title);
+	}
+
+	html body .wso-section :is(.wso-statement__heading, .wso-options__price-amount) {
+		font-size: var(--text-2xl);
+	}
+
+	html body .wso-section :is(.wso-framework__inner, .wso-cta__inner) {
+		gap: var(--space-6);
+	}
+
+	html body .wso-section .wso-framework__stat-value {
+		font-size: var(--text-intro-heading);
+	}
+
+	html body .wso-section .wso-framework__stat-label {
+		font-size: var(--text-lg);
+	}
+
+	html body .wso-section .wso-options__image {
+		height: var(--options-photo-height-phone);
 	}
 
 	html body .wso-section .wso-options__title {
 		font-size: var(--text-step-title);
 	}
-}
 
-/* The hero: the breadcrumb stays at the top and the words sit at the bottom, on a phone as well. */
-html body .wso-section.wso-hero {
-	align-items: stretch;
-}
-
-html body .wso-section .wso-hero__inner {
-	display: flex;
-	flex-direction: column;
-	justify-content: flex-end;
-}
-
-html body .wso-section .wso-hero__breadcrumb {
-	margin: 0 0 auto;
-	padding-bottom: var(--space-4);
-}
-
-/*
- * On a phone the words are at the bottom, so the wash is heavy there and thins towards the top,
- * letting the photo show. The breadcrumb carries its own backing, as wide as the hero and as tall as
- * the breadcrumb however many rows it wraps to: heavy enough for its grey links to keep 4.5:1 contrast
- * even over a white photo, and fading out just below the last row. The small yellow label above the
- * headline has the same kind of backing. Both sit at the very back of the hero's content (z-index -1,
- * with no layer of their own on the breadcrumb or label), so they darken only the photo and never the
- * words, however close a wrapped breadcrumb or long copy brings them together.
- */
-@media (max-width: 782px) {
-	html body .wso-section.wso-hero::before {
-		background: linear-gradient(
-			to top,
-			color-mix(in srgb, var(--color-ink) 94%, transparent),
-			color-mix(in srgb, var(--color-ink) 72%, transparent) 50%,
-			transparent
-		);
+	html body .wso-section.wso-cta::before {
+		display: none;
 	}
-
-	html body .wso-section .wso-hero__breadcrumb {
-		position: relative;
-	}
-
-	html body .wso-section .wso-hero__breadcrumb::before {
-		content: "";
-		position: absolute;
-		z-index: -1;
-		top: calc(-1 * var(--space-8));
-		right: -100vw;
-		bottom: calc(-1 * var(--space-6));
-		left: -100vw;
-		background: linear-gradient(
-			to bottom,
-			color-mix(in srgb, var(--color-ink) 85%, transparent) calc(100% - var(--space-6) - var(--space-4)),
-			transparent
-		);
-		pointer-events: none;
-	}
-
-	html body .wso-section .wso-hero__eyebrow {
-		position: relative;
-	}
-
-	html body .wso-section .wso-hero__eyebrow::before {
-		content: "";
-		position: absolute;
-		z-index: -1;
-		top: calc(-1 * var(--space-6));
-		right: -100vw;
-		bottom: calc(-1 * var(--space-5));
-		left: -100vw;
-		background: linear-gradient(
-			to bottom,
-			transparent,
-			color-mix(in srgb, var(--color-ink) 85%, transparent) var(--space-6),
-			color-mix(in srgb, var(--color-ink) 85%, transparent) calc(100% - var(--space-5)),
-			transparent
-		);
-		pointer-events: none;
-	}
-
-	/* The breadcrumb's links are the lighter of the theme's two soft greys, for contrast over the photo. */
-	html body .wso-section .wso-hero__breadcrumb a,
-	html body .wso-section .wso-hero__breadcrumb a:is(:link, :visited, :active) {
-		color: var(--color-on-dark-soft);
-	}
-
-	html body .wso-section .wso-hero__breadcrumb a:is(:hover, :focus) {
-		color: var(--color-on-primary);
-	}
-}
-
-/*
- * The blue phrase of the opening statement starts its own line; on a phone it runs on. An empty block
- * before the phrase breaks the line there and takes no height of its own, so a heading that starts
- * with the phrase, or already breaks before it, gets no blank line. Nothing is forced after the phrase,
- * so a full stop following it stays on its last line.
- */
-@media (min-width: 783px) {
-	html body .wso-section .wso-statement__heading :is(strong, b)::before {
-		content: "";
-		display: block;
-	}
-}
-
-/* The face to face photo has only the blue panel on its right edge, no yellow stripe. */
-html body .wso-section .wso-options__media::before {
-	display: none;
 }
