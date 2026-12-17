@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Entries up to 1.10.2 were carried over from `readme.txt`, which stays as the
 WordPress-facing copy of the same history.
 
+## 1.30.1
+
+- Updated the shared page lock to 1.2.1. A client login can still change words, photos, links and lists, and show or hide a section. On Spectra sections it can no longer change the design, or widen a narrow section by accident. The editor now offers clients only standard, Spectra, SureForms and the site’s own blocks.
+
 ## 1.30.0
 
 - New and switched off: DataTalks can be told when someone buys Level 1 or above, or a player certificate: their name, email, what they bought and when. Nothing is said about marketing consent. Switch on "Send course purchases to DataTalks" on the DataTalks Sync screen once DataTalks has confirmed the field names.
