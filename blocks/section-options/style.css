@@ -219,6 +219,37 @@
 	line-height: 1.7;
 }
 
+/* The checkout button under a price. The price in its name is for screen readers: the eye has it just above. */
+.wso-section .wso-options__buy {
+	align-self: flex-start;
+	margin-top: var(--space-4);
+}
+
+/* While the visitor's country is being checked: no price, as the one on a stored page can be another country's. */
+body:is(.tier-1, .tier-2, .tier-3):not(.wso-tier-known) .wso-section .wso-options__price[data-wso-tier] :is(.wso-options__price-label, .wso-options__price-amount, .wso-options__buy-price) {
+	visibility: hidden;
+}
+
+.wso-section .wso-options__buy[aria-disabled="true"] {
+	opacity: 0.6;
+}
+
+.wso-section .wso-options__buy-price {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+/* Only the price for the visitor's own country. The body carries their tier; without one, all three stay. */
+body.tier-1 .wso-section .wso-options__price:is([data-wso-tier="2"], [data-wso-tier="3"]),
+body.tier-2 .wso-section .wso-options__price:is([data-wso-tier="1"], [data-wso-tier="3"]),
+body.tier-3 .wso-section .wso-options__price:is([data-wso-tier="1"], [data-wso-tier="2"]) {
+	display: none;
+}
+
 /* With tier labels the note sits beside the "Cost" label and the prices run across the full width. */
 .wso-section .wso-options__cost--tiers .wso-options__cost-label {
 	grid-column: 1;

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: BlueWorx Labs | World Squash Officiating
  * Description: Custom BlueWorx WordPress functions, including DataTalks user registration sync.
- * Version: 1.30.0
+ * Version: 1.31.1
  * Author: BlueWorx
  * License: GPLv2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -13,7 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'BLUEWORX_CLIENT_WSO_VERSION', '1.30.0' );
+define( 'BLUEWORX_CLIENT_WSO_VERSION', '1.31.1' );
 define( 'BLUEWORX_CLIENT_WSO_FILE', __FILE__ );
 define( 'BLUEWORX_CLIENT_WSO_DIR', plugin_dir_path( __FILE__ ) );
 define( 'BLUEWORX_CLIENT_WSO_URL', plugin_dir_url( __FILE__ ) );
@@ -124,6 +124,8 @@ require_once __DIR__ . '/includes/class-blueworx-datatalks-sync.php';
 require_once __DIR__ . '/includes/class-blueworx-wso-enhancements.php';
 require_once __DIR__ . '/includes/class-blueworx-purchase-access.php';
 require_once __DIR__ . '/includes/class-blueworx-upgrade-flow.php';
+require_once __DIR__ . '/includes/class-blueworx-course-popup.php';
+require_once __DIR__ . '/includes/class-blueworx-upgrade-preview.php';
 require_once __DIR__ . '/includes/trait-blueworx-acf-reader.php';
 require_once __DIR__ . '/includes/trait-blueworx-csv-export.php';
 require_once __DIR__ . '/includes/trait-blueworx-user-counts.php';
@@ -140,6 +142,7 @@ require_once __DIR__ . '/includes/class-blueworx-strategy-page.php';
 require_once __DIR__ . '/includes/class-blueworx-hero.php';
 require_once __DIR__ . '/includes/class-blueworx-blocks.php';
 require_once __DIR__ . '/includes/class-blueworx-support-chat.php';
+require_once __DIR__ . '/includes/class-blueworx-draft-preview.php';
 require_once __DIR__ . '/includes/class-blueworx-page-lock-setup.php';
 // The shared page lock, copied whole from the foundation's page-lock/ folder. Never edit it here.
 require_once __DIR__ . '/blueworx-page-lock/blueworx-page-lock.php';
@@ -147,7 +150,10 @@ require_once __DIR__ . '/blueworx-page-lock/blueworx-page-lock.php';
 new BlueWorx_DataTalks_Sync();
 new BlueWorx_WSO_Enhancements();
 new BlueWorx_Purchase_Access();
-new BlueWorx_Upgrade_Flow();
+$blueworx_upgrade_flow = new BlueWorx_Upgrade_Flow();
+new BlueWorx_Course_Popup( $blueworx_upgrade_flow );
+new BlueWorx_Upgrade_Preview( $blueworx_upgrade_flow );
+new BlueWorx_Draft_Preview();
 new BlueWorx_User_Database();
 new BlueWorx_LearnDash();
 new BlueWorx_Federation_API();

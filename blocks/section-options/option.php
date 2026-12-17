@@ -17,6 +17,9 @@ foreach ( $wso_option['prices'] as $wso_price ) {
 	}
 }
 
+// The page may be kept and given to a visitor from another country, so assets/country-tier.js adds the link.
+$wso_wait = $wso_option['byCountry'] && BlueWorx_Feature_Registry::enabled( 'country_tiers' );
+
 $wso_has_how   = '' !== $wso_option['stepsHeading'] || $wso_option['steps'];
 $wso_has_cost  = '' !== $wso_option['costLabel'] . $wso_option['costNote'] . $wso_option['costText'] || $wso_option['prices'];
 $wso_has_aside = '' !== $wso_option['asideHeading'] . $wso_option['asideText'];
@@ -46,18 +49,21 @@ $wso_has_aside = '' !== $wso_option['asideHeading'] . $wso_option['asideText'];
 		</div>
 	<?php endif; ?>
 	<?php if ( $wso_has_cost ) : ?>
-		<div class="wso-options__cost<?php echo $wso_has_tiers ? ' wso-options__cost--tiers' : ''; ?>">
+		<div class="wso-options__cost<?php echo $wso_has_tiers ? ' wso-options__cost--tiers' : ''; ?><?php echo $wso_option['byCountry'] ? ' wso-options__cost--by-country' : ''; ?>">
 			<?php if ( '' !== $wso_option['costLabel'] ) : ?>
 				<p class="wso-options__cost-label"><?php echo esc_html( $wso_option['costLabel'] ); ?></p>
 			<?php endif; ?>
 			<?php if ( $wso_option['prices'] ) : ?>
 				<ul class="wso-options__prices" role="list">
 					<?php foreach ( $wso_option['prices'] as $wso_price ) : ?>
-						<li class="wso-options__price">
+						<li class="wso-options__price"<?php echo $wso_option['byCountry'] ? ' data-wso-tier="' . esc_attr( $wso_price['tier'] ) . '"' : ''; ?>>
 							<?php if ( '' !== $wso_price['label'] ) : ?>
 								<span class="wso-options__price-label"><?php echo esc_html( $wso_price['label'] ); ?></span>
 							<?php endif; ?>
 							<span class="wso-options__price-amount"><?php echo esc_html( $wso_price['amount'] ); ?></span>
+							<?php if ( '' !== $wso_price['url'] && '' !== $wso_option['buttonLabel'] ) : ?>
+								<a class="wso-button wso-options__buy" <?php echo $wso_wait ? 'role="link" tabindex="0" aria-disabled="true" data-wso-' : ''; ?>href="<?php echo esc_url( $wso_price['url'] ); ?>"><?php echo esc_html( $wso_option['buttonLabel'] ); ?><span class="wso-options__buy-price"> <?php echo esc_html( trim( $wso_price['label'] . ' ' . $wso_price['amount'] ) ); ?></span></a>
+							<?php endif; ?>
 						</li>
 					<?php endforeach; ?>
 				</ul>

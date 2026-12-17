@@ -15,7 +15,7 @@
 	var C = wp.components;
 	var D = 'blueworx-client-wso';
 
-	var FIELDS = [ 'title', 'intro', 'detail', 'stepsHeading', 'costLabel', 'costNote', 'costText', 'asideHeading', 'asideText' ];
+	var FIELDS = [ 'title', 'intro', 'detail', 'stepsHeading', 'costLabel', 'costNote', 'costText', 'buttonLabel', 'asideHeading', 'asideText' ];
 
 	// The steps as a list of words and the prices as a list of tier and amount, blanks dropped: the same reading the page gives them.
 	function stepsOf( value ) {
@@ -23,7 +23,7 @@
 	}
 
 	function pricesOf( value ) {
-		return wsoBlocks.toPairs( value, [ 'label', 'amount' ], 1 ).filter( function ( p ) { return p.amount.trim() !== ''; } );
+		return wsoBlocks.toPairs( value, [ 'label', 'amount', 'url' ], 1 ).filter( function ( p ) { return p.amount.trim() !== ''; } );
 	}
 
 	// Typed links are shown as their words here; the page keeps the links.
@@ -101,17 +101,35 @@
 			text( 'costNote', __( 'Cost note', D ), { help: __( 'Shown beside the price, for example "per appraiser per day".', D ) } ),
 			el( 'p', { key: 'prices-label', style: { margin: '16px 0 4px', fontWeight: 600 } }, __( 'Prices', D ) ),
 			el.apply( null, [ 'div', { key: 'prices' } ].concat( wsoBlocks.listBody( {
-				items: wsoBlocks.toPairs( ( props.value || {} ).prices, [ 'label', 'amount' ], 1 ),
+				items: wsoBlocks.toPairs( ( props.value || {} ).prices, [ 'label', 'amount', 'url' ], 1 ),
 				fields: [
 					{ key: 'label', label: __( 'Tier (optional)', D ) },
 					{ key: 'amount', label: __( 'Amount', D ) },
+					{ key: 'url', label: __( 'Checkout link (optional)', D ) },
 				],
 				itemLabel: __( 'Price', D ),
 				addLabel: __( 'Add price', D ),
 				max: 6,
-				onChange: function ( v ) { setKey( 'prices', v ); },
+				// A price without a checkout link is saved without an empty one.
+				onChange: function ( v ) {
+					setKey( 'prices', v.map( function ( price ) {
+						var saved = Object.assign( {}, price );
+						if ( ! saved.url ) {
+							delete saved.url;
+						}
+						return saved;
+					} ) );
+				},
 			} ) ) ),
 			el( 'p', { key: 'prices-help', className: 'description' }, __( 'A price with no tier, such as $300, is fine.', D ) ),
+			el( C.ToggleControl, {
+				key: 'byCountry',
+				label: __( 'Show each visitor only their own country’s price', D ),
+				help: __( 'Needs three prices with the tiers Tier 1, Tier 2 and Tier 3. All three are shown here in the editor.', D ),
+				checked: !! plainObject( props.value ).byCountry,
+				onChange: function ( v ) { setKey( 'byCountry', v ); },
+			} ),
+			text( 'buttonLabel', __( 'Checkout button label', D ), { help: __( 'The button shows beside a price that has a checkout link. Leave empty for no button.', D ) } ),
 			area( 'costText', __( 'Text under the prices', D ) ),
 			text( 'asideHeading', __( 'Note heading', D ) ),
 			area( 'asideText', __( 'Note text', D ), __( 'A link can be typed as HTML, for example <a href="/page/">words</a>.', D ) )
@@ -167,7 +185,8 @@
 									'li',
 									{ key: i, className: 'wso-options__price' },
 									p.label ? el( 'span', { className: 'wso-options__price-label' }, p.label ) : null,
-									el( 'span', { className: 'wso-options__price-amount' }, p.amount )
+									el( 'span', { className: 'wso-options__price-amount' }, p.amount ),
+									p.url.trim() && o.buttonLabel ? el( 'span', { className: 'wso-button wso-options__buy' }, o.buttonLabel ) : null
 								);
 							} )
 						)

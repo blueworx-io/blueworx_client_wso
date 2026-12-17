@@ -34,6 +34,8 @@ const PAGES = [
     pattern: 'wso/page-appraisals',
     search: 'Appraisals',
     sections: ['hero', 'statement', 'framework', 'options', 'cta', 'related'],
+    // The hero's, the call to action's, and the checkout button for the visitor's own country.
+    buttons: 3,
     sentences: {
       hero: 'Official WSO appraisals with expert feedback — face to face at your event, or online from a recording of your match.',
       statement: 'They are an excellent tool for gaining insight into areas of strength and areas which require extra attention.',
@@ -142,8 +144,10 @@ for (const pg of PAGES) {
 
     test('the main buttons lead somewhere', async ({ page }) => {
       await page.goto(`/${pg.slug}/`);
+      // A checkout button gets its link once the visitor's country is known.
+      await expect(page.locator('.wso-options__buy[aria-disabled]')).toHaveCount(0);
       const hrefs = await page.evaluate(() =>
-        [...document.querySelectorAll('[class*="wp-block-wso-section-"] .wso-button')].map(
+        [...document.querySelectorAll('[class*="wp-block-wso-section-"] .wso-button')].filter((b) => b.offsetParent || !b.closest('[data-wso-tier]')).map(
           (b) => ({ tag: b.tagName, href: b.getAttribute('href') || '' })
         )
       );
@@ -158,7 +162,7 @@ for (const pg of PAGES) {
       await page.setViewportSize({ width: 375, height: 800 });
       await page.goto(`/${pg.slug}/`);
       const boxes = await page.evaluate(() =>
-        [...document.querySelectorAll('.wso-button')].map((b) => {
+        [...document.querySelectorAll('.wso-button')].filter((b) => b.offsetParent || !b.closest('[data-wso-tier]')).map((b) => {
           const r = b.getBoundingClientRect();
           return { h: r.height, w: r.width };
         })

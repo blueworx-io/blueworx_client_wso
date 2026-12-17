@@ -4,7 +4,7 @@ Tags: blueworx, users, api
 Requires at least: 6.3
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.30.0
+Stable tag: 1.31.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,6 +24,15 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 4. Open **BlueWorx Labs** in the main admin menu to view WSO role protections and toggle features.
 
 == Changelog ==
+
+= 1.31.1 =
+* The Appraisals page shows each visitor only the online appraisal price for their own country, with a button straight to the checkout. WSO can change the prices, the checkout links and the button words on the page.
+* Country prices are now right for every visitor, including on the pricing pages. The server keeps one copy of each page, so some visitors could be shown another country's prices.
+* New and switched off: the end of course popup. Once, after someone finishes a course, it shows their certificate and the next level or certificate, with the price for their country. Switch on "End of course popup" in BlueWorx Labs.
+* WSO can look at the level upgrades and the popup before they are switched on: add ?wso-preview=choose to the Referee Pricing address.
+* Draft pages have a "Private link" under their name on the Pages screen. WSO can open it without signing in, to check a page before it is published.
+* The DataTalks Sync screen can send one made-up buyer, to see whether DataTalks accepts the purchase details before real buyers are sent.
+* The shared page lock is updated to 1.2.2: WSO can change words, photos, links and lists, but not the design of a section.
 
 = 1.30.0 =
 New and switched off: DataTalks can be told when someone buys Level 1 or above, or a player certificate: their name, email, what they bought and when. Nothing is said about marketing consent. Switch on "Send course purchases to DataTalks" on the DataTalks Sync screen once DataTalks has confirmed the field names.

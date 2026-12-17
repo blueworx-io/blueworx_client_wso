@@ -22,21 +22,31 @@ $wso_image_alt = BlueWorx_Blocks::text_value( $attributes['imageAlt'] ?? '' );
 $wso_read_option = static function ( $raw ): array {
 	$raw    = is_array( $raw ) ? $raw : array();
 	$option = array();
-	foreach ( array( 'title', 'intro', 'detail', 'stepsHeading', 'costLabel', 'costNote', 'costText', 'asideHeading', 'asideText' ) as $key ) {
+	foreach ( array( 'title', 'intro', 'detail', 'stepsHeading', 'costLabel', 'costNote', 'costText', 'buttonLabel', 'asideHeading', 'asideText' ) as $key ) {
 		$option[ $key ] = BlueWorx_Blocks::text_value( $raw[ $key ] ?? '' );
 	}
 
 	$option['steps'] = BlueWorx_Blocks::text_list( $raw['steps'] ?? array() );
 
-	// A price needs an amount; its tier label is optional.
+	// A price needs an amount; its tier label and checkout link are optional.
 	$option['prices'] = array_values(
 		array_filter(
-			BlueWorx_Blocks::pair_list( $raw['prices'] ?? array(), array( 'label', 'amount' ), 1 ),
+			BlueWorx_Blocks::pair_list( $raw['prices'] ?? array(), array( 'label', 'amount', 'url' ), 1 ),
 			static function ( $price ) {
 				return '' !== $price['amount'];
 			}
 		)
 	);
+
+	// Each visitor sees only their own country's price, once there is one for every tier: "Tier 1", "Tier 2", "Tier 3".
+	$tiers = array();
+	foreach ( $option['prices'] as $index => $price ) {
+		$tier                                = preg_match( '/^tier\s*([123])$/i', $price['label'], $found ) ? $found[1] : '';
+		$option['prices'][ $index ]['tier'] = $tier;
+		$tiers[]                             = $tier;
+	}
+	sort( $tiers );
+	$option['byCountry'] = ! empty( $raw['byCountry'] ) && array( '1', '2', '3' ) === $tiers;
 
 	return $option;
 };

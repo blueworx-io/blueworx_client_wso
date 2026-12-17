@@ -135,7 +135,7 @@ final class BlueWorx_Feature_Registry {
 					array(
 						'slug'        => 'country_tiers',
 						'name'        => 'Country tier body classes',
-						'description' => 'Adds tier-1/2/3 body classes based on the visitor\'s country.',
+						'description' => 'Shows each visitor the prices for their own country (Tier 1, 2 or 3) on the pricing and Appraisals pages.',
 						'default'     => '1',
 						'lock'        => false,
 					),
@@ -184,7 +184,14 @@ final class BlueWorx_Feature_Registry {
 					array(
 						'slug'        => 'upgrade_flow',
 						'name'        => 'Level upgrades',
-						'description' => 'Members who finish a referee level can move to the next one from the Referee Pricing page and their Subscription screen.',
+						'description' => 'Members who finish a referee level can move to the next one from the Referee Pricing page and their Subscription screen. To see it first, add ?wso-preview=choose to the Referee Pricing address.',
+						'default'     => '0',
+						'lock'        => false,
+					),
+					array(
+						'slug'        => 'course_popup',
+						'name'        => 'End of course popup',
+						'description' => 'Once, after someone finishes a course, shows their certificate and the next level or certificate to buy. Moving up from Level 1, 2 or 3 also needs Level upgrades switched on. To see it first, add ?wso-preview=popup to the Referee Pricing address.',
 						'default'     => '0',
 						'lock'        => false,
 					),
