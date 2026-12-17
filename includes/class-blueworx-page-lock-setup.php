@@ -32,8 +32,8 @@ class BlueWorx_Page_Lock_Setup {
 	}
 
 	/**
-	 * The one block namespace this plugin's sections use. Without this the lock would offer every block
-	 * outside WordPress's own, including those of any other plugin on the site.
+	 * The one block namespace this plugin's sections use, so the lock offers them beside its approved
+	 * blocks (standard WordPress, Spectra and SureForms). Without this our sections would not be offered.
 	 *
 	 * @return string[]
 	 */

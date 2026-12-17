@@ -200,15 +200,18 @@ test.describe('every page is locked by the shared page lock', () => {
     }
   });
 
-  test('the lock offers a client only this site\'s sections', () => {
+  test('the lock offers a client only the approved blocks and this site\'s sections', () => {
     const names = JSON.parse(
       wpEval(
-        `$all = array_keys( WP_Block_Type_Registry::get_instance()->get_all_registered() );
+        `$all = array_merge( array_keys( WP_Block_Type_Registry::get_instance()->get_all_registered() ), array( 'otherplugin/card', 'spectra/container', 'srfm/form' ) );
         echo wp_json_encode( \\Blueworx\\PageLock\\v1\\Lock::section_blocks( $all ) );`
       ).trim()
     );
-    expect(names.length).toBeGreaterThan(10);
-    expect(names.every((n) => n.startsWith('wso/'))).toBe(true);
+    expect(names.filter((n) => n.startsWith('wso/')).length).toBeGreaterThan(10);
+    // The shared lock's approved list: standard WordPress, Spectra and SureForms, beside our own.
+    for (const approved of ['core/paragraph', 'spectra/container', 'srfm/form']) expect(names).toContain(approved);
+    // Never blocks that run raw code, or another plugin's.
+    for (const refused of ['core/html', 'core/shortcode', 'otherplugin/card']) expect(names).not.toContain(refused);
   });
 
   test('a client login can change words, photos and lists, but not the layout', async ({ page }) => {
