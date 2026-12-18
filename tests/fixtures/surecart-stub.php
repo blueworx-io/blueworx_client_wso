@@ -71,6 +71,10 @@ namespace SureCart\Models {
 				'fb7747a0-3ae0-4b4a-8af3-737e249078a1' => '$20',
 				'a01e734e-a9e2-413c-a6b3-50ba8969f36a' => '$40',
 				'425bbceb-aa96-4db5-b726-cd0fdda70f68' => '$80',
+				'b9cc3deb-b32f-46f8-b896-fc19a9acbc3b' => '$15',
+				'eed26a2c-4a9b-4432-a5dd-30fdd5061aa9' => '$25',
+				'8c23ac08-fdf7-4dbc-9ed0-4ee54a9f75c0' => '$6',
+				'b050c47d-9577-4a46-b4c8-37c2dc2122cc' => '$15',
 			);
 			$prices  = array();
 			if ( ! empty( get_option( 'wso_test_surecart' )['no_prices'] ) ) {
@@ -78,12 +82,17 @@ namespace SureCart\Models {
 			}
 			foreach ( $amounts as $product => $amount ) {
 				if ( in_array( $product, $this->query['product_ids'], true ) ) {
+					$once     = 'b050c47d-9577-4a46-b4c8-37c2dc2122cc' === $product;
+					$was      = get_option( 'wso_test_surecart' )['was'] ?? '';
 					$prices[] = (object) array(
 						'id'                       => 'price-of-' . $product,
 						'product'                  => $product,
 						'display_amount'           => $amount,
-						'recurring_interval'       => 'year',
-						'recurring_interval_count' => 1,
+						'amount'                   => 100 * (int) substr( $amount, 1 ),
+						'is_on_sale'               => (bool) $was,
+						'scratch_display_amount'   => $was,
+						'recurring_interval'       => $once ? null : 'year',
+						'recurring_interval_count' => $once ? null : 1,
 						'ad_hoc'                   => false,
 						'archived'                 => false,
 					);
@@ -112,6 +121,10 @@ namespace {
 
 	function sfwd_lms_has_access( $course_id, $user_id ) {
 		return (bool) get_user_meta( $user_id, 'course_' . $course_id . '_access_from', true );
+	}
+
+	function learndash_get_course_certificate_link( $course_id, $user_id ) {
+		return home_url( '/certificate-' . $course_id . '/' );
 	}
 
 	// Puts a dashboard screen together the way SureCart's DashboardPage block does.

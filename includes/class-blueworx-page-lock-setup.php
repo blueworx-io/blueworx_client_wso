@@ -29,6 +29,8 @@ class BlueWorx_Page_Lock_Setup {
 	public function __construct() {
 		add_action( 'admin_init', array( $this, 'maybe_run' ) );
 		add_filter( 'blueworx_page_lock_section_namespaces', array( $this, 'section_namespaces' ) );
+		// After the lock's own list, at 10.
+		add_filter( 'allowed_block_types_all', array( $this, 'only_our_sections' ), 20, 2 );
 	}
 
 	/**
@@ -39,6 +41,28 @@ class BlueWorx_Page_Lock_Setup {
 	 */
 	public function section_namespaces(): array {
 		return array( 'wso' );
+	}
+
+	/**
+	 * The lock also offers WordPress's own blocks on a locked page. WSO's pages are made of our sections only.
+	 *
+	 * @param bool|string[] $allowed Blocks offered so far.
+	 * @param object        $context Editor context.
+	 * @return bool|string[]
+	 */
+	public function only_our_sections( $allowed, $context ) {
+		if ( ! is_array( $allowed ) || empty( $context->post ) || ! \Blueworx\PageLock\v1\Lock::applies( $context->post->ID ) ) {
+			return $allowed;
+		}
+
+		return array_values(
+			array_filter(
+				$allowed,
+				static function ( $name ) {
+					return 0 === strpos( (string) $name, 'wso/' );
+				}
+			)
+		);
 	}
 
 	/**

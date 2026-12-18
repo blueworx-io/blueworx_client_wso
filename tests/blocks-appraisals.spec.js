@@ -55,7 +55,9 @@ const OPTION_TWO = {
   costLabel: 'Cost',
   costNote: 'per online appraisal, + VAT in the UK',
   prices: 'Tier 1 | $100\nTier 2 | $80\nTier 3 | $50',
-  costText: 'Tier definitions to be confirmed.',
+  byCountry: true,
+  buttonLabel: 'BOOK ONLINE APPRAISAL',
+  costText: 'Your price is set by the country you are in.',
   asideHeading: '',
   asideText: '',
 };
@@ -238,7 +240,7 @@ test.describe('Appraisals section blocks', () => {
       await expect(block.getByText('All you need to provide is a high-quality recording.')).toBeVisible();
       await expect(block.locator('.wso-options__option').first().locator('ol li')).toHaveCount(3);
       await expect(block.getByText('per online appraisal, + VAT in the UK')).toBeVisible();
-      await expect(block.getByText('Tier definitions to be confirmed.')).toBeVisible();
+      await expect(block.getByText('Your price is set by the country you are in.')).toBeVisible();
       await expect(block.getByText('When should we book an appraiser?')).toBeVisible();
     });
 

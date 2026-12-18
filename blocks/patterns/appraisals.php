@@ -104,17 +104,22 @@ return BlueWorx_Blocks::block_markup(
 				array(
 					'label'  => 'Tier 1',
 					'amount' => '$100',
+					'url'    => '/customer-dashboard/checkout/?line_items%5B0%5D%5Bprice_id%5D=882cb012-bf54-4e22-baf6-21b2232119d9&line_items%5B0%5D%5Bquantity%5D=1',
 				),
 				array(
 					'label'  => 'Tier 2',
 					'amount' => '$80',
+					'url'    => '/customer-dashboard/checkout/?line_items%5B0%5D%5Bprice_id%5D=9c9f4c76-62af-4b25-8db7-0105b9850b5c&line_items%5B0%5D%5Bquantity%5D=1',
 				),
 				array(
 					'label'  => 'Tier 3',
 					'amount' => '$50',
+					'url'    => '/customer-dashboard/checkout/?line_items%5B0%5D%5Bprice_id%5D=400d9d07-f6a3-427d-8515-cf1477dcc493&line_items%5B0%5D%5Bquantity%5D=1',
 				),
 			),
-			'costText'     => 'Tier definitions to be confirmed.',
+			'byCountry'    => true,
+			'buttonLabel'  => 'BOOK ONLINE APPRAISAL',
+			'costText'     => 'Your price is set by the country you are in.',
 			'asideHeading' => '',
 			'asideText'    => '',
 		),

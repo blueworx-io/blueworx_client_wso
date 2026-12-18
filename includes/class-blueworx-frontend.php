@@ -91,6 +91,9 @@ final class BlueWorx_Frontend {
 
 		if ( BlueWorx_Feature_Registry::enabled( 'country_tiers' ) ) {
 			add_filter( 'body_class', array( $this, 'add_country_tier_body_class' ) );
+			add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_country_tier' ) );
+			add_action( 'wp_ajax_blueworx_country_tier', array( $this, 'ajax_country_tier' ) );
+			add_action( 'wp_ajax_nopriv_blueworx_country_tier', array( $this, 'ajax_country_tier' ) );
 		}
 
 		if ( BlueWorx_Feature_Registry::enabled( 'login_redirects' ) ) {
@@ -180,12 +183,46 @@ final class BlueWorx_Frontend {
 	 * @return array
 	 */
 	public function add_country_tier_body_class( array $classes ): array {
-        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated
-		$raw       = isset( $_SERVER['HTTP_X_FORWARDED_COUNTRY'] )
+		$classes[] = self::get_visitor_tier();
+		return $classes;
+	}
+
+	/**
+	 * The visitor's price tier, from the country the server puts on each request.
+	 *
+	 * @return string 'tier-1', 'tier-2', or 'tier-3'.
+	 */
+	public static function get_visitor_tier(): string {
+		$raw = isset( $_SERVER['HTTP_X_FORWARDED_COUNTRY'] )
 			? sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_FORWARDED_COUNTRY'] ) )
 			: '';
-		$classes[] = $this->resolve_tier( $raw );
-		return $classes;
+
+		return self::resolve_tier( $raw );
+	}
+
+	/**
+	 * The server keeps one copy of a page for every visitor, so the tier class on it can be the one of whoever
+	 * opened it first. On a page with country prices this script asks for the visitor's own tier and corrects it.
+	 */
+	public function enqueue_country_tier(): void {
+		// Without the script nothing can tell whose price a stored page holds, so a checkout link stays out of reach.
+		wp_register_style( 'blueworx-country-tier', false, array(), BLUEWORX_CLIENT_WSO_VERSION );
+		wp_enqueue_style( 'blueworx-country-tier' );
+		wp_add_inline_style( 'blueworx-country-tier', 'body:not(.wso-tier-known) :is(#tier-1-content, #tier-2-content, #tier-3-content) a[href*="price_id"] { visibility: hidden; }' );
+
+		// Printed in the head, not fetched: it must be listening before a price can be pressed.
+		wp_register_script( 'blueworx-country-tier', false, array(), BLUEWORX_CLIENT_WSO_VERSION, false );
+		wp_enqueue_script( 'blueworx-country-tier' );
+		wp_add_inline_script(
+			'blueworx-country-tier',
+			'window.blueworxCountryTier = ' . wp_json_encode( array( 'url' => admin_url( 'admin-ajax.php?action=blueworx_country_tier' ) ) ) . ';'
+				. (string) file_get_contents( dirname( __DIR__ ) . '/assets/country-tier.js' ) // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A file of this plugin, not an address.
+		);
+	}
+
+	public function ajax_country_tier(): void {
+		nocache_headers();
+		wp_send_json_success( array( 'tier' => self::get_visitor_tier() ) );
 	}
 
 	/**
@@ -515,7 +552,7 @@ final class BlueWorx_Frontend {
 	 * @param string $country Raw country value from the forwarded header.
 	 * @return string 'tier-1', 'tier-2', or 'tier-3'.
 	 */
-	private function resolve_tier( string $country ): string {
+	private static function resolve_tier( string $country ): string {
 		$normalised = str_replace( ' ', '-', strtolower( $country ) );
 
 		if ( in_array( $normalised, self::TIER_2_COUNTRIES, true ) ) {

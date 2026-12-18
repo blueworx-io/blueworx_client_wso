@@ -18,6 +18,8 @@ final class BlueWorx_DataTalks_Sync {
 
 	private const PURCHASE_SYNC_ACTION = 'blueworx_datatalks_process_purchase_sync';
 	private const PURCHASE_SENT_PREFIX = 'blueworx_datatalks_purchase_';
+	private const PURCHASE_TEST_ACTION = 'blueworx_datatalks_test_purchase';
+	private const PURCHASE_TEST_EMAIL  = 'wso-test-buyer@example.com';
 
 	/**
 	 * Form + email pairs already queued during this request.
@@ -47,6 +49,7 @@ final class BlueWorx_DataTalks_Sync {
 		add_action( 'surecart/purchase_created', array( $this, 'sync_purchase' ), 20 );
 		add_action( 'surecart/purchase_updated', array( $this, 'sync_upgraded_purchase' ), 20, 2 );
 		add_action( self::PURCHASE_SYNC_ACTION, array( $this, 'process_queued_purchase_sync' ), 10, 4 );
+		add_action( 'admin_post_' . self::PURCHASE_TEST_ACTION, array( $this, 'send_test_purchase' ) );
 	}
 
 	public function add_settings_page(): void {
@@ -228,6 +231,8 @@ final class BlueWorx_DataTalks_Sync {
 					</div>
 				</div>
 			</form>
+
+			<?php $this->render_test_purchase(); ?>
 
 			<div class="blueworx-history-divider"></div>
 			<div class="blueworx-settings-shell">
@@ -616,11 +621,24 @@ final class BlueWorx_DataTalks_Sync {
 		$full_name  = trim( $first_name . ' ' . $last_name );
 		$full_name  = '' !== $full_name ? $full_name : sanitize_text_field( (string) ( $customer->name ?? '' ) );
 
-		// Nothing is said about marketing consent: buying a course is not agreeing to marketing.
-		$payload = array(
+		$payload = $this->build_purchase_payload( $full_name !== '' ? $full_name : $email, $first_name, $last_name, $email, $course, $bought_at );
+
+		// Marked before sending, so a second report that arrives meanwhile is not sent too.
+		set_transient( $sent_key, 1, MONTH_IN_SECONDS );
+		if ( ! $this->deliver( $settings, $payload, $trigger, 0, $email ) ) {
+			delete_transient( $sent_key );
+		}
+	}
+
+	/**
+	 * What DataTalks is told about a buyer. Nothing is said about marketing consent: buying a course is not
+	 * agreeing to marketing.
+	 */
+	private function build_purchase_payload( string $name, string $first_name, string $last_name, string $email, string $course, int $bought_at ): array {
+		return array(
 			'type' => 'wso_profile',
 			'data' => array(
-				'name'            => $full_name !== '' ? $full_name : $email,
+				'name'            => $name,
 				'first_name'      => $first_name,
 				'last_name'       => $last_name,
 				'email'           => $email,
@@ -629,12 +647,65 @@ final class BlueWorx_DataTalks_Sync {
 				'profile_updated' => gmdate( 'Y-m-d H:i:s' ),
 			),
 		);
+	}
 
-		// Marked before sending, so a second report that arrives meanwhile is not sent too.
-		set_transient( $sent_key, 1, MONTH_IN_SECONDS );
-		if ( ! $this->deliver( $settings, $payload, $trigger, 0, $email ) ) {
-			delete_transient( $sent_key );
+	/**
+	 * Sends one made-up buyer, so DataTalks's answer to the purchase fields can be seen before real buyers are sent.
+	 * Works while the switch is off.
+	 */
+	public function send_test_purchase(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You are not allowed to do this.', 'blueworx-client-wso' ), '', array( 'response' => 403 ) );
 		}
+
+		check_admin_referer( self::PURCHASE_TEST_ACTION );
+
+		$settings = $this->get_settings();
+		$result   = 'missing';
+
+		if ( $this->has_required_settings( $settings ) ) {
+			$payload = $this->build_purchase_payload( 'WSO Test Buyer', 'WSO', 'Test Buyer', self::PURCHASE_TEST_EMAIL, BlueWorx_Course_Catalog::full_label( 1802 ), time() );
+			$result  = $this->deliver( $settings, $payload, 'Test purchase', 0, self::PURCHASE_TEST_EMAIL ) ? 'accepted' : 'refused';
+		}
+
+		wp_safe_redirect( admin_url( 'admin.php?page=blueworx-datatalks-sync&blueworx_test_purchase=' . $result ) );
+		exit;
+	}
+
+	private function render_test_purchase(): void {
+		$messages = array(
+			'accepted' => __( 'DataTalks accepted the test buyer. Ask them to check that the purchase and its date show on the profile.', 'blueworx-client-wso' ),
+			'refused'  => __( 'DataTalks did not accept the test buyer. Its answer is at the top of the API History below.', 'blueworx-client-wso' ),
+			'missing'  => __( 'Nothing was sent: the API details above are not complete.', 'blueworx-client-wso' ),
+		);
+		$result   = isset( $_GET['blueworx_test_purchase'] ) ? sanitize_key( wp_unslash( $_GET['blueworx_test_purchase'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only chooses which message to show.
+		?>
+		<div class="blueworx-settings-shell" id="blueworx-datatalks-test">
+			<div class="blueworx-panel">
+				<div class="blueworx-panel-header">
+					<div>
+						<h2><?php esc_html_e( 'Test a course purchase', 'blueworx-client-wso' ); ?></h2>
+						<p>
+							<?php
+							/* translators: %s: email address of the made-up buyer. */
+							echo esc_html( sprintf( __( 'Sends DataTalks one made-up buyer, %s, who bought Level 1 just now. It works while the purchases switch is off.', 'blueworx-client-wso' ), self::PURCHASE_TEST_EMAIL ) );
+							?>
+						</p>
+					</div>
+				</div>
+				<div class="blueworx-panel-body">
+					<?php if ( isset( $messages[ $result ] ) ) : ?>
+						<div class="notice inline notice-<?php echo 'accepted' === $result ? 'success' : 'error'; ?>"><p><?php echo esc_html( $messages[ $result ] ); ?></p></div>
+					<?php endif; ?>
+					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+						<input type="hidden" name="action" value="<?php echo esc_attr( self::PURCHASE_TEST_ACTION ); ?>">
+						<?php wp_nonce_field( self::PURCHASE_TEST_ACTION ); ?>
+						<?php submit_button( __( 'Send a test purchase', 'blueworx-client-wso' ), 'secondary', 'submit', false ); ?>
+					</form>
+				</div>
+			</div>
+		</div>
+		<?php
 	}
 
 	/**

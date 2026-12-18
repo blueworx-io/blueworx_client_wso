@@ -203,8 +203,8 @@ test.describe('every page is locked by the shared page lock', () => {
   test('the lock offers a client only this site\'s sections', () => {
     const names = JSON.parse(
       wpEval(
-        `$all = array_keys( WP_Block_Type_Registry::get_instance()->get_all_registered() );
-        echo wp_json_encode( \\Blueworx\\PageLock\\v1\\Lock::section_blocks( $all ) );`
+        `wp_set_current_user( get_user_by( 'login', '${CLIENT_USER}' )->ID );
+        echo wp_json_encode( get_allowed_block_types( new WP_Block_Editor_Context( array( 'post' => get_post( ${id} ) ) ) ) );`
       ).trim()
     );
     expect(names.length).toBeGreaterThan(10);

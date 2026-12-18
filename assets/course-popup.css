@@ -1,0 +1,296 @@
+/*
+ * The end of course popup, as Figma draws it (file 2T8kLnGHB3NBbhyngS0YPJ, page "5.6 · End of course popup"):
+ * centred over the dimmed page, and a sheet at the bottom of the screen on a phone. Colours, text sizes and
+ * spacing use the names in theme-names.css and tokens.css. Rules are two classes strong, like the section blocks'.
+ */
+.wso-popup.wso-popup {
+	--tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 6.5l3 3 6-7'/%3E%3C/svg%3E");
+	--cross: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M2 2l12 12M14 2L2 14'/%3E%3C/svg%3E");
+	--popup-width: 640px;
+	--popup-gap: 20px;
+	box-sizing: border-box;
+	width: min(var(--popup-width), 100vw - 2 * var(--space-6));
+	max-width: none;
+	max-height: calc(100dvh - 2 * var(--space-5));
+	margin: auto;
+	padding: 0;
+	overflow: auto;
+	border: 0;
+	border-top: 6px solid var(--color-accent);
+	background: var(--color-background);
+	box-shadow: 0 24px 64px rgba(0, 0, 0, 0.35);
+	color: var(--color-text);
+	font-family: var(--font-body);
+	font-size: var(--text-sm);
+	line-height: 1.5;
+}
+
+/* The design's dimmed page: #080c23 at 78%. The names do not reach a backdrop in every browser. */
+.wso-popup.wso-popup::backdrop {
+	background: rgba(8, 12, 35, 0.78);
+}
+
+.wso-popup *,
+.wso-popup *::before {
+	box-sizing: border-box;
+}
+
+.wso-popup.wso-popup :where(h2, h3, h4, p) {
+	margin: 0;
+	padding: 0;
+	color: inherit;
+	font-family: inherit;
+	font-size: inherit;
+	font-weight: inherit;
+	line-height: inherit;
+	text-transform: none;
+}
+
+.wso-popup .wso-popup__box {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--popup-gap);
+	padding: var(--space-6) var(--space-7) var(--space-7);
+}
+
+.wso-popup .wso-popup__top,
+.wso-popup .wso-popup__badge {
+	display: flex;
+	align-items: center;
+}
+
+.wso-popup .wso-popup__top {
+	justify-content: space-between;
+}
+
+.wso-popup .wso-popup__badge {
+	gap: 10px;
+	color: var(--color-plus);
+	font-weight: 600;
+}
+
+.wso-popup .wso-popup__tick {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 32px;
+	height: 32px;
+	border-radius: 50%;
+	background: var(--color-primary);
+}
+
+.wso-popup .wso-popup__tick::before {
+	content: "";
+	width: 12px;
+	height: 12px;
+	background: var(--color-on-primary);
+	mask: var(--tick) center / contain no-repeat;
+}
+
+.wso-popup .wso-popup__close {
+	display: grid;
+	place-items: center;
+	width: var(--tap-target);
+	height: var(--tap-target);
+	margin: -6px -14px -6px 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--color-muted);
+	cursor: pointer;
+}
+
+.wso-popup .wso-popup__close::before {
+	content: "";
+	width: 16px;
+	height: 16px;
+	background: currentColor;
+	mask: var(--cross) center / contain no-repeat;
+}
+
+.wso-popup :is(a, button):focus-visible {
+	outline: 2px solid var(--color-text);
+	outline-offset: 2px;
+}
+
+.wso-popup .wso-popup__title {
+	font-size: var(--text-2xl);
+	font-weight: var(--weight-bold);
+	line-height: 1.2;
+}
+
+.wso-popup .wso-popup__certificate {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 var(--space-3);
+	color: var(--color-muted);
+}
+
+.wso-popup .wso-popup__certificate a,
+.wso-popup .wso-popup__certificate a:is(:link, :visited) {
+	color: var(--color-plus);
+	font-weight: var(--weight-bold);
+	text-decoration: none;
+}
+
+.wso-popup .wso-popup__certificate a:is(:hover, :focus) {
+	text-decoration: underline;
+}
+
+.wso-popup .wso-popup__next {
+	padding-top: var(--popup-gap);
+	border-top: var(--hairline) solid var(--color-hairline);
+	font-weight: 600;
+	line-height: 1.3;
+}
+
+.wso-popup .wso-popup__offer {
+	display: grid;
+	gap: var(--space-2);
+	padding: var(--space-5);
+	border-left: 4px solid var(--color-primary);
+	background: var(--color-surface);
+}
+
+.wso-popup .wso-popup__offer-top {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 6px var(--space-4);
+}
+
+.wso-popup .wso-popup__label {
+	color: var(--color-plus);
+	font-weight: 600;
+	line-height: 1.3;
+	text-transform: uppercase;
+}
+
+.wso-popup .wso-popup__price {
+	font-size: var(--text-md);
+	line-height: 1.6;
+	white-space: nowrap;
+}
+
+.wso-popup .wso-popup__price strong {
+	font-weight: var(--weight-bold);
+}
+
+.wso-popup .wso-popup__price del {
+	margin-right: var(--space-1);
+	opacity: 0.6;
+}
+
+.wso-popup .wso-popup__hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+.wso-popup .wso-popup__name {
+	font-size: var(--text-step-title);
+	font-weight: var(--weight-bold);
+	line-height: 1.25;
+}
+
+.wso-popup .wso-popup__summary {
+	color: var(--color-muted);
+}
+
+.wso-popup .wso-popup__note {
+	color: var(--color-muted);
+	font-size: var(--text-2xs);
+	line-height: 1.4;
+}
+
+.wso-popup .wso-popup__actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-4);
+}
+
+.wso-popup .wso-popup__button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 53px;
+	padding: var(--space-4) var(--space-6);
+	border-radius: var(--radius-pill);
+	/* A darker blue than the design's, as on the Courses page, so the white words are readable. */
+	background: var(--color-plus);
+	text-align: center;
+	text-transform: uppercase;
+}
+
+.wso-popup .wso-popup__button,
+.wso-popup .wso-popup__button:is(:link, :visited, :active) {
+	color: var(--color-on-primary);
+	text-decoration: none;
+}
+
+.wso-popup .wso-popup__button:is(:hover, :focus) {
+	color: var(--color-on-primary);
+	text-decoration: underline;
+}
+
+.wso-popup .wso-popup__later {
+	min-height: var(--tap-target);
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--color-muted);
+	font: inherit;
+	font-weight: var(--weight-bold);
+	text-transform: none;
+	cursor: pointer;
+}
+
+.wso-popup .wso-popup__later:is(:hover, :focus) {
+	background: none;
+	color: var(--color-text);
+	text-decoration: underline;
+}
+
+/* The title takes the focus when the popup opens, so it is read out first. It is not a control, so no outline. */
+.wso-popup .wso-popup__title:focus {
+	outline: none;
+}
+
+/* A phone: a sheet at the bottom of the screen. */
+@media (max-width: 599px) {
+	.wso-popup.wso-popup {
+		width: calc(100vw - 2 * var(--space-4));
+		margin-bottom: 0;
+	}
+
+	.wso-popup .wso-popup__box {
+		padding: var(--space-5);
+	}
+
+	.wso-popup .wso-popup__title {
+		font-size: var(--text-step-title);
+	}
+
+	.wso-popup .wso-popup__name {
+		font-size: var(--text-addon-title);
+	}
+
+	.wso-popup .wso-popup__offer-top,
+	.wso-popup .wso-popup__actions {
+		flex-direction: column;
+		align-items: flex-start;
+	}
+
+	.wso-popup .wso-popup__actions {
+		align-items: center;
+		gap: var(--space-2);
+	}
+
+	.wso-popup .wso-popup__button {
+		width: 100%;
+	}
+}

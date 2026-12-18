@@ -219,6 +219,32 @@ test.describe('Course purchases to DataTalks', () => {
     expect(record.status).toBe('Failed');
   });
 
+  test('one made-up buyer can be sent from the screen while the switch is off, and the answer is shown', async ({ page }) => {
+    setSettings({ purchases_enabled: '0' });
+    await loginAsAdmin(page);
+    await page.goto(SCREEN);
+    await expect(page.getByRole('button', { name: 'Send a test purchase' })).toBeVisible();
+
+    for (const [code, result, status] of [[200, 'accepted', 'Success'], [400, 'refused', 'Failed']]) {
+      const { sent, to } = JSON.parse(wpEval(`${STUBS}
+        $code = ${code};
+        wp_set_current_user( get_users( array( 'role' => 'administrator', 'number' => 1 ) )[0]->ID );
+        $_REQUEST['_wpnonce'] = wp_create_nonce( 'blueworx_datatalks_test_purchase' );
+        add_filter( 'wp_redirect', function ( $to ) use ( &$sent ) { echo wp_json_encode( array( 'sent' => $sent, 'to' => $to ) ); exit; } );
+        do_action( 'admin_post_blueworx_datatalks_test_purchase' );
+      `));
+      expect(sent).toHaveLength(1);
+      expect(sent[0].body.data).toMatchObject({ email: 'wso-test-buyer@example.com', latest_purchase: 'WSO Level 1 – Club' });
+      expect(Object.keys(sent[0].body.data).sort()).toEqual(['email', 'first_name', 'last_name', 'latest_purchase', 'name', 'profile_updated', 'purchase_date']);
+      expect(to).toContain(`blueworx_test_purchase=${result}`);
+      expect(readOption('blueworx_datatalks_sync_history')[0]).toMatchObject({ trigger: 'Test purchase', status });
+    }
+
+    await page.goto(`${SCREEN}&blueworx_test_purchase=accepted`);
+    await expect(page.getByText('DataTalks accepted the test buyer')).toBeVisible();
+    expect(readOption(OPTION).purchases_enabled).toBe('0');
+  });
+
   test('the switch is on the DataTalks screen, starts off, and saves both on its own and with the form', async ({ page }) => {
     setSettings();
     await loginAsAdmin(page);
