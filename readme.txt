@@ -4,7 +4,7 @@ Tags: blueworx, users, api
 Requires at least: 6.3
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.31.1
+Stable tag: 1.31.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,6 +24,9 @@ The plugin sends user data to the DataTalks profiles API, keeps required WSO use
 4. Open **BlueWorx Labs** in the main admin menu to view WSO role protections and toggle features.
 
 == Changelog ==
+
+= 1.31.2 =
+* Course purchases sent to DataTalks now carry the buyer's website user ID as sso_id, which DataTalks requires. A buyer with no website account is skipped, with a line in the sync log. The "Send a test purchase" button now uses a real test user (made once, wso-test-buyer@example.com). The purchases switch stays off.
 
 = 1.31.1 =
 * The Appraisals page shows each visitor only the online appraisal price for their own country, with a button straight to the checkout. WSO can change the prices, the checkout links and the button words on the page.

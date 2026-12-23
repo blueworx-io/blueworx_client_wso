@@ -74,6 +74,15 @@ function setSettings(overrides = {}) {
   `);
 }
 
+// The buyer's website account: the shop's customer is matched to it by email.
+function makeBuyerAccount() {
+  return Number(wpEval(`
+    delete_option( ${JSON.stringify(OPTION)} );
+    $user = get_user_by( 'email', 'buyer@example.test' );
+    echo $user ? $user->ID : wp_insert_user( array( 'user_login' => 'wso-buyer-test', 'user_email' => 'buyer@example.test', 'user_pass' => wp_generate_password() ) );
+  `));
+}
+
 const readOption = (name) => JSON.parse(wpEval(`echo wp_json_encode( get_option( '${name}' ) );`));
 
 // Runs the snippet, then the queue, and returns what would have gone to DataTalks.
@@ -84,13 +93,26 @@ function send(snippet) {
 const bought = (values = '') => `do_action( 'surecart/purchase_created', wso_purchase( array( ${values} ) ) );`;
 
 test.describe('Course purchases to DataTalks', () => {
+  let buyerId;
+
+  test.beforeAll(() => {
+    buyerId = makeBuyerAccount();
+  });
+
   test.beforeEach(() => setSettings({ purchases_enabled: '1' }));
 
   test.afterAll(() => {
+    wpEval(`
+      require_once ABSPATH . 'wp-admin/includes/user.php';
+      foreach ( array( 'buyer@example.test', 'wso-test-buyer@example.com' ) as $email ) {
+        $user = get_user_by( 'email', $email );
+        if ( $user ) { wp_delete_user( $user->ID ); }
+      }
+    `);
     wpEval(`delete_option( ${JSON.stringify(OPTION)} ); delete_option( 'blueworx_datatalks_sync_history' );`);
   });
 
-  test('a Level 1 buyer is sent with their name, email, what they bought and when, and nothing else', () => {
+  test('a Level 1 buyer is sent with their name, email, site user ID (sso_id), what they bought and when, and nothing else', () => {
     const sent = send(bought());
 
     expect(sent).toHaveLength(1);
@@ -103,6 +125,7 @@ test.describe('Course purchases to DataTalks', () => {
       first_name: 'Ada',
       last_name: 'Lovelace',
       email: 'buyer@example.test',
+      sso_id: String(buyerId),
       latest_purchase: 'WSO Level 1 – Club',
       purchase_date: BOUGHT_SENT,
     });
@@ -211,6 +234,18 @@ test.describe('Course purchases to DataTalks', () => {
     ).toHaveLength(1);
   });
 
+  test('a buyer with no site account is skipped, with a line in the sync log, and nothing is sent', () => {
+    const sent = send(
+      `$GLOBALS['customers']['cust-2'] = array( 'email' => 'guest-buyer@example.test', 'first_name' => 'Guest', 'last_name' => 'Buyer', 'name' => 'Guest Buyer' );
+      ${bought("'customer_id' => 'cust-2', 'customer' => 'cust-2'")}`
+    );
+    expect(sent).toHaveLength(0);
+
+    const [record] = readOption('blueworx_datatalks_sync_history');
+    expect(record).toMatchObject({ trigger: 'Purchase: WSO Level 1 – Club', email: 'guest-buyer@example.test', status: 'Skipped' });
+    expect(record.message).toContain('no website account');
+  });
+
   test('a buyer the shop cannot find is written down as failed, and nothing is sent', () => {
     expect(send(bought("'customer_id' => 'nobody', 'customer' => 'nobody'"))).toHaveLength(0);
 
@@ -234,8 +269,9 @@ test.describe('Course purchases to DataTalks', () => {
         do_action( 'admin_post_blueworx_datatalks_test_purchase' );
       `));
       expect(sent).toHaveLength(1);
-      expect(sent[0].body.data).toMatchObject({ email: 'wso-test-buyer@example.com', latest_purchase: 'WSO Level 1 – Club' });
-      expect(Object.keys(sent[0].body.data).sort()).toEqual(['email', 'first_name', 'last_name', 'latest_purchase', 'name', 'profile_updated', 'purchase_date']);
+      const testUserId = wpEval("echo get_user_by( 'email', 'wso-test-buyer@example.com' )->ID;");
+      expect(sent[0].body.data).toMatchObject({ email: 'wso-test-buyer@example.com', sso_id: testUserId, latest_purchase: 'WSO Level 1 – Club' });
+      expect(Object.keys(sent[0].body.data).sort()).toEqual(['email', 'first_name', 'last_name', 'latest_purchase', 'name', 'profile_updated', 'purchase_date', 'sso_id']);
       expect(to).toContain(`blueworx_test_purchase=${result}`);
       expect(readOption('blueworx_datatalks_sync_history')[0]).toMatchObject({ trigger: 'Test purchase', status });
     }

@@ -621,20 +621,35 @@ final class BlueWorx_DataTalks_Sync {
 		$full_name  = trim( $first_name . ' ' . $last_name );
 		$full_name  = '' !== $full_name ? $full_name : sanitize_text_field( (string) ( $customer->name ?? '' ) );
 
-		$payload = $this->build_purchase_payload( $full_name !== '' ? $full_name : $email, $first_name, $last_name, $email, $course, $bought_at );
+		// DataTalks refuses a purchase with no sso_id, which is the buyer's website user ID.
+		$user = get_user_by( 'email', $email );
+
+		if ( ! $user ) {
+			$this->add_history_record(
+				array(
+					'trigger' => $trigger,
+					'email'   => $email,
+					'status'  => 'Skipped',
+					'message' => 'This buyer has no website account, so there is no sso_id to send. Nothing was sent.',
+				)
+			);
+			return;
+		}
+
+		$payload = $this->build_purchase_payload( (int) $user->ID, $full_name !== '' ? $full_name : $email, $first_name, $last_name, $email, $course, $bought_at );
 
 		// Marked before sending, so a second report that arrives meanwhile is not sent too.
 		set_transient( $sent_key, 1, MONTH_IN_SECONDS );
-		if ( ! $this->deliver( $settings, $payload, $trigger, 0, $email ) ) {
+		if ( ! $this->deliver( $settings, $payload, $trigger, (int) $user->ID, $email ) ) {
 			delete_transient( $sent_key );
 		}
 	}
 
 	/**
-	 * What DataTalks is told about a buyer. Nothing is said about marketing consent: buying a course is not
-	 * agreeing to marketing.
+	 * What DataTalks is told about a buyer. The sso_id is the buyer's website user ID, as in the profile sync.
+	 * Nothing is said about marketing consent: buying a course is not agreeing to marketing.
 	 */
-	private function build_purchase_payload( string $name, string $first_name, string $last_name, string $email, string $course, int $bought_at ): array {
+	private function build_purchase_payload( int $user_id, string $name, string $first_name, string $last_name, string $email, string $course, int $bought_at ): array {
 		return array(
 			'type' => 'wso_profile',
 			'data' => array(
@@ -642,6 +657,7 @@ final class BlueWorx_DataTalks_Sync {
 				'first_name'      => $first_name,
 				'last_name'       => $last_name,
 				'email'           => $email,
+				'sso_id'          => (string) $user_id,
 				'latest_purchase' => $course,
 				'purchase_date'   => gmdate( 'Y-m-d H:i:s', $bought_at ),
 				'profile_updated' => gmdate( 'Y-m-d H:i:s' ),
@@ -664,12 +680,43 @@ final class BlueWorx_DataTalks_Sync {
 		$result   = 'missing';
 
 		if ( $this->has_required_settings( $settings ) ) {
-			$payload = $this->build_purchase_payload( 'WSO Test Buyer', 'WSO', 'Test Buyer', self::PURCHASE_TEST_EMAIL, BlueWorx_Course_Catalog::full_label( 1802 ), time() );
-			$result  = $this->deliver( $settings, $payload, 'Test purchase', 0, self::PURCHASE_TEST_EMAIL ) ? 'accepted' : 'refused';
+			$user_id = $this->get_test_buyer_id();
+
+			if ( $user_id ) {
+				$payload = $this->build_purchase_payload( $user_id, 'WSO Test Buyer', 'WSO', 'Test Buyer', self::PURCHASE_TEST_EMAIL, BlueWorx_Course_Catalog::full_label( 1802 ), time() );
+				$result  = $this->deliver( $settings, $payload, 'Test purchase', $user_id, self::PURCHASE_TEST_EMAIL ) ? 'accepted' : 'refused';
+			} else {
+				$result = 'no_user';
+			}
 		}
 
 		wp_safe_redirect( admin_url( 'admin.php?page=blueworx-datatalks-sync&blueworx_test_purchase=' . $result ) );
 		exit;
+	}
+
+	/**
+	 * The website user behind the made-up test buyer, so the test carries a real sso_id. Made once, then reused.
+	 */
+	private function get_test_buyer_id(): int {
+		$user = get_user_by( 'email', self::PURCHASE_TEST_EMAIL );
+
+		if ( $user ) {
+			return (int) $user->ID;
+		}
+
+		$user_id = wp_insert_user(
+			array(
+				'user_login'   => 'wso-test-buyer',
+				'user_email'   => self::PURCHASE_TEST_EMAIL,
+				'user_pass'    => wp_generate_password( 32 ),
+				'first_name'   => 'WSO',
+				'last_name'    => 'Test Buyer',
+				'display_name' => 'WSO Test Buyer',
+				'role'         => 'subscriber',
+			)
+		);
+
+		return is_wp_error( $user_id ) ? 0 : (int) $user_id;
 	}
 
 	private function render_test_purchase(): void {
@@ -677,6 +724,7 @@ final class BlueWorx_DataTalks_Sync {
 			'accepted' => __( 'DataTalks accepted the test buyer. Ask them to check that the purchase and its date show on the profile.', 'blueworx-client-wso' ),
 			'refused'  => __( 'DataTalks did not accept the test buyer. Its answer is at the top of the API History below.', 'blueworx-client-wso' ),
 			'missing'  => __( 'Nothing was sent: the API details above are not complete.', 'blueworx-client-wso' ),
+			'no_user'  => __( 'Nothing was sent: the test buyer needs a website account and it could not be made.', 'blueworx-client-wso' ),
 		);
 		$result   = isset( $_GET['blueworx_test_purchase'] ) ? sanitize_key( wp_unslash( $_GET['blueworx_test_purchase'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only chooses which message to show.
 		?>

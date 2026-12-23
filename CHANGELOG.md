@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Entries up to 1.10.2 were carried over from `readme.txt`, which stays as the
 WordPress-facing copy of the same history.
 
+## 1.31.2
+
+- Course purchases sent to DataTalks now carry the buyer's website user ID as sso_id, which DataTalks requires. A buyer with no website account is skipped, with a line in the sync log. The "Send a test purchase" button now uses a real test user (made once, wso-test-buyer@example.com). The purchases switch stays off.
+
 ## 1.31.1
 
 - The Appraisals page shows each visitor only the online appraisal price for their own country, with a button straight to the checkout. WSO can change the prices, the checkout links and the button words on the page.
