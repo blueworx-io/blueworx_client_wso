@@ -70,6 +70,7 @@ function setSettings(overrides = {}) {
     ), json_decode( ${JSON.stringify(JSON.stringify(overrides))}, true ) ) );
     delete_option( 'blueworx_datatalks_sync_history' );
     wp_unschedule_hook( 'blueworx_datatalks_process_purchase_sync' );
+    delete_metadata( 'user', 0, 'blueworx_datatalks_last_purchase_at', '', true );
     global $wpdb;
     $wpdb->query( "DELETE FROM $wpdb->options WHERE option_name LIKE '%blueworx_datatalks_purchase_%'" );
   `);
@@ -280,6 +281,36 @@ test.describe('Course purchases to DataTalks', () => {
     expect(sent[0].body.data.sso_id).toBe(linkedId);
     expect(sent[0].body.data.sso_id).not.toBe(String(buyerId));
     wpEval("require_once ABSPATH . 'wp-admin/includes/user.php'; wp_delete_user( get_user_by( 'login', 'wso-linked-buyer' )->ID );");
+  });
+
+  test('a failed SureCart purchase lookup never falls back to the email account', () => {
+    const sent = send(
+      `eval( 'namespace SureCart\\\\Models;
+        class Purchase { public static function find( $id ) { return new \\\\WP_Error( "x", "down" ); } }' );
+      ${bought()}
+      $run_queue(); $run_queue(); $run_queue(); $run_queue();`
+    );
+    expect(sent).toHaveLength(0);
+    expect(readOption('blueworx_datatalks_sync_history')[0].status).toBe('Skipped');
+  });
+
+  test('a purchase reported again while its retry is waiting is not logged as skipped', () => {
+    send(
+      `$GLOBALS['customers']['cust-2'] = array( 'email' => 'nobody-yet@example.test', 'first_name' => 'No', 'last_name' => 'Body', 'name' => 'No Body' );
+      foreach ( array( 1, 2 ) as $n ) { do_action( 'blueworx_datatalks_process_purchase_sync', 'purchase-9', '${LEVEL_1}', 'cust-2', ${BOUGHT_AT} ); }`
+    );
+    expect(readOption('blueworx_datatalks_sync_history') || []).toHaveLength(0);
+  });
+
+  test('a sale that waited for its account does not replace a newer purchase', () => {
+    const sent = send(
+      `${bought(`'id' => 'new', 'product_id' => '${LEVEL_2}', 'created_at' => time()`)}
+      $run_queue();
+      ${bought("'id' => 'old', 'created_at' => time() - 3600")}`
+    );
+    expect(sent).toHaveLength(1);
+    expect(sent[0].body.data.latest_purchase).toBe('WSO Level 2 – Tournament');
+    expect(readOption('blueworx_datatalks_sync_history')[0]).toMatchObject({ status: 'Skipped', email: 'buyer@example.test' });
   });
 
   test('a buyer the shop cannot find is written down as failed, and nothing is sent', () => {

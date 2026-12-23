@@ -24,8 +24,13 @@ final class BlueWorx_DataTalks_Sync {
 	// A first-time buyer's website account can be made a moment after the purchase is reported.
 	private const PURCHASE_MAX_RETRIES = 3;
 	private const PURCHASE_RETRY_AFTER = 60;
+	private const PURCHASE_LAST_META   = 'blueworx_datatalks_last_purchase_at';
 
-	/** True while the made-up test buyer's account is being made, so it is not sent as a registration. */
+	/**
+	 * True while the made-up test buyer's account is being made, so it is not sent as a registration.
+	 *
+	 * @var bool
+	 */
 	private bool $making_test_buyer = false;
 
 	/**
@@ -637,9 +642,13 @@ final class BlueWorx_DataTalks_Sync {
 
 		if ( ! $user ) {
 			// The account may still be being made at checkout: look again shortly before giving up.
-			if ( $attempt < self::PURCHASE_MAX_RETRIES
-				&& wp_schedule_single_event( time() + self::PURCHASE_RETRY_AFTER, self::PURCHASE_SYNC_ACTION, array( $purchase_id, $product_id, $customer_id, $bought_at, $attempt + 1 ) ) ) {
-				return;
+			// A retry already waiting (from an earlier report of this purchase) counts as scheduled.
+			if ( $attempt < self::PURCHASE_MAX_RETRIES ) {
+				$retry = array( $purchase_id, $product_id, $customer_id, $bought_at, $attempt + 1 );
+
+				if ( wp_next_scheduled( self::PURCHASE_SYNC_ACTION, $retry ) || wp_schedule_single_event( time() + self::PURCHASE_RETRY_AFTER, self::PURCHASE_SYNC_ACTION, $retry ) ) {
+					return;
+				}
 			}
 
 			$this->add_history_record(
@@ -653,11 +662,27 @@ final class BlueWorx_DataTalks_Sync {
 			return;
 		}
 
+		// A sale that waited for its account must not replace a newer purchase DataTalks already has.
+		if ( (int) get_user_meta( $user->ID, self::PURCHASE_LAST_META, true ) > $bought_at ) {
+			$this->add_history_record(
+				array(
+					'trigger' => $trigger,
+					'user_id' => (int) $user->ID,
+					'email'   => $email,
+					'status'  => 'Skipped',
+					'message' => 'DataTalks was already sent a newer purchase for this buyer, so this older one was not sent.',
+				)
+			);
+			return;
+		}
+
 		$payload = $this->build_purchase_payload( (int) $user->ID, $full_name !== '' ? $full_name : $email, $first_name, $last_name, $email, $course, $bought_at );
 
 		// Marked before sending, so a second report that arrives meanwhile is not sent too.
 		set_transient( $sent_key, 1, MONTH_IN_SECONDS );
-		if ( ! $this->deliver( $settings, $payload, $trigger, (int) $user->ID, $email ) ) {
+		if ( $this->deliver( $settings, $payload, $trigger, (int) $user->ID, $email ) ) {
+			update_user_meta( $user->ID, self::PURCHASE_LAST_META, $bought_at );
+		} else {
 			delete_transient( $sent_key );
 		}
 	}
@@ -668,7 +693,13 @@ final class BlueWorx_DataTalks_Sync {
 	private function find_buyer_account( string $purchase_id, string $email ) {
 		if ( class_exists( '\SureCart\Models\Purchase' ) ) {
 			$purchase = \SureCart\Models\Purchase::find( $purchase_id );
-			$linked   = is_object( $purchase ) && ! is_wp_error( $purchase ) && method_exists( $purchase, 'getWPUser' ) ? $purchase->getWPUser() : null;
+
+			// A failed lookup says nothing about who bought: the email must not stand in for it.
+			if ( ! is_object( $purchase ) || is_wp_error( $purchase ) ) {
+				return null;
+			}
+
+			$linked = method_exists( $purchase, 'getWPUser' ) ? $purchase->getWPUser() : null;
 
 			if ( $linked instanceof WP_User && $linked->ID ) {
 				return $linked;
@@ -741,8 +772,10 @@ final class BlueWorx_DataTalks_Sync {
 		}
 
 		$login = 'wso-test-buyer';
-		for ( $i = 2; username_exists( $login ); $i++ ) {
+		$i     = 2;
+		while ( username_exists( $login ) ) {
 			$login = 'wso-test-buyer-' . $i;
+			++$i;
 		}
 
 		$this->making_test_buyer = true;
