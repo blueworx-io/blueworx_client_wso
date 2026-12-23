@@ -14,6 +14,7 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 $blueworx_options = array(
 	'blueworx_datatalks_sync_settings',
 	'blueworx_datatalks_sync_history',
+	'blueworx_datatalks_test_buyer_id',
 	'blueworx_wso_enhancements_settings',
 	'blueworx_wso_customer_role_backfilled',
 	'blueworx_user_database_rewrite_version',

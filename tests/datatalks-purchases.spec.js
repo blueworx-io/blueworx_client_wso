@@ -48,13 +48,14 @@ const STUBS = `
     return array( 'headers' => array(), 'body' => 'ok', 'response' => array( 'code' => $code, 'message' => '' ), 'cookies' => array(), 'filename' => null );
   }, 10, 3 );
   // Runs what was queued, as WordPress Cron would.
+  // A job that schedules a retry leaves the retry waiting for the next run.
   $run_queue = function () {
-    foreach ( _get_cron_array() as $events ) {
+    foreach ( _get_cron_array() as $time => $events ) {
       foreach ( $events['blueworx_datatalks_process_purchase_sync'] ?? array() as $job ) {
+        wp_unschedule_event( $time, 'blueworx_datatalks_process_purchase_sync', $job['args'] );
         do_action_ref_array( 'blueworx_datatalks_process_purchase_sync', $job['args'] );
       }
     }
-    wp_unschedule_hook( 'blueworx_datatalks_process_purchase_sync' );
   };
 `;
 
@@ -237,13 +238,48 @@ test.describe('Course purchases to DataTalks', () => {
   test('a buyer with no site account is skipped, with a line in the sync log, and nothing is sent', () => {
     const sent = send(
       `$GLOBALS['customers']['cust-2'] = array( 'email' => 'guest-buyer@example.test', 'first_name' => 'Guest', 'last_name' => 'Buyer', 'name' => 'Guest Buyer' );
-      ${bought("'customer_id' => 'cust-2', 'customer' => 'cust-2'")}`
+      ${bought("'customer_id' => 'cust-2', 'customer' => 'cust-2'")}
+      $run_queue(); $run_queue(); $run_queue();`
     );
     expect(sent).toHaveLength(0);
 
     const [record] = readOption('blueworx_datatalks_sync_history');
     expect(record).toMatchObject({ trigger: 'Purchase: WSO Level 1 – Club', email: 'guest-buyer@example.test', status: 'Skipped' });
     expect(record.message).toContain('no website account');
+  });
+
+  test('an account made just after the purchase is reported is found on the retry', () => {
+    const sent = send(
+      `$GLOBALS['customers']['cust-2'] = array( 'email' => 'late-buyer@example.test', 'first_name' => 'Late', 'last_name' => 'Buyer', 'name' => 'Late Buyer' );
+      ${bought("'customer_id' => 'cust-2', 'customer' => 'cust-2'")}
+      $run_queue();
+      $late = wp_insert_user( array( 'user_login' => 'wso-late-buyer', 'user_email' => 'late-buyer@example.test', 'user_pass' => wp_generate_password() ) );`
+    );
+    expect(sent).toHaveLength(1);
+    expect(sent[0].body.data.email).toBe('late-buyer@example.test');
+    expect(sent[0].body.data.sso_id).toBe(wpEval("echo get_user_by( 'email', 'late-buyer@example.test' )->ID;"));
+    expect(readOption('blueworx_datatalks_sync_history').filter((r) => r.status === 'Skipped')).toHaveLength(0);
+    wpEval("require_once ABSPATH . 'wp-admin/includes/user.php'; wp_delete_user( get_user_by( 'email', 'late-buyer@example.test' )->ID );");
+  });
+
+  test('the account SureCart has linked to the purchase wins over one with the same email', () => {
+    const sent = send(
+      `eval( 'namespace SureCart\\\\Models;
+        class Purchase {
+          public static function find( $id ) { return new self(); }
+          public function getWPUser() { return get_user_by( "login", "wso-linked-buyer" ); }
+        }' );
+      require_once ABSPATH . 'wp-admin/includes/user.php';
+      foreach ( array( 'wso-linked-buyer' ) as $l ) { $old = get_user_by( 'login', $l ); if ( $old ) { wp_delete_user( $old->ID ); } }
+      wp_insert_user( array( 'user_login' => 'wso-linked-buyer', 'user_email' => 'other-address@example.test', 'user_pass' => wp_generate_password() ) );
+      ${bought()}`
+    );
+    const linkedId = wpEval("echo get_user_by( 'login', 'wso-linked-buyer' )->ID;");
+    expect(sent).toHaveLength(1);
+    expect(sent[0].body.data.email).toBe('buyer@example.test');
+    expect(sent[0].body.data.sso_id).toBe(linkedId);
+    expect(sent[0].body.data.sso_id).not.toBe(String(buyerId));
+    wpEval("require_once ABSPATH . 'wp-admin/includes/user.php'; wp_delete_user( get_user_by( 'login', 'wso-linked-buyer' )->ID );");
   });
 
   test('a buyer the shop cannot find is written down as failed, and nothing is sent', () => {
@@ -260,21 +296,41 @@ test.describe('Course purchases to DataTalks', () => {
     await page.goto(SCREEN);
     await expect(page.getByRole('button', { name: 'Send a test purchase' })).toBeVisible();
 
+    // The made-up buyer is never sent as a registration, and survives its email being edited or its username being taken.
+    wpEval(`
+      $user = get_user_by( 'email', 'wso-test-buyer@example.com' );
+      if ( $user ) { require_once ABSPATH . 'wp-admin/includes/user.php'; wp_delete_user( $user->ID ); }
+      delete_option( 'blueworx_datatalks_test_buyer_id' );
+      wp_insert_user( array( 'user_login' => 'wso-test-buyer', 'user_email' => 'someone-else@example.test', 'user_pass' => wp_generate_password() ) );
+      update_option( '${OPTION}', array_merge( get_option( '${OPTION}' ), array( 'enabled' => '1' ) ) );
+    `);
+
     for (const [code, result, status] of [[200, 'accepted', 'Success'], [400, 'refused', 'Failed']]) {
-      const { sent, to } = JSON.parse(wpEval(`${STUBS}
+      const { sent, to, jobs } = JSON.parse(wpEval(`${STUBS}
         $code = ${code};
         wp_set_current_user( get_users( array( 'role' => 'administrator', 'number' => 1 ) )[0]->ID );
         $_REQUEST['_wpnonce'] = wp_create_nonce( 'blueworx_datatalks_test_purchase' );
-        add_filter( 'wp_redirect', function ( $to ) use ( &$sent ) { echo wp_json_encode( array( 'sent' => $sent, 'to' => $to ) ); exit; } );
+        add_filter( 'wp_redirect', function ( $to ) use ( &$sent ) { $jobs = 0; foreach ( _get_cron_array() as $events ) { $jobs += count( $events['blueworx_datatalks_process_sync'] ?? array() ); } echo wp_json_encode( array( 'sent' => $sent, 'to' => $to, 'jobs' => $jobs ) ); exit; } );
         do_action( 'admin_post_blueworx_datatalks_test_purchase' );
       `));
       expect(sent).toHaveLength(1);
       const testUserId = wpEval("echo get_user_by( 'email', 'wso-test-buyer@example.com' )->ID;");
+      expect(sent).toHaveLength(1);
+      expect(jobs).toBe(0);
       expect(sent[0].body.data).toMatchObject({ email: 'wso-test-buyer@example.com', sso_id: testUserId, latest_purchase: 'WSO Level 1 – Club' });
       expect(Object.keys(sent[0].body.data).sort()).toEqual(['email', 'first_name', 'last_name', 'latest_purchase', 'name', 'profile_updated', 'purchase_date', 'sso_id']);
       expect(to).toContain(`blueworx_test_purchase=${result}`);
       expect(readOption('blueworx_datatalks_sync_history')[0]).toMatchObject({ trigger: 'Test purchase', status });
     }
+
+    // Editing the test buyer's email does not make the next test make another account.
+    const before = wpEval("echo get_option( 'blueworx_datatalks_test_buyer_id' );");
+    wpEval(`wp_update_user( array( 'ID' => ${before}, 'user_email' => 'renamed-test-buyer@example.test' ) ); echo 1;`);
+    expect(wpEval(`
+      $c = new ReflectionClass( 'BlueWorx_DataTalks_Sync' ); $o = $c->newInstanceWithoutConstructor();
+      $m = $c->getMethod( 'get_test_buyer_id' ); $m->setAccessible( true ); echo $m->invoke( $o );
+    `)).toBe(before);
+    wpEval("require_once ABSPATH . 'wp-admin/includes/user.php'; foreach ( array( 'wso-test-buyer', get_userdata( (int) get_option( 'blueworx_datatalks_test_buyer_id' ) )->user_login ) as $l ) { $u = get_user_by( 'login', $l ); if ( $u ) { wp_delete_user( $u->ID ); } }");
 
     await page.goto(`${SCREEN}&blueworx_test_purchase=accepted`);
     await expect(page.getByText('DataTalks accepted the test buyer')).toBeVisible();
